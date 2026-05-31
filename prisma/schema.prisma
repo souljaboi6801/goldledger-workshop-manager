@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Customer {
+  id            String   @id @default(cuid())
+  name          String
+  phone         String   @unique
+  city          String?
+  idProofType   String?  @map("id_proof_type")
+  idProofNumber String?  @map("id_proof_number")
+  address       String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  orders        Order[]
+
+  @@map("customers")
+}
+
+model Model {
+  id                  String   @id @default(cuid())
+  code                String   @unique
+  name                String
+  karat               String
+  makingChargePercent Float    @map("making_charge_percent")
+  weightRange         String?  @map("weight_range")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+  orders              Order[]
+
+  @@map("models")
+}
+
+model Employee {
+  id        String   @id @default(cuid())
+  name      String
+  role      String
+  phone     String?
+  joinedAt  DateTime @default(now()) @map("joined_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  orders    Order[]
+
+  @@map("employees")
+}
+
+model GoldRate {
+  id          String   @id @default(cuid())
+  karat       String
+  ratePerGram Float    @map("rate_per_gram")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("gold_rates")
+}
+
+enum OrderStatus {
+  receiving
+  pending
+  processing
+  completed
+  delivery
+  due
+}
+
+model Order {
+  id           String      @id @default(cuid())
+  customerId   String      @map("customer_id")
+  modelId      String?     @map("model_id")
+  employeeId   String?     @map("employee_id")
+  karat        String
+  weightGrams  Float       @map("weight_grams")
+  advancePaid  Float       @default(0) @map("advance_paid")
+  totalAmount  Float       @map("total_amount")
+  dueAmount    Float       @default(0) @map("due_amount")
+  status       OrderStatus @default(pending)
+  orderDate    DateTime    @default(now()) @map("order_date")
+  deliveryDate DateTime?   @map("delivery_date")
+  notes        String?
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+
+  customer Customer  @relation(fields: [customerId], references: [id])
+  model    Model?    @relation(fields: [modelId], references: [id])
+  employee Employee? @relation(fields: [employeeId], references: [id])
+
+  @@map("orders")
+}
+
+model Expense {
+  id        String   @id @default(cuid())
+  category  String
+  amount    Float
+  note      String?
+  date      DateTime @default(now())
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("expenses")
+}
+
+model ExpenseType {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("expense_types")
+}
