@@ -32,6 +32,7 @@ interface Order {
   id: string; tokenNo: number; billNo: string; recDate: string;
   contactNo: string; customerId: string; modelId: string | null;
   weight: number; fineness: number; fullTouch: number; halfTouch: number;
+  touchMode: string | null;
   length: number; lengthUnit: string; clip: string | null; phoneOrder: boolean;
   seal: string | null; finalWeight: number; balance: number; wastage: number;
   makingCharges: number; expectedDelivery: string | null; remarks: string | null;
@@ -74,6 +75,7 @@ const schema = z.object({
   fineness: z.number().min(0),
   fullTouch: z.number().min(0),
   halfTouch: z.number().min(0),
+  touchMode: z.enum(["half", "full", ""]),
   length: z.number().min(0),
   lengthUnit: z.enum(["INCH", "PIDI", "SIZE"]),
   clip: z.string().optional(),
@@ -110,6 +112,20 @@ const inpCalc: React.CSSProperties = {
   border: "1px solid var(--ord-calc-border)", background: "var(--ord-calc-bg)",
   padding: "0 12px", fontSize: "13px", fontWeight: 600,
   color: "var(--ord-calc-text)", cursor: "default", outline: "none",
+};
+/* Auto-calculated Weight field (read-only, blue) */
+const inpWeight: React.CSSProperties = {
+  height: "36px", width: "100%", borderRadius: "6px",
+  border: "1px solid #bfdbfe", background: "#f0f7ff",
+  padding: "0 12px", fontSize: "13px", fontWeight: 600,
+  color: "#1d4ed8", cursor: "default", outline: "none",
+};
+/* Disabled touch field */
+const inpDisabled: React.CSSProperties = {
+  height: "36px", width: "100%", borderRadius: "6px",
+  border: "1px dashed #e2e8f0", background: "#f9fafb",
+  padding: "0 12px", fontSize: "13px", color: "#94a3b8",
+  cursor: "not-allowed", opacity: 0.6, outline: "none",
 };
 
 function inputFocus(e: React.FocusEvent<HTMLInputElement>) {
@@ -175,65 +191,6 @@ function NumField({
                 onChange={(n) => field.onChange(n)}
               />
             )}
-          </FormControl>
-        </FormItem>
-      )}
-    />
-  );
-}
-
-/* ─── FIX 2: Editable touch field with formula reset ─────────────── */
-function TouchField({
-  form, name, label, multiplier, weight, fineness, setManual,
-}: {
-  form: ReturnType<typeof useForm<FormValues>>;
-  name: "fullTouch" | "halfTouch";
-  label: string;
-  multiplier: number;
-  weight: number;
-  fineness: number;
-  setManual: (v: boolean) => void;
-}) {
-  const recalc = () => {
-    setManual(false);
-    if (fineness > 0) {
-      form.setValue(name, parseFloat(((weight * multiplier) / fineness).toFixed(3)));
-    }
-  };
-  return (
-    <FormField
-      control={form.control}
-      name={name}
-      render={({ field }) => (
-        <FormItem>
-          <label style={lbl}>{label}</label>
-          <FormControl>
-            <div style={{ position: "relative" }}>
-              <DecimalInput
-                placeholder="Auto"
-                style={{ ...inp, paddingRight: "34px" }}
-                value={field.value as number}
-                onFocus={inputFocus}
-                onBlur={inputBlur}
-                onChange={(n) => { setManual(true); field.onChange(n); }}
-              />
-              <button
-                type="button"
-                onClick={recalc}
-                title="Recalculate from formula"
-                style={{
-                  position: "absolute", right: "6px", top: "50%",
-                  transform: "translateY(-50%)", width: "24px", height: "24px",
-                  border: "none", background: "transparent", color: "#94a3b8",
-                  cursor: "pointer", display: "flex", alignItems: "center",
-                  justifyContent: "center", borderRadius: "4px",
-                }}
-                onMouseOver={(e) => { e.currentTarget.style.color = "#2d6a9f"; e.currentTarget.style.background = "var(--ord-row-hover)"; }}
-                onMouseOut={(e) => { e.currentTarget.style.color = "#94a3b8"; e.currentTarget.style.background = "transparent"; }}
-              >
-                <RotateCcw size={13} />
-              </button>
-            </div>
           </FormControl>
         </FormItem>
       )}
@@ -324,7 +281,7 @@ export function ReceivingTab() {
     resolver: zodResolver(schema),
     defaultValues: {
       tokenNo: 1, billNo: "", contactNo: "", customerId: "",
-      modelId: "", weight: 0, fineness: 0, fullTouch: 0, halfTouch: 0,
+      modelId: "", weight: 0, fineness: 0, fullTouch: 0, halfTouch: 0, touchMode: "",
       length: 0, lengthUnit: "INCH", clip: "", phoneOrder: false, seal: "",
       finalWeight: 0, balance: 0, wastage: 0, makingCharges: 0,
       expectedDelivery: "", remarks: "",
@@ -333,11 +290,10 @@ export function ReceivingTab() {
 
   const weight = useWatch({ control: form.control, name: "weight" });
   const fineness = useWatch({ control: form.control, name: "fineness" });
+  const halfTouch = useWatch({ control: form.control, name: "halfTouch" });
+  const fullTouch = useWatch({ control: form.control, name: "fullTouch" });
+  const touchMode = useWatch({ control: form.control, name: "touchMode" });
   const phoneOrder = useWatch({ control: form.control, name: "phoneOrder" });
-
-  /* FIX 2: track whether the user manually overrode the touch fields */
-  const [halfTouchManual, setHalfTouchManual] = useState(false);
-  const [fullTouchManual, setFullTouchManual] = useState(false);
 
   /* FIX 3: generate the bill number ONLY on the client (after mount) so the
      server-rendered HTML and first client render match (no hydration mismatch). */
@@ -349,17 +305,30 @@ export function ReceivingTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* FIX 2: auto-calc touch values from formula unless manually edited */
+  /* Auto-calculate WEIGHT from fineness + the chosen touch value.
+     Weight = (halfTouch * 99.5) / fineness  OR  (fullTouch * 99.9) / fineness */
   useEffect(() => {
-    if (fineness > 0) {
-      if (!fullTouchManual) {
-        form.setValue("fullTouch", parseFloat(((weight * 99.9) / fineness).toFixed(3)));
-      }
-      if (!halfTouchManual) {
-        form.setValue("halfTouch", parseFloat(((weight * 99.5) / fineness).toFixed(3)));
-      }
+    if (!fineness || fineness <= 0) { form.setValue("weight", 0); return; }
+    if (touchMode === "half" && halfTouch > 0) {
+      form.setValue("weight", parseFloat(((halfTouch * 99.5) / fineness).toFixed(3)));
+    } else if (touchMode === "full" && fullTouch > 0) {
+      form.setValue("weight", parseFloat(((fullTouch * 99.9) / fineness).toFixed(3)));
+    } else {
+      form.setValue("weight", 0);
     }
-  }, [weight, fineness, fullTouchManual, halfTouchManual, form]);
+  }, [fineness, halfTouch, fullTouch, touchMode, form]);
+
+  /* Touch handlers: typing one touch picks the mode and clears the other. */
+  const handleHalfTouchChange = (n: number) => {
+    form.setValue("halfTouch", n);
+    if (n > 0) { form.setValue("touchMode", "half"); form.setValue("fullTouch", 0); }
+    else { form.setValue("touchMode", ""); }
+  };
+  const handleFullTouchChange = (n: number) => {
+    form.setValue("fullTouch", n);
+    if (n > 0) { form.setValue("touchMode", "full"); form.setValue("halfTouch", 0); }
+    else { form.setValue("touchMode", ""); }
+  };
 
   /* FIX 4: phone orders zero out (and lock) final weight, balance, wastage & charges */
   useEffect(() => {
@@ -378,14 +347,12 @@ export function ReceivingTab() {
   /* ─── FIX 1: resetForm() — fully resets including fresh bill ─── */
   const resetForm = useCallback(async () => {
     setSelectedOrderId(null);
-    setHalfTouchManual(false);
-    setFullTouchManual(false);
     const { data: fresh } = await refetchNextToken();
     form.reset({
       tokenNo: fresh?.nextToken ?? nextTokenData?.nextToken ?? 1,
       billNo: generateBillNo(),
       contactNo: "", customerId: "", modelId: "", weight: 0, fineness: 0,
-      fullTouch: 0, halfTouch: 0, length: 0, lengthUnit: "INCH", clip: "",
+      fullTouch: 0, halfTouch: 0, touchMode: "", length: 0, lengthUnit: "INCH", clip: "",
       phoneOrder: false, seal: "", finalWeight: 0, balance: 0, wastage: 0,
       makingCharges: 0, expectedDelivery: "", remarks: "",
     });
@@ -509,14 +476,15 @@ export function ReceivingTab() {
 
   const handleRowClick = (order: Order) => {
     setSelectedOrderId(order.id);
-    /* FIX 2: preserve the order's stored touch values instead of recalculating */
-    setHalfTouchManual(true);
-    setFullTouchManual(true);
+    const mode: "half" | "full" | "" =
+      order.touchMode === "half" || order.touchMode === "full"
+        ? order.touchMode
+        : order.halfTouch > 0 ? "half" : order.fullTouch > 0 ? "full" : "";
     form.reset({
       tokenNo: order.tokenNo, billNo: order.billNo, contactNo: order.contactNo,
       customerId: order.customerId, modelId: order.modelId ?? "",
       weight: order.weight, fineness: order.fineness, fullTouch: order.fullTouch,
-      halfTouch: order.halfTouch, length: order.length,
+      halfTouch: order.halfTouch, touchMode: mode, length: order.length,
       lengthUnit: order.lengthUnit as "INCH" | "PIDI" | "SIZE",
       clip: order.clip ?? "", phoneOrder: order.phoneOrder, seal: order.seal ?? "",
       finalWeight: order.finalWeight, balance: order.balance, wastage: order.wastage,
@@ -526,8 +494,15 @@ export function ReceivingTab() {
     });
   };
 
-  const onAdd = form.handleSubmit((v) => { if (!selectedOrderId) createMutation.mutate(v); });
-  const onSave = form.handleSubmit((v) => { if (selectedOrderId) updateMutation.mutate({ id: selectedOrderId, data: v }); });
+  const validateWeight = (v: FormValues): boolean => {
+    if (!v.fineness || v.fineness <= 0) { toast.error("Fineness is required"); return false; }
+    if ((v.halfTouch <= 0) && (v.fullTouch <= 0)) { toast.error("Enter Half Touch or Full Touch"); return false; }
+    if (!v.weight || v.weight <= 0) { toast.error("Cannot calculate weight - check fineness and touch values"); return false; }
+    return true;
+  };
+
+  const onAdd = form.handleSubmit((v) => { if (!selectedOrderId && validateWeight(v)) createMutation.mutate(v); });
+  const onSave = form.handleSubmit((v) => { if (selectedOrderId && validateWeight(v)) updateMutation.mutate({ id: selectedOrderId, data: v }); });
 
   const filteredOrders = ordersData.filter(o =>
     o.customer.name.toLowerCase().includes(searchTerm.toLowerCase())
@@ -651,10 +626,65 @@ export function ReceivingTab() {
                   </FormControl>
                 )} />
               </div>
-              <NumField form={form} name="weight" label="Weight (g)" />
-              <NumField form={form} name="fineness" label="Fineness" />
-              <TouchField form={form} name="fullTouch" label="Full Touch" multiplier={99.9} weight={weight} fineness={fineness} setManual={setFullTouchManual} />
-              <TouchField form={form} name="halfTouch" label="Half Touch" multiplier={99.5} weight={weight} fineness={fineness} setManual={setHalfTouchManual} />
+              <div style={{ gridColumn: "1 / -1" }}>
+                <NumField form={form} name="fineness" label="Fineness *" placeholder="e.g. 92.000" />
+              </div>
+
+              <div style={{ gridColumn: "1 / -1", marginTop: "-4px" }}>
+                <p style={{ color: "#94a3b8", fontSize: "11px", fontStyle: "italic", margin: 0 }}>
+                  Enter either Half Touch or Full Touch — not both
+                </p>
+              </div>
+
+              {/* Half Touch — drives Weight; disables Full Touch when used */}
+              <FormField control={form.control} name="halfTouch" render={({ field }) => (
+                <FormItem>
+                  <label style={lbl}>Half Touch</label>
+                  <FormControl>
+                    <DecimalInput
+                      placeholder={touchMode === "full" ? "Disabled - clear other field first" : "0.000"}
+                      disabled={touchMode === "full"}
+                      style={touchMode === "full" ? inpDisabled : inp}
+                      value={field.value as number}
+                      onFocus={touchMode === "full" ? undefined : inputFocus}
+                      onBlur={touchMode === "full" ? undefined : inputBlur}
+                      onChange={handleHalfTouchChange}
+                    />
+                  </FormControl>
+                </FormItem>
+              )} />
+
+              {/* Full Touch — drives Weight; disables Half Touch when used */}
+              <FormField control={form.control} name="fullTouch" render={({ field }) => (
+                <FormItem>
+                  <label style={lbl}>Full Touch</label>
+                  <FormControl>
+                    <DecimalInput
+                      placeholder={touchMode === "half" ? "Disabled - clear other field first" : "0.000"}
+                      disabled={touchMode === "half"}
+                      style={touchMode === "half" ? inpDisabled : inp}
+                      value={field.value as number}
+                      onFocus={touchMode === "half" ? undefined : inputFocus}
+                      onBlur={touchMode === "half" ? undefined : inputBlur}
+                      onChange={handleFullTouchChange}
+                    />
+                  </FormControl>
+                </FormItem>
+              )} />
+
+              {/* Weight — READ ONLY, auto-calculated */}
+              <div style={{ gridColumn: "1 / -1" }}>
+                <label style={lbl}>Weight (g)</label>
+                <input
+                  readOnly
+                  placeholder="Auto-calculated"
+                  style={inpWeight}
+                  value={weight ? weight.toFixed(3) : ""}
+                />
+                <p style={{ fontSize: "11px", color: "#6b7280", margin: "4px 0 0 0" }}>
+                  Auto-calculated from touch values
+                </p>
+              </div>
             </div>
 
             <Section label="Measurements" />
@@ -882,7 +912,7 @@ export function ReceivingTab() {
         </div>
 
         {/* Table */}
-        <div style={{ flex: 1, overflowY: "auto" }}>
+        <div style={{ flex: 1, overflowY: "auto", overflowX: "auto" }}>
           {ordersLoading ? (
             <div style={{ padding: "12px" }}>
               {Array.from({ length: 5 }).map((_, i) => (
@@ -907,13 +937,13 @@ export function ReceivingTab() {
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
               <thead style={{ position: "sticky", top: 0 }}>
                 <tr style={{ background: "var(--ord-thead-bg)" }}>
-                  {["Order No", "Date", "Time", "Customer", "Area", "Model", "Weight", "St", ""].map((h, i) => (
+                  {["Order No", "Date", "Time", "Customer", "Area", "Model", "Weight", "Fineness", "Touch", "St", ""].map((h, i, arr) => (
                     <th key={i} style={{
                       padding: "0 12px", height: "34px", textAlign: "left",
                       color: "var(--ord-thead-text)", fontSize: "11px", fontWeight: 700,
                       letterSpacing: "0.06em", textTransform: "uppercase",
                       whiteSpace: "nowrap", borderBottom: "1px solid var(--ord-thead-border)",
-                      ...(i === 8 ? { textAlign: "center" as const, width: "44px" } : {}),
+                      ...(i === arr.length - 1 ? { textAlign: "center" as const, width: "44px" } : {}),
                     }}>{h}</th>
                   ))}
                 </tr>
@@ -948,6 +978,14 @@ export function ReceivingTab() {
                       <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.weight.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.fineness.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
+                        {(order.touchMode === "half" || (order.touchMode !== "full" && order.halfTouch > 0))
+                          ? `HT: ${order.halfTouch.toFixed(3)}`
+                          : order.fullTouch > 0
+                          ? `FT: ${order.fullTouch.toFixed(3)}`
+                          : "—"}
+                      </td>
                       <td style={{ padding: "0 12px" }}>
                         <StatusPill status={order.status} />
                       </td>

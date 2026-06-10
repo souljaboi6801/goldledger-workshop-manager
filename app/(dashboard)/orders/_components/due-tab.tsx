@@ -6,7 +6,7 @@ import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Loader2, RotateCcw, ArrowUp, ArrowDown } from "lucide-react";
+import { Loader2, RotateCcw, ArrowUp, ArrowDown, MessageSquare } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
 import { DecimalInput } from "@/components/ui/decimal-input";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
@@ -163,6 +163,19 @@ export function DueTab() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const alertMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/whatsapp/send-alert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerId }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to send");
+    },
+    onSuccess: () => toast.success(`WhatsApp alert sent to ${selectedCustomer?.name ?? "customer"}`),
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   return (
     <div className="anim-fade" style={{
       padding: "20px", background: "var(--ord-bg)", minHeight: "100%",
@@ -261,6 +274,27 @@ export function DueTab() {
                 <div>
                   <label style={lbl}>Current Due</label>
                   <DueBox value={currentDue} selected={!!customerId} />
+                  {customerId && currentDue > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => alertMutation.mutate()}
+                      disabled={alertMutation.isPending}
+                      className="btn-lift"
+                      style={{
+                        marginTop: "8px", width: "100%", height: "34px",
+                        display: "flex", alignItems: "center", justifyContent: "center", gap: "6px",
+                        background: "var(--ord-card)", color: "#2d6a9f",
+                        border: "1px solid #2d6a9f", borderRadius: "6px",
+                        fontSize: "13px", fontWeight: 600,
+                        cursor: alertMutation.isPending ? "not-allowed" : "pointer",
+                      }}
+                    >
+                      {alertMutation.isPending
+                        ? <Loader2 size={14} className="animate-spin" />
+                        : <MessageSquare size={14} />}
+                      Send WhatsApp Alert
+                    </button>
+                  )}
                 </div>
 
                 <FormField control={form.control} name="amountPaid" render={({ field }) => (

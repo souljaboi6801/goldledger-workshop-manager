@@ -1,47 +1,46 @@
-const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID!;
-const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN!;
-const TWILIO_WHATSAPP_FROM = process.env.TWILIO_WHATSAPP_FROM!;
+import twilio from "twilio";
+
 const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Gold Jewellery Shop";
+
+// Lazily create the client so a missing-credential setup doesn't crash at import time.
+let _client: ReturnType<typeof twilio> | null = null;
+function getClient() {
+  if (!_client) {
+    const sid = process.env.TWILIO_ACCOUNT_SID;
+    const token = process.env.TWILIO_AUTH_TOKEN;
+    if (!sid || !token) throw new Error("Twilio credentials are not configured");
+    _client = twilio(sid, token);
+  }
+  return _client;
+}
+
+/** Normalize a stored phone (e.g. "9442880235") into "whatsapp:+91XXXXXXXXXX". */
+function toWhatsApp(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  const withCc = digits.startsWith("91") ? digits : `91${digits}`;
+  return `whatsapp:+${withCc}`;
+}
 
 export async function sendWhatsAppDueAlert(
   phone: string,
-  name: string,
-  amount: number
-): Promise<{ success: boolean; error?: string }> {
-  const cleanPhone = phone.replace(/\D/g, "");
-  const toNumber = cleanPhone.startsWith("91")
-    ? `whatsapp:+${cleanPhone}`
-    : `whatsapp:+91${cleanPhone}`;
-
-  const body = `Hello ${name}, you have a pending due of ₹${amount.toLocaleString("en-IN")} at ${SHOP_NAME}. Please visit or contact us. Thank you!`;
-
-  const url = `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_ACCOUNT_SID}/Messages.json`;
-  const credentials = Buffer.from(
-    `${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`
-  ).toString("base64");
-
+  customerName: string,
+  dueAmount: number
+): Promise<{ success: boolean; sid?: string; error?: string }> {
   try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Authorization": `Basic ${credentials}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        From: TWILIO_WHATSAPP_FROM,
-        To: toNumber,
-        Body: body,
-      }).toString(),
+    const message = await getClient().messages.create({
+      from: process.env.TWILIO_WHATSAPP_FROM,
+      to: toWhatsApp(phone),
+      body: `Hello ${customerName},
+
+You have a pending due of ${dueAmount.toFixed(3)}g at ${SHOP_NAME}.
+
+Please visit us or contact to settle your balance.
+
+Thank you!`,
     });
-
-    if (!response.ok) {
-      const error = await response.json();
-      return { success: false, error: error.message ?? "Failed to send WhatsApp message" };
-    }
-
-    return { success: true };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return { success: false, error: message };
+    return { success: true, sid: message.sid };
+  } catch (error) {
+    console.error("WhatsApp error:", error);
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 }

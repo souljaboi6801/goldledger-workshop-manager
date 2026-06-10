@@ -3,9 +3,9 @@
 export const dynamic = "force-dynamic";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Users, ShoppingBag, AlertCircle, TrendingUp, MessageSquare, Loader2, ArrowUp, ArrowDown,
+  Users, ShoppingBag, AlertCircle, TrendingUp, MessageSquare, Loader2, ArrowUp, ArrowDown, RefreshCw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,10 +33,10 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 function StatCard({
-  title, value, icon: Icon, isLoading, subtitle, valueColor = "#0f172a", valueSize = "28px",
+  title, value, icon: Icon, isLoading, subtitle, valueColor = "#0f172a", valueSize = "28px", action,
 }: {
   title: string; value: string | number; icon: React.ComponentType<{ className?: string }>;
-  isLoading?: boolean; subtitle?: string; valueColor?: string; valueSize?: string;
+  isLoading?: boolean; subtitle?: string; valueColor?: string; valueSize?: string; action?: React.ReactNode;
 }) {
   return (
     <div style={{
@@ -53,6 +53,7 @@ function StatCard({
         <>
           <div style={{ color: valueColor, fontSize: valueSize, fontWeight: 700, marginTop: "8px" }}>{value}</div>
           {subtitle && <p style={{ color: "#94a3b8", fontSize: "12px", marginTop: "4px" }}>{subtitle}</p>}
+          {action}
         </>
       )}
     </div>
@@ -60,7 +61,27 @@ function StatCard({
 }
 
 export default function DashboardPage() {
+  const qc = useQueryClient();
   const [sendingAll, setSendingAll] = useState(false);
+  const [updatingRate, setUpdatingRate] = useState(false);
+
+  const refreshRateFromMarket = async () => {
+    setUpdatingRate(true);
+    try {
+      const res = await fetch("/api/gold-rate/auto-update", { method: "POST" });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        await qc.invalidateQueries({ queryKey: ["gold-rates"] });
+        toast.success("Rate updated from market");
+      } else {
+        toast.error(data.error ?? "Failed to update rate");
+      }
+    } catch {
+      toast.error("Failed to update rate");
+    } finally {
+      setUpdatingRate(false);
+    }
+  };
 
   const { data: ordersData, isLoading: ordersLoading } = useQuery({
     queryKey: ["orders-recent"],
@@ -125,7 +146,7 @@ export default function DashboardPage() {
   const handleSendAllAlerts = async () => {
     setSendingAll(true);
     try {
-      const res = await fetch("/api/whatsapp", {
+      const res = await fetch("/api/whatsapp/send-alert", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bulk: true }),
@@ -197,7 +218,14 @@ export default function DashboardPage() {
           value={latestRate22K ? `₹${Math.round(latestRate22K.ratePerGram).toLocaleString("en-IN")}` : "Tap to set rate"}
           subtitle={latestRate22K ? "per gram · Updated today" : "Set in Master → Gold Rates"}
           icon={TrendingUp}
-          valueColor={latestRate22K ? "#0f172a" : "#94a3b8"} valueSize={latestRate22K ? "28px" : "18px"} />
+          valueColor={latestRate22K ? "#0f172a" : "#94a3b8"} valueSize={latestRate22K ? "28px" : "18px"}
+          action={
+            <button onClick={refreshRateFromMarket} disabled={updatingRate}
+              style={{ marginTop: "6px", fontSize: "11px", color: "#2d6a9f", background: "none", border: "none", padding: 0, cursor: updatingRate ? "not-allowed" : "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+              {updatingRate ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
+              {updatingRate ? "Updating…" : "Refresh from market"}
+            </button>
+          } />
         <StatCard title="Due Customers" value={dueCustomersCount} icon={AlertCircle} subtitle="With pending balance"
           valueColor={dueCustomersCount > 0 ? "#dc2626" : "#0f172a"} />
         <StatCard title="Pending Orders" value={pendingCount ?? 0} icon={ShoppingBag} subtitle="Awaiting assignment"

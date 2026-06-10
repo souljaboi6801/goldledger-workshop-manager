@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { TrendingUp, Loader2, RefreshCw, Check } from "lucide-react";
 import { toast } from "sonner";
@@ -20,27 +20,29 @@ import type { GoldRate } from "@/types";
 const KARATS = ["24K", "22K", "18K"] as const;
 type Karat = (typeof KARATS)[number];
 
-interface LiveRates {
-  rates: Record<string, number>;
-  lastUpdated: string;
-  source: "live" | "cached";
-  usdPerGram: number | null;
-  usdInr: number | null;
-}
 type HistoryPoint = { date: string; "24K"?: number; "22K"?: number; "18K"?: number };
+type ScrapeResponse = {
+  success: boolean;
+  rates?: Record<string, number>;
+  error?: string;
+  source?: string;
+  note?: string;
+};
 
-function timeAgo(iso: string) {
-  const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} minute${m > 1 ? "s" : ""} ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h} hour${h > 1 ? "s" : ""} ago`;
-  return `${Math.floor(h / 24)} day(s) ago`;
+const TOP_BORDER: Record<Karat, string> = { "24K": "#2d6a9f", "22K": "#c8960c", "18K": "#64748b" };
+
+function timeSince(date: Date) {
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} minute${minutes > 1 ? "s" : ""} ago`;
+  const h = Math.floor(minutes / 60);
+  return `${h} hour${h > 1 ? "s" : ""} ago`;
 }
 
 export default function RatesPage() {
   const qc = useQueryClient();
-  const [manual, setManual] = useState<Record<Karat, number>>({ "24K": 0, "22K": 0, "18K": 0 });
+  // Manual overrides for the pre-filled live inputs (per karat).
+  const [edited, setEdited] = useState<Partial<Record<Karat, number>>>({});
 
   const { data: rates, isLoading } = useQuery({
     queryKey: ["rates"],
@@ -48,16 +50,6 @@ export default function RatesPage() {
       const res = await fetch("/api/rates");
       return (await res.json()).data as GoldRate[];
     },
-  });
-
-  const { data: live, isFetching: liveFetching, refetch: refetchLive } = useQuery({
-    queryKey: ["gold-rate-live"],
-    queryFn: async () => {
-      const res = await fetch("/api/gold-rate/live");
-      if (!res.ok) throw new Error("Failed to load live rates");
-      return (await res.json()) as LiveRates;
-    },
-    refetchInterval: 30 * 60 * 1000, // 30 minutes
   });
 
   const { data: history = [] } = useQuery({
@@ -68,18 +60,34 @@ export default function RatesPage() {
     },
   });
 
-  // Auto-refresh live rates every 30 min (also covered by refetchInterval).
-  useEffect(() => {
-    const id = setInterval(() => refetchLive(), 30 * 60 * 1000);
-    return () => clearInterval(id);
-  }, [refetchLive]);
+  // Live rates — useQuery auto-fetches on mount; refetch on demand.
+  const { data: scrape, isFetching: fetching, refetch: fetchLiveRates, dataUpdatedAt } = useQuery({
+    queryKey: ["gold-rate-scrape"],
+    queryFn: async () => {
+      const res = await fetch("/api/gold-rate/scrape");
+      return (await res.json()) as ScrapeResponse;
+    },
+    refetchOnWindowFocus: false,
+    staleTime: 60 * 60 * 1000,
+  });
 
-  const saveMutation = useMutation({
-    mutationFn: async (payload: { rates: Record<string, number>; source: string }) => {
+  const liveRates = scrape?.success ? scrape.rates ?? null : null;
+  const fetchError = scrape && !scrape.success
+    ? (scrape.error ?? "Could not fetch rates. Check internet connection.")
+    : null;
+  const lastFetched = liveRates && dataUpdatedAt ? new Date(dataUpdatedAt) : null;
+
+  // Value shown in each editable input: the admin's override, else the fetched value.
+  const valueFor = (k: Karat) => edited[k] ?? liveRates?.[k] ?? 0;
+
+  const applyMutation = useMutation({
+    mutationFn: async () => {
+      const payload = Object.fromEntries(KARATS.map((k) => [k, valueFor(k)]).filter(([, v]) => (v as number) > 0));
+      if (Object.keys(payload).length === 0) throw new Error("Enter at least one rate");
       const res = await fetch("/api/rates/bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ rates: payload, source: "auto-live" }),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed to save");
     },
@@ -87,7 +95,7 @@ export default function RatesPage() {
       qc.invalidateQueries({ queryKey: ["rates"] });
       qc.invalidateQueries({ queryKey: ["gold-rates"] });        // dashboard rate card
       qc.invalidateQueries({ queryKey: ["gold-rate-history"] });
-      toast.success("Rates updated just now");
+      toast.success("Rates updated and saved to shop");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -96,21 +104,6 @@ export default function RatesPage() {
     (rates ?? [])
       .filter((r) => r.karat === k)
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
-
-  const applyLive = () => {
-    if (!live) return;
-    saveMutation.mutate({ rates: live.rates, source: "live" });
-  };
-
-  const submitManual = () => {
-    const payload = Object.fromEntries(KARATS.filter((k) => manual[k] > 0).map((k) => [k, manual[k]]));
-    if (Object.keys(payload).length === 0) {
-      toast.error("Enter at least one rate");
-      return;
-    }
-    saveMutation.mutate({ rates: payload, source: "manual" });
-    setManual({ "24K": 0, "22K": 0, "18K": 0 });
-  };
 
   const columns: ColumnDef<GoldRate>[] = [
     { accessorKey: "karat", header: "Karat" },
@@ -126,59 +119,88 @@ export default function RatesPage() {
         <h2 className="text-2xl font-bold flex items-center gap-2">
           <TrendingUp className="h-6 w-6 text-[#2d6a9f]" /> Gold Rates
         </h2>
-        <p className="text-muted-foreground text-sm mt-1">Live market rates, trends and manual updates</p>
+        <p className="text-muted-foreground text-sm mt-1">Estimated live rates, trends and manual updates</p>
       </div>
 
-      {/* ── LIVE MARKET RATES ── */}
-      <div style={{ background: "#f0f7ff", border: "1px solid #bfdbfe", borderRadius: "10px", padding: "20px 24px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "14px" }}>
-          <span style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "#1e40af" }}>
-            LIVE MARKET RATES{live ? ` · ${live.source === "live" ? "Live" : "Cached"}` : ""}
-          </span>
-          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-            {live && <span style={{ fontSize: "12px", color: "#64748b" }}>Last updated: {timeAgo(live.lastUpdated)}</span>}
-            <button onClick={() => refetchLive()} disabled={liveFetching}
-              style={{ display: "inline-flex", alignItems: "center", gap: "6px", height: "32px", padding: "0 12px", borderRadius: "6px", border: "1px solid #bfdbfe", background: "white", color: "#2563aa", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>
-              {liveFetching ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Refresh
-            </button>
-            <button onClick={applyLive} disabled={!live || saveMutation.isPending}
-              style={{ display: "inline-flex", alignItems: "center", gap: "6px", height: "32px", padding: "0 12px", borderRadius: "6px", border: "none", background: "#1e3a5f", color: "white", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>
-              {saveMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Apply to Shop Rates
-            </button>
-          </div>
+      {/* ── LIVE RATES (international price + duties) ── */}
+      <div style={{
+        background: "white", borderRadius: "10px", padding: "20px 24px",
+        border: fetchError ? "1px solid #fecaca" : "1px solid #e2e8f0",
+      }}>
+        <div style={{ marginBottom: "14px" }}>
+          <p style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "#1e3a5f", margin: 0 }}>
+            LIVE CHENNAI GOLD RATES
+          </p>
+          <p style={{ fontSize: "12px", color: "#94a3b8", margin: "2px 0 0 0" }}>
+            Source: {scrape?.source ?? "international price + Indian duties"}
+          </p>
         </div>
+
+        {/* Display boxes */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {KARATS.map((k) => (
-            <div key={k} style={{ background: "white", border: "1px solid #bfdbfe", borderRadius: "8px", padding: "14px 16px" }}>
-              <p style={{ fontSize: "12px", fontWeight: 600, color: "#64748b", margin: 0 }}>{k}</p>
-              <p style={{ fontSize: "22px", fontWeight: 700, color: "#1e3a5f", margin: "4px 0 0 0" }}>
-                {live ? `₹${live.rates[k]?.toLocaleString("en-IN") ?? "—"}` : "…"}
-              </p>
+            <div key={k} style={{
+              background: "white", border: "1px solid #e2e8f0",
+              borderTop: `3px solid ${TOP_BORDER[k]}`, borderRadius: "8px", padding: "16px 20px",
+            }}>
+              <p style={{ fontSize: "12px", color: "#64748b", fontWeight: 600, margin: 0 }}>{k} Gold</p>
+              {fetching && !liveRates ? (
+                <div className="shimmer-bar" style={{ height: "28px", borderRadius: "4px", margin: "6px 0" }} />
+              ) : (
+                <p style={{ fontSize: "24px", fontWeight: 800, color: "#0f172a", margin: "4px 0 0 0" }}>
+                  {liveRates ? `₹${liveRates[k]?.toLocaleString("en-IN") ?? "—"}` : "—"}
+                </p>
+              )}
               <p style={{ fontSize: "11px", color: "#94a3b8", margin: 0 }}>per gram</p>
             </div>
           ))}
         </div>
-      </div>
 
-      {/* ── MANUAL UPDATE ── */}
-      <Card>
-        <CardHeader className="pb-3"><CardTitle className="text-base">Manual Rate Update</CardTitle></CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-            {KARATS.map((k) => (
-              <div key={k}>
-                <label className="text-sm text-muted-foreground mb-1 block">{k} rate (₹/g)</label>
-                <DecimalInput className={inputClassName} placeholder="0"
-                  value={manual[k]} onChange={(n) => setManual((p) => ({ ...p, [k]: n }))} />
-              </div>
-            ))}
-            <button onClick={submitManual} disabled={saveMutation.isPending}
-              style={{ height: "40px", borderRadius: "6px", border: "none", background: "#1e3a5f", color: "white", fontSize: "14px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-              {saveMutation.isPending && <Loader2 size={15} className="animate-spin" />} Update Rates
+        {/* Editable pre-filled inputs */}
+        <p style={{ fontSize: "12px", color: "#64748b", margin: "16px 0 8px 0" }}>
+          These are estimated rates. Verify with your local GJF bulletin and adjust if needed.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {KARATS.map((k) => (
+            <div key={k}>
+              <label style={{ fontSize: "12px", color: "#64748b", fontWeight: 600, display: "block", marginBottom: "4px" }}>
+                {k} (₹/g)
+              </label>
+              <DecimalInput className={inputClassName} placeholder="0"
+                value={valueFor(k)} onChange={(n) => setEdited((p) => ({ ...p, [k]: n }))} />
+            </div>
+          ))}
+        </div>
+
+        {/* Info note */}
+        <div style={{
+          background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "6px",
+          padding: "12px 16px", fontSize: "12px", color: "#92400e", marginTop: "14px",
+        }}>
+          ℹ️ These rates are calculated from international gold prices + Indian import duties (~20%).
+          Actual retail rates may vary by ₹100-500/g. Always verify with your local GJF or IBJA bulletin
+          before updating.
+        </div>
+
+        {/* Actions */}
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginTop: "14px" }}>
+          <span style={{ fontSize: "12px", color: fetchError ? "#dc2626" : "#94a3b8" }}>
+            {fetchError ? fetchError : lastFetched ? `Last fetched: ${timeSince(lastFetched)}` : "Fetching…"}
+          </span>
+          <div style={{ display: "flex", gap: "8px", marginLeft: "auto" }}>
+            <button onClick={() => { setEdited({}); fetchLiveRates(); }} disabled={fetching}
+              style={{ display: "inline-flex", alignItems: "center", gap: "6px", height: "34px", padding: "0 14px", borderRadius: "6px", border: "1px solid #2d6a9f", background: "white", color: "#2d6a9f", fontSize: "13px", fontWeight: 600, cursor: fetching ? "not-allowed" : "pointer" }}>
+              {fetching ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+              {fetching ? "Fetching…" : "Fetch Live Rates"}
+            </button>
+            <button onClick={() => applyMutation.mutate()} disabled={applyMutation.isPending}
+              style={{ display: "inline-flex", alignItems: "center", gap: "6px", height: "34px", padding: "0 14px", borderRadius: "6px", border: "none", background: "#2d6a9f", color: "white", fontSize: "13px", fontWeight: 600, cursor: applyMutation.isPending ? "not-allowed" : "pointer" }}>
+              {applyMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+              Apply to Shop Rates
             </button>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* ── TREND GRAPH ── */}
       <div style={{ background: "white", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "20px" }}>

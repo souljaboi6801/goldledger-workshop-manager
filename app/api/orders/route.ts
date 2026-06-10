@@ -14,6 +14,7 @@ const orderSchema = z.object({
   fineness: z.number().min(0),
   fullTouch: z.number().min(0),
   halfTouch: z.number().min(0),
+  touchMode: z.string().optional(),
   length: z.number().min(0),
   lengthUnit: z.string().default("INCH"),
   clip: z.string().optional(),

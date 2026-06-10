@@ -73,6 +73,7 @@ model Order {
   fineness         Float     @default(0)
   fullTouch        Float     @default(0) @map("full_touch")
   halfTouch        Float     @default(0) @map("half_touch")
+  touchMode        String?   @default("half") @map("touch_mode")
   length           Float     @default(0)
   lengthUnit       String    @default("INCH") @map("length_unit")
   clip             String?

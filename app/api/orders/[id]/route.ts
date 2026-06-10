@@ -11,6 +11,7 @@ const updateSchema = z.object({
   fineness: z.number().min(0).optional(),
   fullTouch: z.number().min(0).optional(),
   halfTouch: z.number().min(0).optional(),
+  touchMode: z.string().nullable().optional(),
   length: z.number().min(0).optional(),
   lengthUnit: z.string().optional(),
   clip: z.string().optional(),
