@@ -26,7 +26,10 @@ export async function GET(req: NextRequest) {
 
           const [orders, expenses] = await Promise.all([
             prisma.order.aggregate({
-              where: { recDate: { gte: start, lte: end }, status: "completed" },
+              where: {
+                updatedAt: { gte: start, lte: end },
+                status: { in: ["completed", "delivered"] },
+              },
               _sum: { makingCharges: true },
             }),
             prisma.expense.aggregate({

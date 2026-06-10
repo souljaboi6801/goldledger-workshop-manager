@@ -7,7 +7,6 @@ import {
   ShoppingBag,
   FileText,
   Receipt,
-  AlertCircle,
   Settings,
   Users,
   Box,
@@ -38,11 +37,6 @@ const navItems: NavItem[] = [
     label: "Orders",
     href: "/orders",
     icon: ShoppingBag,
-  },
-  {
-    label: "Due",
-    href: "/due",
-    icon: AlertCircle,
   },
   {
     label: "Expense",
@@ -91,7 +85,7 @@ export function Sidebar({ onClose }: SidebarProps) {
     <div className="flex h-full flex-col bg-card border-r">
       {/* Logo */}
       <div className="flex items-center gap-3 px-6 py-5 border-b">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#B8860B]">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#2d6a9f]">
           <Gem className="h-5 w-5 text-white" />
         </div>
         <div>
@@ -112,10 +106,10 @@ export function Sidebar({ onClose }: SidebarProps) {
                 <button
                   onClick={() => toggleExpand(item.label)}
                   className={cn(
-                    "w-full flex items-center justify-between px-3 py-2 rounded-md text-sm font-medium transition-colors",
+                    "w-full flex items-center justify-between px-3 py-2 text-sm transition-colors border-l-[3px] rounded-r-md",
                     hasActiveChild
-                      ? "text-[#B8860B] bg-[#B8860B]/10"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                      ? "bg-[#e8f4fd] text-[#2d6a9f] font-semibold border-[#2d6a9f]"
+                      : "border-transparent text-[#64748b] font-normal hover:bg-[#f0f7ff] hover:text-[#2d6a9f]"
                   )}
                 >
                   <span className="flex items-center gap-3">
@@ -130,17 +124,17 @@ export function Sidebar({ onClose }: SidebarProps) {
                 </button>
 
                 {isExpanded && (
-                  <div className="mt-1 ml-4 space-y-1">
+                  <div className="mt-1 space-y-1">
                     {item.children.map((child) => (
                       <Link
                         key={child.href}
                         href={child.href!}
                         onClick={onClose}
                         className={cn(
-                          "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
+                          "flex items-center gap-3 py-2 pl-10 pr-3 text-[13px] transition-colors border-l-[3px] rounded-r-md",
                           isActive(child.href)
-                            ? "bg-[#B8860B] text-white font-medium"
-                            : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                            ? "bg-[#e8f4fd] text-[#2d6a9f] font-semibold border-[#2d6a9f]"
+                            : "border-transparent text-[#64748b] hover:bg-[#f0f7ff] hover:text-[#2d6a9f]"
                         )}
                       >
                         <child.icon className="h-4 w-4" />
@@ -159,10 +153,10 @@ export function Sidebar({ onClose }: SidebarProps) {
               href={item.href!}
               onClick={onClose}
               className={cn(
-                "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors",
+                "flex items-center gap-3 px-3 py-2 text-sm transition-colors border-l-[3px] rounded-r-md",
                 isActive(item.href)
-                  ? "bg-[#B8860B] text-white"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                  ? "bg-[#e8f4fd] text-[#2d6a9f] font-semibold border-[#2d6a9f]"
+                  : "border-transparent text-[#64748b] font-normal hover:bg-[#f0f7ff] hover:text-[#2d6a9f]"
               )}
             >
               <item.icon className="h-4 w-4" />

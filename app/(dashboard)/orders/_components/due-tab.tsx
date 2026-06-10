@@ -6,8 +6,9 @@ import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Loader2, RotateCcw, RefreshCw, AlertCircle } from "lucide-react";
+import { Loader2, RotateCcw, ArrowUp, ArrowDown } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
+import { DecimalInput } from "@/components/ui/decimal-input";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 
 interface Customer { id: string; name: string; phone: string; city: string | null; totalDue: number; }
@@ -15,24 +16,24 @@ interface DuePayment { id: string; paidAt: string; previousDue: number; amountPa
 
 const lbl: React.CSSProperties = {
   display: "block", fontSize: "12px", fontWeight: 500,
-  color: "#475569", marginBottom: "4px",
+  color: "var(--ord-label)", marginBottom: "4px",
 };
 const inp: React.CSSProperties = {
   height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px solid #e2e8f0", background: "white",
-  padding: "0 12px", fontSize: "13px", color: "#0f172a", outline: "none",
+  border: "1px solid var(--ord-border)", background: "var(--ord-input-bg)",
+  padding: "0 12px", fontSize: "13px", color: "var(--ord-text)", outline: "none",
 };
 const inpRo: React.CSSProperties = {
   height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px dashed #e2e8f0", background: "#f8fafc",
-  padding: "0 12px", fontSize: "13px", color: "#64748b", cursor: "default", outline: "none",
+  border: "1px dashed var(--ord-ro-border)", background: "var(--ord-ro-bg)",
+  padding: "0 12px", fontSize: "13px", color: "var(--ord-ro-text)", cursor: "default", outline: "none",
 };
 
 const TH: React.CSSProperties = {
   padding: "0 12px", height: "34px", textAlign: "left",
-  color: "#1e4f7a", fontSize: "11px", fontWeight: 700,
+  color: "var(--ord-thead-text)", fontSize: "11px", fontWeight: 700,
   letterSpacing: "0.06em", textTransform: "uppercase",
-  whiteSpace: "nowrap", borderBottom: "1px solid #bfdbfe",
+  whiteSpace: "nowrap", borderBottom: "1px solid var(--ord-thead-border)",
 };
 
 function inputFocus(e: React.FocusEvent<HTMLInputElement>) {
@@ -40,8 +41,46 @@ function inputFocus(e: React.FocusEvent<HTMLInputElement>) {
   e.currentTarget.style.boxShadow = "0 0 0 3px rgba(45,106,159,0.12)";
 }
 function inputBlur(e: React.FocusEvent<HTMLInputElement>) {
-  e.currentTarget.style.borderColor = "#e2e8f0";
+  e.currentTarget.style.borderColor = "var(--ord-border)";
   e.currentTarget.style.boxShadow = "none";
+}
+
+/* ─── Due field: white input box, colored number text + direction badge ─── */
+function DueBox({ value, selected = true }: { value: number; selected?: boolean }) {
+  const pos = value > 0, neg = value < 0;
+  const textColor = !selected ? "#94a3b8" : pos ? "#dc2626" : neg ? "#2563aa" : "#16a34a";
+  const badgeBg = pos ? "#991b1b" : neg ? "#1e40af" : "#16a34a";
+  const badge = pos ? "⚠ Customer owes shop" : neg ? "↩ Shop owes customer" : "✓ Cleared";
+  return (
+    <div>
+      <div style={{
+        background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "6px",
+        padding: "10px 14px", fontSize: "15px", fontWeight: 700, width: "100%",
+        color: textColor,
+      }}>
+        {Math.abs(value).toFixed(3)}
+      </div>
+      <span style={{
+        display: "inline-block", marginTop: "6px", background: badgeBg, color: "#ffffff",
+        borderRadius: "4px", padding: "2px 8px", fontSize: "11px", fontWeight: 600,
+      }}>
+        {badge}
+      </span>
+    </div>
+  );
+}
+
+/* ─── FIX 3: colored pill for payment-history cells ────────────────── */
+function HistPill({ value, paid = false }: { value: number; paid?: boolean }) {
+  const bg = paid ? "#16a34a" : value > 0 ? "#dc2626" : value < 0 ? "#2563aa" : "#16a34a";
+  return (
+    <span style={{
+      color: "#ffffff", background: bg, borderRadius: "4px",
+      padding: "2px 8px", fontWeight: 700,
+    }}>
+      {Math.abs(value).toFixed(3)}
+    </span>
+  );
 }
 
 const schema = z.object({
@@ -62,9 +101,13 @@ export function DueTab() {
     },
   });
 
-  const dueCustomers = allCustomers.filter(c => c.totalDue > 0);
-  const totalAllDue  = allCustomers.reduce((s, c) => s + (c.totalDue ?? 0), 0);
-  const dueCount     = dueCustomers.length;
+  // FIX 5: include both positive (customer owes) and negative (shop owes) dues
+  const dueCustomers = allCustomers.filter(c => c.totalDue !== 0);
+  // FIX 2: split totals
+  const oweCustomers     = allCustomers.filter(c => c.totalDue > 0);
+  const shopOwesCustomers = allCustomers.filter(c => c.totalDue < 0);
+  const oweTotal  = oweCustomers.reduce((s, c) => s + c.totalDue, 0);
+  const shopTotal = shopOwesCustomers.reduce((s, c) => s + Math.abs(c.totalDue), 0);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -76,8 +119,8 @@ export function DueTab() {
 
   const selectedCustomer = allCustomers.find(c => c.id === customerId);
   const currentDue  = selectedCustomer?.totalDue ?? 0;
-  const balanceDue  = Math.max(0, currentDue - (amountPaid || 0));
-  const balPos      = balanceDue > 0;
+  // Negative balance means the shop owes the customer.
+  const balanceDue  = currentDue - (amountPaid || 0);
 
   const { data: paymentHistory = [], isLoading: histLoading } = useQuery({
     queryKey: ["due-payments", customerId],
@@ -97,63 +140,71 @@ export function DueTab() {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
+      return (await res.json()) as { newTotalDue: number };
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["customers"] });
-      qc.invalidateQueries({ queryKey: ["due-payments", customerId] });
-      toast.success("Payment recorded");
-      form.reset({ customerId: "", amountPaid: 0, notes: "" });
+    onSuccess: async (res) => {
+      // FIX 3: aggressively refresh so Current Due / Balance Due / history
+      // reflect the new balance immediately (no page refresh needed).
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["customers"] }),
+        qc.invalidateQueries({ queryKey: ["customers-all"] }),
+        qc.invalidateQueries({ queryKey: ["due-payments", customerId] }),
+      ]);
+      await Promise.all([
+        qc.refetchQueries({ queryKey: ["customers"] }),
+        qc.refetchQueries({ queryKey: ["due-payments", customerId] }),
+      ]);
+      // Keep the customer selected; just clear the amount so Current/Balance
+      // show the refreshed totalDue from the customers query.
+      form.setValue("amountPaid", 0);
+      form.setValue("notes", "");
+      toast.success(`Payment recorded. New balance: ${(res?.newTotalDue ?? 0).toFixed(3)}`);
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
   return (
     <div className="anim-fade" style={{
-      padding: "20px", background: "#f8fafc", minHeight: "100%",
+      padding: "20px", background: "var(--ord-bg)", minHeight: "100%",
       display: "flex", flexDirection: "column", gap: "16px",
     }}>
 
-      {/* ── Total Due Banner ── */}
-      <div className="anim-slide-left" style={{
-        background: "#2d6a9f", borderRadius: "10px",
-        padding: "20px 28px", display: "flex",
-        justifyContent: "space-between", alignItems: "center",
-        boxShadow: "0 4px 16px rgba(45,106,159,0.18)",
-      }}>
-        <div>
+      {/* ── FIX 2: Split Outstanding Banner ── */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+        {/* Customers owe shop */}
+        <div className="anim-slide-left" style={{
+          background: "#dc2626", borderRadius: "10px", padding: "20px 24px",
+          position: "relative", opacity: oweTotal > 0 ? 1 : 0.6,
+        }}>
+          <ArrowUp size={24} style={{ position: "absolute", top: "16px", right: "20px", color: "#ffffff" }} />
           <p style={{
-            color: "#94a3b8", fontSize: "12px", fontWeight: 600,
-            letterSpacing: "0.1em", marginBottom: "6px", margin: 0,
-          }}>
-            TOTAL OUTSTANDING DUE
+            color: "rgba(255,255,255,0.75)", fontSize: "11px", fontWeight: 700,
+            letterSpacing: "0.1em", margin: 0,
+          }}>CUSTOMERS OWE SHOP</p>
+          <p style={{ color: "#ffffff", fontSize: "32px", fontWeight: 800, lineHeight: 1.1, margin: "8px 0 4px 0" }}>
+            {oweTotal.toFixed(3)}
           </p>
-          <p style={{
-            color: "white", fontSize: "36px", fontWeight: 700,
-            lineHeight: 1, margin: "6px 0 0 0",
-          }}>
-            {totalAllDue.toFixed(3)}
-          </p>
-          <p style={{ color: "#94a3b8", fontSize: "12px", marginTop: "6px", margin: 0 }}>
-            across {dueCount} customer{dueCount !== 1 ? "s" : ""}
+          <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "12px", margin: 0 }}>
+            {oweTotal > 0 ? `across ${oweCustomers.length} customer${oweCustomers.length !== 1 ? "s" : ""}` : "All clear"}
           </p>
         </div>
-        <div style={{
-          display: "flex", flexDirection: "column",
-          alignItems: "center", gap: "8px",
+
+        {/* Shop owes customers */}
+        <div className="anim-slide-right" style={{
+          background: "#2563aa", borderRadius: "10px", padding: "20px 24px",
+          position: "relative", opacity: shopTotal > 0 ? 1 : 0.6,
         }}>
-          <AlertCircle size={36} style={{ color: totalAllDue > 0 ? "#f59e0b" : "#475569" }} />
-          <button
-            onClick={() => qc.invalidateQueries({ queryKey: ["customers"] })}
-            style={{
-              background: "rgba(255,255,255,0.1)", color: "white",
-              border: "1px solid rgba(255,255,255,0.2)",
-              borderRadius: "6px", padding: "4px 12px",
-              fontSize: "12px", cursor: "pointer",
-              display: "flex", alignItems: "center", gap: "4px",
-            }}
-          >
-            <RefreshCw size={12} /> Refresh
-          </button>
+          <ArrowDown size={24} style={{ position: "absolute", top: "16px", right: "20px", color: "#ffffff" }} />
+          <p style={{
+            color: "rgba(255,255,255,0.75)", fontSize: "11px", fontWeight: 700,
+            letterSpacing: "0.1em", margin: 0,
+          }}>SHOP OWES CUSTOMERS</p>
+          <p style={{ color: "#ffffff", fontSize: "32px", fontWeight: 800, lineHeight: 1.1, margin: "8px 0 4px 0" }}>
+            {shopTotal.toFixed(3)}
+          </p>
+          <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "12px", margin: 0 }}>
+            {shopTotal > 0 ? `across ${shopOwesCustomers.length} customer${shopOwesCustomers.length !== 1 ? "s" : ""}` : "All clear"}
+          </p>
         </div>
       </div>
 
@@ -162,12 +213,12 @@ export function DueTab() {
 
         {/* ── Payment Form ── */}
         <div className="anim-slide-left card-hover" style={{
-          background: "white", borderRadius: "10px",
-          border: "1px solid #e2e8f0",
+          background: "var(--ord-card)", borderRadius: "10px",
+          border: "1px solid var(--ord-border)",
           overflow: "hidden",
         }}>
           <div style={{
-            background: "#f0f7ff", borderBottom: "1px solid #e2e8f0",
+            background: "var(--ord-formhead-bg)", borderBottom: "1px solid var(--ord-border)",
             padding: "14px 20px",
           }}>
             <span style={{
@@ -184,7 +235,12 @@ export function DueTab() {
                     <label style={lbl}>Name *</label>
                     <FormControl>
                       <Combobox
-                        options={dueCustomers.map(c => ({ value: c.id, label: `${c.name}${c.city ? ` — ${c.city}` : ""}` }))}
+                        options={dueCustomers.map(c => ({
+                          value: c.id,
+                          label: `${c.name}${c.city ? ` — ${c.city}` : ""}`,
+                          rightLabel: `${c.totalDue > 0 ? "↑" : "↓"} ${Math.abs(c.totalDue).toFixed(3)}g`,
+                          rightColor: c.totalDue > 0 ? "#dc2626" : "#2563aa",
+                        }))}
                         value={field.value}
                         onValueChange={field.onChange}
                         placeholder="Select customer with due..."
@@ -204,40 +260,24 @@ export function DueTab() {
 
                 <div>
                   <label style={lbl}>Current Due</label>
-                  <input readOnly value={currentDue.toFixed(3)}
-                    style={{
-                      height: "36px", width: "100%", borderRadius: "6px",
-                      border: currentDue > 0 ? "1px solid #fecaca" : "1px dashed #e2e8f0",
-                      background: currentDue > 0 ? "#fef2f2" : "#f8fafc",
-                      padding: "0 12px", fontSize: "15px", fontWeight: 700,
-                      color: currentDue > 0 ? "#dc2626" : "#16a34a",
-                      cursor: "default", outline: "none",
-                    }} />
+                  <DueBox value={currentDue} selected={!!customerId} />
                 </div>
 
                 <FormField control={form.control} name="amountPaid" render={({ field }) => (
                   <FormItem>
                     <label style={lbl}>Update Due (Amount Paying) *</label>
                     <FormControl>
-                      <input type="number" step="0.001" style={inp}
+                      <DecimalInput style={inp} placeholder="Enter amount"
                         onFocus={inputFocus} onBlur={inputBlur}
                         value={field.value}
-                        onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
+                        onChange={(n) => field.onChange(n)} />
                     </FormControl>
                   </FormItem>
                 )} />
 
                 <div>
                   <label style={lbl}>Balance Due</label>
-                  <input readOnly value={balanceDue.toFixed(3)}
-                    style={{
-                      height: "36px", width: "100%", borderRadius: "6px",
-                      border: `1px solid ${balPos ? "#fecaca" : "#bbf7d0"}`,
-                      background: balPos ? "#fef2f2" : "#f0fdf4",
-                      padding: "0 12px", fontSize: "15px", fontWeight: 700,
-                      color: balPos ? "#dc2626" : "#16a34a",
-                      cursor: "default", outline: "none",
-                    }} />
+                  <DueBox value={balanceDue} selected={!!customerId} />
                 </div>
 
                 <FormField control={form.control} name="notes" render={({ field }) => (
@@ -250,7 +290,7 @@ export function DueTab() {
                   </FormItem>
                 )} />
 
-                <div style={{ display: "flex", gap: "8px", paddingTop: "12px", borderTop: "1px solid #e2e8f0" }}>
+                <div style={{ display: "flex", gap: "8px", paddingTop: "12px", borderTop: "1px solid var(--ord-border)" }}>
                   <button
                     disabled={!customerId || paymentMutation.isPending}
                     onClick={form.handleSubmit(v => paymentMutation.mutate(v))}
@@ -273,14 +313,14 @@ export function DueTab() {
                     onClick={() => form.reset({ customerId: "", amountPaid: 0, notes: "" })}
                     className="btn-lift"
                     style={{
-                      background: "white", color: "#475569",
-                      border: "1px solid #e2e8f0", height: "36px",
+                      background: "var(--ord-card)", color: "var(--ord-text-secondary)",
+                      border: "1px solid var(--ord-border)", height: "36px",
                       padding: "0 14px", borderRadius: "6px",
                       fontSize: "13px", cursor: "pointer",
                       display: "flex", alignItems: "center", gap: "6px",
                     }}
-                    onMouseOver={(e) => (e.currentTarget.style.background = "#f0f7ff")}
-                    onMouseOut={(e) => (e.currentTarget.style.background = "white")}
+                    onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
+                    onMouseOut={(e) => (e.currentTarget.style.background = "var(--ord-card)")}
                   >
                     <RotateCcw size={13} /> CLEAR
                   </button>
@@ -292,12 +332,12 @@ export function DueTab() {
 
         {/* ── Payment History ── */}
         <div className="anim-slide-right card-hover" style={{
-          background: "white", borderRadius: "10px",
-          border: "1px solid #e2e8f0",
+          background: "var(--ord-card)", borderRadius: "10px",
+          border: "1px solid var(--ord-border)",
           overflow: "hidden", display: "flex", flexDirection: "column",
         }}>
           <div style={{
-            background: "white", borderBottom: "1px solid #e2e8f0",
+            background: "var(--ord-card)", borderBottom: "1px solid var(--ord-border)",
             padding: "14px 16px", display: "flex",
             justifyContent: "space-between", alignItems: "center",
           }}>
@@ -335,7 +375,7 @@ export function DueTab() {
             ) : (
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
                 <thead>
-                  <tr style={{ background: "#e8f4fd" }}>
+                  <tr style={{ background: "var(--ord-thead-bg)" }}>
                     {["Date", "Prev. Due", "Paid", "Balance", "Notes"].map(h => (
                       <th key={h} style={TH}>{h}</th>
                     ))}
@@ -344,18 +384,16 @@ export function DueTab() {
                 <tbody>
                   {paymentHistory.map((p, i) => (
                     <tr key={p.id} style={{
-                      background: i % 2 === 0 ? "white" : "#fafbfc",
-                      borderBottom: "1px solid #f1f5f9",
+                      background: i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)",
+                      borderBottom: "1px solid var(--ord-divider)",
                     }}>
-                      <td style={{ padding: "0 12px", height: "38px", whiteSpace: "nowrap", color: "#475569" }}>
+                      <td style={{ padding: "0 12px", height: "38px", whiteSpace: "nowrap", color: "var(--ord-text-secondary)" }}>
                         {format(new Date(p.paidAt), "dd/MM/yy HH:mm")}
                       </td>
-                      <td style={{ padding: "0 12px", color: "#dc2626", fontWeight: 600 }}>{p.previousDue.toFixed(3)}</td>
-                      <td style={{ padding: "0 12px", color: "#16a34a", fontWeight: 600 }}>{p.amountPaid.toFixed(3)}</td>
-                      <td style={{ padding: "0 12px", fontWeight: 600, color: p.balanceDue > 0 ? "#dc2626" : "#16a34a" }}>
-                        {p.balanceDue.toFixed(3)}
-                      </td>
-                      <td style={{ padding: "0 12px", color: "#64748b" }}>{p.notes ?? "—"}</td>
+                      <td style={{ padding: "0 12px" }}><HistPill value={p.previousDue} /></td>
+                      <td style={{ padding: "0 12px" }}><HistPill value={p.amountPaid} paid /></td>
+                      <td style={{ padding: "0 12px" }}><HistPill value={p.balanceDue} /></td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{p.notes ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>

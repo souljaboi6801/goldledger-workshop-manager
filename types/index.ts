@@ -14,6 +14,7 @@ export interface Customer {
   idProofType?: string | null;
   idProofNumber?: string | null;
   address?: string | null;
+  totalDue: number;
   createdAt: Date;
   updatedAt: Date;
 }

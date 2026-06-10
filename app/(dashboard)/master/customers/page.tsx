@@ -38,8 +38,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import type { Customer, Order } from "@/types";
 
 const customerSchema = z.object({
@@ -90,8 +89,8 @@ export default function CustomersPage() {
 
   const customersWithDue: CustomerWithDue[] = (customersData ?? []).map((c) => {
     const customerOrders = (ordersData ?? []).filter((o) => o.customerId === c.id);
-    const totalDue = customerOrders.reduce((sum, o) => sum + (o.dueAmount ?? 0), 0);
-    return { ...c, orders: customerOrders, totalDue };
+    // Use the authoritative customer.totalDue (maintained by complete/due routes)
+    return { ...c, orders: customerOrders, totalDue: c.totalDue ?? 0 };
   });
 
   const createMutation = useMutation({
@@ -205,10 +204,21 @@ export default function CustomersPage() {
       header: "Total Due",
       cell: ({ row }) => {
         const due = row.original.totalDue ?? 0;
-        return due > 0 ? (
-          <span style={{ color: "#dc2626", fontWeight: 600 }}>{formatCurrency(due)}</span>
-        ) : (
-          <Badge variant="success">Paid</Badge>
+        const pos = due > 0, neg = due < 0;
+        const bg = pos ? "#dc2626" : neg ? "#2563aa" : "#e2e8f0";
+        const color = pos || neg ? "#ffffff" : "#64748b";
+        const text = pos
+          ? `↑ ${Math.abs(due).toFixed(3)}g`
+          : neg
+          ? `↓ ${Math.abs(due).toFixed(3)}g`
+          : "✓ Clear";
+        return (
+          <span style={{
+            background: bg, color, borderRadius: "4px", padding: "3px 10px",
+            fontSize: "12px", fontWeight: 700, whiteSpace: "nowrap",
+          }}>
+            {text}
+          </span>
         );
       },
     },

@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Users, ShoppingBag, AlertCircle, TrendingUp, MessageSquare, Loader2,
+  Users, ShoppingBag, AlertCircle, TrendingUp, MessageSquare, Loader2, ArrowUp, ArrowDown,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
-import { formatCurrency, formatDate } from "@/lib/utils";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
@@ -34,28 +33,29 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 function StatCard({
-  title, value, icon: Icon, isLoading, subtitle,
+  title, value, icon: Icon, isLoading, subtitle, valueColor = "#0f172a", valueSize = "28px",
 }: {
   title: string; value: string | number; icon: React.ComponentType<{ className?: string }>;
-  isLoading?: boolean; subtitle?: string;
+  isLoading?: boolean; subtitle?: string; valueColor?: string; valueSize?: string;
 }) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
-        <Icon className="h-4 w-4 text-[#B8860B]" />
-      </CardHeader>
-      <CardContent>
-        {isLoading ? (
-          <Skeleton className="h-8 w-24" />
-        ) : (
-          <>
-            <div className="text-2xl font-bold">{value}</div>
-            {subtitle && <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>}
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <div style={{
+      background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px",
+      padding: "20px 24px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+    }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <span style={{ color: "#64748b", fontSize: "13px", fontWeight: 500 }}>{title}</span>
+        <Icon className="h-[18px] w-[18px] text-[#2d6a9f] opacity-70" />
+      </div>
+      {isLoading ? (
+        <Skeleton className="h-7 w-24 mt-2" />
+      ) : (
+        <>
+          <div style={{ color: valueColor, fontSize: valueSize, fontWeight: 700, marginTop: "8px" }}>{value}</div>
+          {subtitle && <p style={{ color: "#94a3b8", fontSize: "12px", marginTop: "4px" }}>{subtitle}</p>}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -87,7 +87,12 @@ export default function DashboardPage() {
     },
   });
 
-  const dueCustomersCount = (allCustomers ?? []).filter(c => c.totalDue > 0).length;
+  // FIX 6: split dues into "customers owe shop" (positive) and "shop owes customers" (negative)
+  const oweList = (allCustomers ?? []).filter(c => c.totalDue > 0);
+  const shopList = (allCustomers ?? []).filter(c => c.totalDue < 0);
+  const oweTotal = oweList.reduce((s, c) => s + c.totalDue, 0);
+  const shopTotal = shopList.reduce((s, c) => s + Math.abs(c.totalDue), 0);
+  const dueCustomersCount = oweList.length;
 
   const { data: pendingCount } = useQuery({
     queryKey: ["orders-pending-count"],
@@ -141,55 +146,93 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">Dashboard</h2>
-        <p className="text-muted-foreground">Overview of your jewellery shop</p>
+        <h2 style={{ color: "#0f172a", fontSize: "24px", fontWeight: 700, marginBottom: "4px" }}>Dashboard</h2>
+        <p style={{ color: "#64748b", fontSize: "14px", fontWeight: 400, margin: 0 }}>Overview of your jewellery shop</p>
       </div>
 
-      {dueCustomersCount > 0 && (
-        <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-4 gap-4">
-          <div className="flex items-center gap-3">
-            <AlertCircle className="h-5 w-5 text-amber-600 shrink-0" />
-            <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
-              {dueCustomersCount} customer{dueCustomersCount > 1 ? "s have" : " has"} pending dues.
-            </p>
+      {(oweList.length > 0 || shopList.length > 0) && (
+        <div style={{
+          background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px",
+          padding: "14px 20px", display: "flex", alignItems: "center",
+          justifyContent: "space-between", gap: "12px", flexWrap: "wrap",
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            {oweList.length > 0 && (
+              <span style={{
+                display: "inline-flex", alignItems: "center", gap: "6px",
+                background: "#fef2f2", color: "#dc2626", border: "1px solid #fecaca",
+                borderRadius: "6px", padding: "6px 12px", fontSize: "13px", fontWeight: 600,
+              }}>
+                ↑ {oweList.length} customer{oweList.length > 1 ? "s" : ""} owe shop · {oweTotal.toFixed(3)}g
+              </span>
+            )}
+            {shopList.length > 0 && (
+              <span style={{
+                display: "inline-flex", alignItems: "center", gap: "6px",
+                background: "#eff6ff", color: "#2563aa", border: "1px solid #bfdbfe",
+                borderRadius: "6px", padding: "6px 12px", fontSize: "13px", fontWeight: 600,
+              }}>
+                ↓ {shopList.length} customer{shopList.length > 1 ? "s" : ""} shop owes · {shopTotal.toFixed(3)}g
+              </span>
+            )}
           </div>
-          <Button size="sm" onClick={handleSendAllAlerts} disabled={sendingAll}
-            className="bg-[#B8860B] hover:bg-[#8B6914] text-white shrink-0">
-            {sendingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MessageSquare className="mr-2 h-4 w-4" />}
-            Send All WhatsApp Alerts
-          </Button>
+          {oweList.length > 0 && (
+            <button onClick={handleSendAllAlerts} disabled={sendingAll}
+              style={{
+                display: "inline-flex", alignItems: "center", gap: "8px",
+                background: "#ffffff", color: "#2d6a9f", border: "1px solid #2d6a9f",
+                borderRadius: "6px", padding: "7px 16px", fontSize: "13px", fontWeight: 600,
+                cursor: sendingAll ? "not-allowed" : "pointer",
+              }}>
+              {sendingAll ? <Loader2 size={15} className="animate-spin" /> : <MessageSquare size={15} />}
+              Send WhatsApp Alerts
+            </button>
+          )}
         </div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard title="Total Customers" value={customersData ?? 0} icon={Users} isLoading={customersLoading} />
-        <StatCard title="Today's Rate (22K)" value={latestRate22K ? `${formatCurrency(latestRate22K.ratePerGram)}/g` : "—"} icon={TrendingUp} />
-        <StatCard title="Due Customers" value={dueCustomersCount} icon={AlertCircle} subtitle="With pending balance" />
-        <StatCard title="Pending Orders" value={pendingCount ?? 0} icon={ShoppingBag} subtitle="Awaiting assignment" />
+        <StatCard title="Today's Rate (22K)"
+          value={latestRate22K ? `₹${Math.round(latestRate22K.ratePerGram).toLocaleString("en-IN")}` : "Tap to set rate"}
+          subtitle={latestRate22K ? "per gram · Updated today" : "Set in Master → Gold Rates"}
+          icon={TrendingUp}
+          valueColor={latestRate22K ? "#0f172a" : "#94a3b8"} valueSize={latestRate22K ? "28px" : "18px"} />
+        <StatCard title="Due Customers" value={dueCustomersCount} icon={AlertCircle} subtitle="With pending balance"
+          valueColor={dueCustomersCount > 0 ? "#dc2626" : "#0f172a"} />
+        <StatCard title="Pending Orders" value={pendingCount ?? 0} icon={ShoppingBag} subtitle="Awaiting assignment"
+          valueColor={(pendingCount ?? 0) > 0 ? "#d97706" : "#0f172a"} />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Monthly Revenue vs Expense ({new Date().getFullYear()})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {monthlyData ? (
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={monthlyData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                <XAxis dataKey="month" className="text-xs" />
-                <YAxis className="text-xs" tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
-                <Tooltip formatter={(value) => formatCurrency(Number(value))} contentStyle={{ fontSize: "12px" }} />
-                <Legend />
-                <Bar dataKey="revenue" name="Revenue" fill="#B8860B" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="expense" name="Expense" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <Skeleton className="h-[280px] w-full" />
-          )}
-        </CardContent>
-      </Card>
+      <div style={{
+        background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px",
+        padding: "24px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
+      }}>
+        <h3 style={{ color: "#0f172a", fontSize: "15px", fontWeight: 600, margin: "0 0 20px 0" }}>
+          Monthly Revenue vs Expense ({new Date().getFullYear()})
+        </h3>
+        {monthlyData ? (
+          <ResponsiveContainer width="100%" height={280}>
+            <BarChart data={monthlyData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+              <XAxis dataKey="month" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
+              <YAxis
+                tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false}
+                tickFormatter={(v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 3 })}g`}
+              />
+              <Tooltip
+                formatter={(value, name) => [`${Number(value).toFixed(3)}g`, name]}
+                contentStyle={{ fontSize: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+              />
+              <Legend wrapperStyle={{ fontSize: "12px", color: "#64748b" }} iconType="circle" />
+              <Bar dataKey="revenue" name="Revenue" fill="#2d6a9f" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="expense" name="Expense" fill="#e2e8f0" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <Skeleton className="h-[280px] w-full" />
+        )}
+      </div>
 
       <Card>
         <CardHeader>

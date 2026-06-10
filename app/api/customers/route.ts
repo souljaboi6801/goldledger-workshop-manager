@@ -10,7 +10,17 @@ const customerSchema = z.object({
   idProofType: z.string().optional(),
   idProofNumber: z.string().optional(),
   address: z.string().optional(),
+  customerId: z.string().optional(),
 });
+
+/** "C" + last 4 digits of timestamp + 2 random alphanumerics, e.g. "C8472KX" */
+function generateCustomerId() {
+  return (
+    "C" +
+    Date.now().toString().slice(-4) +
+    Math.random().toString(36).substring(2, 4).toUpperCase()
+  );
+}
 
 async function requireAuth() {
   const supabase = await createServerSupabaseClient();
@@ -58,9 +68,16 @@ export async function POST(req: NextRequest) {
   try {
     await requireAuth();
     const body = await req.json();
-    const data = customerSchema.parse(body);
+    const { customerId, ...data } = customerSchema.parse(body);
 
-    const customer = await prisma.customer.create({ data });
+    // Use the client-supplied id if given; otherwise generate one.
+    // Regenerate until the id is unique to avoid collisions.
+    let id = customerId && customerId.trim() ? customerId.trim() : generateCustomerId();
+    while (await prisma.customer.findUnique({ where: { id } })) {
+      id = generateCustomerId();
+    }
+
+    const customer = await prisma.customer.create({ data: { id, ...data } });
     return NextResponse.json({ data: customer }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {

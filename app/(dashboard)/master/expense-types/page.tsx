@@ -91,11 +91,11 @@ export default function ExpenseTypesPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Tag className="h-6 w-6 text-[#B8860B]" /> Expense Types
+            <Tag className="h-6 w-6 text-[#2d6a9f]" /> Expense Types
           </h2>
           <p className="text-muted-foreground text-sm mt-1">Manage expense categories</p>
         </div>
-        <Button onClick={() => { form.reset(); setDialogOpen(true); }} className="bg-[#B8860B] hover:bg-[#8B6914] text-white">
+        <Button onClick={() => { form.reset(); setDialogOpen(true); }} className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white">
           <Plus className="mr-2 h-4 w-4" /> Add Type
         </Button>
       </div>
@@ -116,7 +116,7 @@ export default function ExpenseTypesPage() {
               )} />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" className="bg-[#B8860B] hover:bg-[#8B6914] text-white" disabled={createMutation.isPending}>
+                <Button type="submit" className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white" disabled={createMutation.isPending}>
                   {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Create
                 </Button>

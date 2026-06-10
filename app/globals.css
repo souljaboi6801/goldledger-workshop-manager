@@ -32,48 +32,50 @@
 }
 
 :root {
-  --background: #ffffff;
-  --foreground: #18181b;
+  /* FIX 5: align global theme with the Orders tab palette */
+  --background: #f8fafc;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #18181b;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #18181b;
-  --primary: #B8860B;
+  --popover-foreground: #0f172a;
+  --primary: #2d6a9f;
   --primary-foreground: #ffffff;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #71717a;
-  --accent: #fef3c7;
-  --accent-foreground: #92400e;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #e8f4fd;
+  --accent-foreground: #1e4f7a;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #e4e4e7;
-  --input: #e4e4e7;
-  --ring: #B8860B;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #2d6a9f;
   --radius: 0.625rem;
 }
 
 .dark {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --card: #18181b;
-  --card-foreground: #fafafa;
-  --popover: #18181b;
-  --popover-foreground: #fafafa;
-  --primary: #DAA520;
-  --primary-foreground: #09090b;
-  --secondary: #27272a;
-  --secondary-foreground: #fafafa;
-  --muted: #27272a;
-  --muted-foreground: #a1a1aa;
-  --accent: #78350f;
-  --accent-foreground: #fef3c7;
+  /* FIX 5 + FIX 7: slate-based dark theme matching the Orders tab */
+  --background: #0f172a;
+  --foreground: #f1f5f9;
+  --card: #1e293b;
+  --card-foreground: #f1f5f9;
+  --popover: #1e293b;
+  --popover-foreground: #f1f5f9;
+  --primary: #2d6a9f;
+  --primary-foreground: #ffffff;
+  --secondary: #1e293b;
+  --secondary-foreground: #f1f5f9;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #1e3a5f;
+  --accent-foreground: #93c5fd;
   --destructive: #7f1d1d;
   --destructive-foreground: #fafafa;
-  --border: #27272a;
-  --input: #27272a;
-  --ring: #DAA520;
+  --border: #334155;
+  --input: #334155;
+  --ring: #4a8bbf;
 }
 
 * {
@@ -94,6 +96,70 @@ body {
   --c-primary-mid:   #4a8bbf;
   --c-accent:        #c8960c;
   --c-accent-light:  #fdf3d7;
+
+  /* FIX 7: Orders tab palette (light) — referenced from inline styles */
+  --ord-bg:           #f8fafc;
+  --ord-card:         #ffffff;
+  --ord-border:       #e2e8f0;
+  --ord-divider:      #f1f5f9;
+  --ord-formhead-bg:  #f0f7ff;
+  --ord-thead-bg:     #e8f4fd;
+  --ord-thead-text:   #1e4f7a;
+  --ord-thead-border: #bfdbfe;
+  --ord-row:          #ffffff;
+  --ord-row-alt:      #fafbfc;
+  --ord-row-hover:    #f0f7ff;
+  --ord-row-sel:      #e8f4fd;
+  --ord-text:         #0f172a;
+  --ord-text-secondary: #475569;
+  --ord-text-muted:   #64748b;
+  --ord-label:        #475569;
+  --ord-section:      #4a8bbf;
+  --ord-input-bg:     #ffffff;
+  --ord-calc-bg:      #e8f4fd;
+  --ord-calc-border:  #bfdbfe;
+  --ord-calc-text:    #1e4f7a;
+  --ord-ro-bg:        #f8fafc;
+  --ord-ro-border:    #e2e8f0;
+  --ord-ro-text:      #64748b;
+  --ord-pill-bg:      #dbeafe;
+  --ord-pill-text:    #2d6a9f;
+  --ord-bill-bg:      #2d6a9f;
+  --ord-clear-bg:     #ffffff;
+  --ord-clear-text:   #475569;
+}
+
+.dark {
+  /* FIX 7: Orders tab palette (dark) */
+  --ord-bg:           #0f172a;
+  --ord-card:         #1e293b;
+  --ord-border:       #334155;
+  --ord-divider:      #334155;
+  --ord-formhead-bg:  #1e293b;
+  --ord-thead-bg:     #1e293b;
+  --ord-thead-text:   #94a3b8;
+  --ord-thead-border: #334155;
+  --ord-row:          #1e293b;
+  --ord-row-alt:      #243044;
+  --ord-row-hover:    #2d3f5c;
+  --ord-row-sel:      #1e3a5f;
+  --ord-text:         #f1f5f9;
+  --ord-text-secondary: #94a3b8;
+  --ord-text-muted:   #64748b;
+  --ord-label:        #94a3b8;
+  --ord-section:      #475569;
+  --ord-input-bg:     #1e293b;
+  --ord-calc-bg:      #1e3461;
+  --ord-calc-border:  #3b4fd8;
+  --ord-calc-text:    #93c5fd;
+  --ord-ro-bg:        #161f2e;
+  --ord-ro-border:    #1e293b;
+  --ord-ro-text:      #64748b;
+  --ord-pill-bg:      #1e3a5f;
+  --ord-pill-text:    #93c5fd;
+  --ord-bill-bg:      #334155;
+  --ord-clear-bg:     #1e293b;
+  --ord-clear-text:   #94a3b8;
 }
 
 /* ─── Animations ─────────────────────────────────────── */
@@ -188,6 +254,19 @@ body {
 }
 .badge-pop:hover {
   transform: scale(1.05);
+}
+
+/* Print only the order bill receipt */
+@media print {
+  body * { visibility: hidden; }
+  #print-bill, #print-bill * { visibility: visible; }
+  #print-bill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 24px;
+  }
 }
 
 /* Respect reduced motion */

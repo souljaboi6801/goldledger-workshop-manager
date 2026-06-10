@@ -22,9 +22,10 @@ export async function POST(req: NextRequest) {
     if (!customer) return NextResponse.json({ error: "Customer not found" }, { status: 404 });
 
     const previousDue = customer.totalDue;
-    const balanceDue = Math.max(0, previousDue - amountPaid);
+    // Allow negative balances: a negative due means the shop owes the customer.
+    const balanceDue = previousDue - amountPaid;
 
-    const [payment] = await prisma.$transaction([
+    const [payment, updatedCustomer] = await prisma.$transaction([
       prisma.duePayment.create({
         data: { customerId, previousDue, amountPaid, balanceDue, notes },
       }),
@@ -34,7 +35,10 @@ export async function POST(req: NextRequest) {
       }),
     ]);
 
-    return NextResponse.json({ data: payment }, { status: 201 });
+    return NextResponse.json(
+      { data: payment, newTotalDue: updatedCustomer.totalDue },
+      { status: 201 }
+    );
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });

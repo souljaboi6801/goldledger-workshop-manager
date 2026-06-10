@@ -27,7 +27,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Input, inputClassName } from "@/components/ui/input";
+import { DecimalInput } from "@/components/ui/decimal-input";
 import {
   Select,
   SelectContent,
@@ -175,11 +176,11 @@ export default function ModelsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Box className="h-6 w-6 text-[#B8860B]" /> Models
+            <Box className="h-6 w-6 text-[#2d6a9f]" /> Models
           </h2>
           <p className="text-muted-foreground text-sm mt-1">Manage gold item models</p>
         </div>
-        <Button onClick={openCreate} className="bg-[#B8860B] hover:bg-[#8B6914] text-white">
+        <Button onClick={openCreate} className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white">
           <Plus className="mr-2 h-4 w-4" /> Add Model
         </Button>
       </div>
@@ -243,11 +244,11 @@ export default function ModelsPage() {
                     <FormItem>
                       <FormLabel>Making Charge %</FormLabel>
                       <FormControl>
-                        <Input
-                          type="number"
-                          step="0.5"
-                          {...field}
-                          onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                        <DecimalInput
+                          className={inputClassName}
+                          placeholder="0"
+                          value={field.value}
+                          onChange={(n) => field.onChange(n)}
                         />
                       </FormControl>
                       <FormMessage />
@@ -270,7 +271,7 @@ export default function ModelsPage() {
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
                 <Button
                   type="submit"
-                  className="bg-[#B8860B] hover:bg-[#8B6914] text-white"
+                  className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white"
                   disabled={createMutation.isPending || updateMutation.isPending}
                 >
                   {(createMutation.isPending || updateMutation.isPending) && (

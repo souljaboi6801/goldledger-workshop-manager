@@ -114,6 +114,16 @@ model DuePayment {
   @@map("due_payments")
 }
 
+model GoldRateHistory {
+  id         Int      @id @default(autoincrement())
+  karat      String
+  rate       Float
+  source     String   @default("manual")
+  recordedAt DateTime @default(now()) @map("recorded_at")
+
+  @@map("gold_rate_history")
+}
+
 model Expense {
   id        String   @id @default(cuid())
   category  String

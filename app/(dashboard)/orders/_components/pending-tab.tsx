@@ -31,9 +31,9 @@ interface Order {
 
 const TH: React.CSSProperties = {
   padding: "0 12px", height: "34px", textAlign: "left",
-  color: "#1e4f7a", fontSize: "11px", fontWeight: 700,
+  color: "var(--ord-thead-text)", fontSize: "11px", fontWeight: 700,
   letterSpacing: "0.06em", textTransform: "uppercase",
-  whiteSpace: "nowrap", borderBottom: "1px solid #bfdbfe",
+  whiteSpace: "nowrap", borderBottom: "1px solid var(--ord-thead-border)",
 };
 
 export function PendingTab() {
@@ -128,16 +128,16 @@ export function PendingTab() {
   };
 
   return (
-    <div className="anim-fade" style={{ padding: "20px", background: "#f8fafc", minHeight: "100%" }}>
+    <div className="anim-fade" style={{ padding: "20px", background: "var(--ord-bg)", minHeight: "100%" }}>
       <div className="card-hover" style={{
-        background: "white", borderRadius: "10px",
-        border: "1px solid #e2e8f0",
+        background: "var(--ord-card)", borderRadius: "10px",
+        border: "1px solid var(--ord-border)",
         overflow: "hidden", display: "flex", flexDirection: "column",
       }}>
 
         {/* Header */}
         <div style={{
-          background: "white", borderBottom: "1px solid #e2e8f0",
+          background: "var(--ord-card)", borderBottom: "1px solid var(--ord-border)",
           padding: "14px 16px", display: "flex",
           justifyContent: "space-between", alignItems: "center",
         }}>
@@ -146,7 +146,7 @@ export function PendingTab() {
             letterSpacing: "0.08em",
           }}>PENDING ORDERS</span>
           <span style={{
-            background: "#dbeafe", color: "#2d6a9f",
+            background: "var(--ord-pill-bg)", color: "var(--ord-pill-text)",
             borderRadius: "20px", padding: "2px 10px",
             fontSize: "12px", fontWeight: 600,
             transition: "all 0.2s ease",
@@ -157,7 +157,7 @@ export function PendingTab() {
 
         {/* Search */}
         <div style={{
-          background: "#f8fafc", borderBottom: "1px solid #e2e8f0",
+          background: "var(--ord-bg)", borderBottom: "1px solid var(--ord-border)",
           padding: "10px 14px",
         }}>
           <div style={{ position: "relative", maxWidth: "320px" }}>
@@ -167,10 +167,10 @@ export function PendingTab() {
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search by customer name..."
               style={{
-                width: "100%", height: "32px", border: "1px solid #e2e8f0",
+                width: "100%", height: "32px", border: "1px solid var(--ord-border)",
                 borderRadius: "6px", fontSize: "12px",
-                padding: "0 10px 0 30px", background: "white",
-                outline: "none", color: "#0f172a",
+                padding: "0 10px 0 30px", background: "var(--ord-card)",
+                outline: "none", color: "var(--ord-text)",
               }}
             />
           </div>
@@ -201,7 +201,7 @@ export function PendingTab() {
           ) : (
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
               <thead style={{ position: "sticky", top: 0 }}>
-                <tr style={{ background: "#e8f4fd" }}>
+                <tr style={{ background: "var(--ord-thead-bg)" }}>
                   <th style={{ ...TH, width: "40px", textAlign: "center" as const }}>
                     <Checkbox
                       checked={selected.size === filteredOrders.length && filteredOrders.length > 0}
@@ -223,26 +223,26 @@ export function PendingTab() {
                       className="anim-row"
                       style={{
                         ["--row-index" as string]: i,
-                        background: isSel ? "#e8f4fd" : i % 2 === 0 ? "white" : "#fafbfc",
-                        borderBottom: "1px solid #f1f5f9",
+                        background: isSel ? "var(--ord-row-sel)" : i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)",
+                        borderBottom: "1px solid var(--ord-divider)",
                         borderLeft: isSel ? "3px solid #c8960c" : "3px solid transparent",
                         transition: "background-color 0.12s ease, border-left-width 0.1s ease",
                       } as React.CSSProperties}
-                      onMouseOver={(e) => { if (!isSel) e.currentTarget.style.background = "#f0f7ff"; }}
-                      onMouseOut={(e) => { if (!isSel) e.currentTarget.style.background = i % 2 === 0 ? "white" : "#fafbfc"; }}
+                      onMouseOver={(e) => { if (!isSel) e.currentTarget.style.background = "var(--ord-row-hover)"; }}
+                      onMouseOut={(e) => { if (!isSel) e.currentTarget.style.background = i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)"; }}
                     >
                       <td style={{ padding: "0 12px", height: "42px", textAlign: "center" }}>
                         <Checkbox checked={isSel} onCheckedChange={() => toggleSelect(order.id)} />
                       </td>
                       <td style={{ padding: "0 12px", color: "#c8960c", fontWeight: 700 }}>{order.tokenNo}</td>
-                      <td style={{ padding: "0 12px", color: "#475569", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
-                      <td style={{ padding: "0 12px", color: "#475569", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "HH:mm")}</td>
-                      <td style={{ padding: "0 12px", color: "#0f172a", fontWeight: 500 }}>{order.customer.name}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.customer.phone}</td>
-                      <td style={{ padding: "0 12px", color: "#64748b" }}>{order.customer.city ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.model?.name ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.weight.toFixed(3)}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.finalWeight.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "HH:mm")}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.customer.phone}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.weight.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.finalWeight.toFixed(3)}</td>
                       <td style={{ padding: "0 12px", minWidth: "150px" }}>
                         <Select
                           value={employeeMap[order.id] ?? ""}
@@ -250,8 +250,8 @@ export function PendingTab() {
                         >
                           <SelectTrigger style={{
                             height: "30px", fontSize: "12px",
-                            border: "1px solid #e2e8f0", borderRadius: "4px",
-                            background: "white", minWidth: "130px",
+                            border: "1px solid var(--ord-border)", borderRadius: "4px",
+                            background: "var(--ord-card)", minWidth: "130px",
                           }}>
                             <SelectValue placeholder="Select employee" />
                           </SelectTrigger>
@@ -298,7 +298,7 @@ export function PendingTab() {
 
         {/* Footer */}
         <div style={{
-          background: "#f8fafc", borderTop: "1px solid #e2e8f0",
+          background: "var(--ord-bg)", borderTop: "1px solid var(--ord-border)",
           padding: "12px 20px", display: "flex", gap: "8px",
         }}>
           <button
@@ -322,13 +322,13 @@ export function PendingTab() {
             onClick={() => window.print()}
             className="btn-lift"
             style={{
-              background: "white", color: "#2d6a9f",
+              background: "var(--ord-card)", color: "#2d6a9f",
               border: "1px solid #2d6a9f", height: "36px", padding: "0 16px",
               borderRadius: "6px", fontSize: "13px", fontWeight: 500,
               cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
             }}
-            onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
-            onMouseOut={(e) => (e.currentTarget.style.background = "white")}
+            onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
+            onMouseOut={(e) => (e.currentTarget.style.background = "var(--ord-card)")}
           >
             <Printer size={13} /> PRINT
           </button>
@@ -340,7 +340,7 @@ export function PendingTab() {
         <DialogContent className="max-w-4xl max-h-[80vh] flex flex-col p-0 overflow-hidden anim-scale">
           <DialogHeader className="p-0">
             <div style={{
-              background: "#f0f7ff", borderBottom: "1px solid #e2e8f0",
+              background: "var(--ord-formhead-bg)", borderBottom: "1px solid var(--ord-border)",
               padding: "16px 24px",
             }}>
               <DialogTitle style={{
@@ -354,7 +354,7 @@ export function PendingTab() {
           <div style={{ flex: 1, overflowY: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
               <thead>
-                <tr style={{ background: "#e8f4fd" }}>
+                <tr style={{ background: "var(--ord-thead-bg)" }}>
                   {["Order No", "Date", "Customer", "Mobile", "Area", "Model", "Weight", "Employee"].map(h => (
                     <th key={h} style={TH}>{h}</th>
                   ))}
@@ -368,16 +368,16 @@ export function PendingTab() {
                     <tr key={order.id} className="anim-row"
                       style={{
                         ["--row-index" as string]: i,
-                        background: i % 2 === 0 ? "white" : "#fafbfc",
-                        borderBottom: "1px solid #f1f5f9",
+                        background: i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)",
+                        borderBottom: "1px solid var(--ord-divider)",
                       } as React.CSSProperties}>
                       <td style={{ padding: "0 12px", height: "42px", color: "#c8960c", fontWeight: 700 }}>{order.tokenNo}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
-                      <td style={{ padding: "0 12px", color: "#0f172a", fontWeight: 500 }}>{order.customer.name}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.customer.phone}</td>
-                      <td style={{ padding: "0 12px", color: "#64748b" }}>{order.customer.city ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.model?.name ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.weight.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.customer.phone}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.weight.toFixed(3)}</td>
                       <td style={{ padding: "0 12px" }}>
                         {/* FIX 1: show actual employee NAME, not a status badge */}
                         {emp ? (
@@ -397,14 +397,14 @@ export function PendingTab() {
             </table>
           </div>
           <DialogFooter style={{
-            padding: "12px 20px", borderTop: "1px solid #e2e8f0",
-            background: "#f8fafc",
+            padding: "12px 20px", borderTop: "1px solid var(--ord-border)",
+            background: "var(--ord-bg)",
           }}>
             <button onClick={() => setConfirmOpen(false)}
               className="btn-lift"
               style={{
-                background: "white", color: "#475569",
-                border: "1px solid #e2e8f0", height: "36px", padding: "0 18px",
+                background: "var(--ord-card)", color: "var(--ord-text-secondary)",
+                border: "1px solid var(--ord-border)", height: "36px", padding: "0 18px",
                 borderRadius: "6px", fontSize: "13px", fontWeight: 500,
                 cursor: "pointer",
               }}>

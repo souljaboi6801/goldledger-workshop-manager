@@ -18,9 +18,9 @@ interface Order {
 
 const TH: React.CSSProperties = {
   padding: "0 12px", height: "34px", textAlign: "left",
-  color: "#1e4f7a", fontSize: "11px", fontWeight: 700,
+  color: "var(--ord-thead-text)", fontSize: "11px", fontWeight: 700,
   letterSpacing: "0.06em", textTransform: "uppercase",
-  whiteSpace: "nowrap", borderBottom: "1px solid #bfdbfe",
+  whiteSpace: "nowrap", borderBottom: "1px solid var(--ord-thead-border)",
 };
 
 export function DeliveryTab() {
@@ -74,15 +74,15 @@ export function DeliveryTab() {
   };
 
   return (
-    <div className="anim-fade" style={{ padding: "20px", background: "#f8fafc", minHeight: "100%" }}>
+    <div className="anim-fade" style={{ padding: "20px", background: "var(--ord-bg)", minHeight: "100%" }}>
       <div className="card-hover" style={{
-        background: "white", borderRadius: "10px",
-        border: "1px solid #e2e8f0",
+        background: "var(--ord-card)", borderRadius: "10px",
+        border: "1px solid var(--ord-border)",
         overflow: "hidden", display: "flex", flexDirection: "column",
       }}>
 
         <div style={{
-          background: "white", borderBottom: "1px solid #e2e8f0",
+          background: "var(--ord-card)", borderBottom: "1px solid var(--ord-border)",
           padding: "14px 16px", display: "flex",
           justifyContent: "space-between", alignItems: "center",
         }}>
@@ -91,7 +91,7 @@ export function DeliveryTab() {
             letterSpacing: "0.08em",
           }}>ORDER DELIVERY</span>
           <span style={{
-            background: "#dbeafe", color: "#2d6a9f",
+            background: "var(--ord-pill-bg)", color: "var(--ord-pill-text)",
             borderRadius: "20px", padding: "2px 10px",
             fontSize: "12px", fontWeight: 600,
             transition: "all 0.2s ease",
@@ -99,7 +99,7 @@ export function DeliveryTab() {
         </div>
 
         <div style={{
-          background: "#f8fafc", borderBottom: "1px solid #e2e8f0",
+          background: "var(--ord-bg)", borderBottom: "1px solid var(--ord-border)",
           padding: "10px 14px",
         }}>
           <div style={{ position: "relative", maxWidth: "320px" }}>
@@ -107,10 +107,10 @@ export function DeliveryTab() {
             <input value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search by customer name..."
               style={{
-                width: "100%", height: "32px", border: "1px solid #e2e8f0",
+                width: "100%", height: "32px", border: "1px solid var(--ord-border)",
                 borderRadius: "6px", fontSize: "12px",
-                padding: "0 10px 0 30px", background: "white",
-                outline: "none", color: "#0f172a",
+                padding: "0 10px 0 30px", background: "var(--ord-card)",
+                outline: "none", color: "var(--ord-text)",
               }} />
           </div>
         </div>
@@ -136,7 +136,7 @@ export function DeliveryTab() {
           ) : (
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
               <thead>
-                <tr style={{ background: "#e8f4fd" }}>
+                <tr style={{ background: "var(--ord-thead-bg)" }}>
                   <th style={{ ...TH, width: "40px", textAlign: "center" as const }}>
                     <Checkbox checked={selected.size === filteredOrders.length && filteredOrders.length > 0} onCheckedChange={toggleAll} />
                   </th>
@@ -154,34 +154,35 @@ export function DeliveryTab() {
                       className="anim-row"
                       style={{
                         ["--row-index" as string]: i,
-                        background: isSel ? "#e8f4fd" : i % 2 === 0 ? "white" : "#fafbfc",
-                        borderBottom: "1px solid #f1f5f9",
+                        background: isSel ? "var(--ord-row-sel)" : i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)",
+                        borderBottom: "1px solid var(--ord-divider)",
                         borderLeft: isSel ? "3px solid #c8960c" : "3px solid transparent",
                         transition: "background-color 0.12s ease",
                       } as React.CSSProperties}
-                      onMouseOver={(e) => { if (!isSel) e.currentTarget.style.background = "#f0f7ff"; }}
-                      onMouseOut={(e) => { if (!isSel) e.currentTarget.style.background = i % 2 === 0 ? "white" : "#fafbfc"; }}
+                      onMouseOver={(e) => { if (!isSel) e.currentTarget.style.background = "var(--ord-row-hover)"; }}
+                      onMouseOut={(e) => { if (!isSel) e.currentTarget.style.background = i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)"; }}
                     >
                       <td style={{ padding: "0 12px", height: "42px", textAlign: "center" }}>
                         <Checkbox checked={isSel} onCheckedChange={() => toggle(order.id)} />
                       </td>
                       <td style={{ padding: "0 12px", color: "#c8960c", fontWeight: 700 }}>{order.tokenNo}</td>
-                      <td style={{ padding: "0 12px", color: "#475569", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
-                      <td style={{ padding: "0 12px", color: "#475569", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "HH:mm")}</td>
-                      <td style={{ padding: "0 12px", color: "#0f172a", fontWeight: 500 }}>{order.customer.name}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.customer.phone}</td>
-                      <td style={{ padding: "0 12px", color: "#64748b" }}>{order.customer.city ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.model?.name ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.finishedWeight?.toFixed(3) ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.wastage.toFixed(3)}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.totalWeight?.toFixed(3) ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "HH:mm")}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.customer.phone}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.finishedWeight?.toFixed(3) ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.wastage.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.totalWeight?.toFixed(3) ?? "—"}</td>
                       <td style={{ padding: "0 12px", width: "110px" }}>
-                        <input type="number" step="0.001" placeholder="0.000"
+                        <input type="text" inputMode="decimal" placeholder="0.000"
                           value={givenWeights[order.id] ?? ""}
-                          onChange={e => setGivenWeights(prev => ({ ...prev, [order.id]: e.target.value }))}
+                          onChange={e => setGivenWeights(prev => ({ ...prev, [order.id]: e.target.value.replace(/[^0-9.]/g, "") }))}
                           style={{
                             height: "28px", width: "100%",
-                            border: "1px solid #e2e8f0", borderRadius: "4px",
+                            border: "1px solid var(--ord-border)", borderRadius: "4px",
+                            background: "var(--ord-input-bg)", color: "var(--ord-text)",
                             fontSize: "12px", padding: "0 6px", outline: "none",
                           }} />
                       </td>
@@ -197,7 +198,7 @@ export function DeliveryTab() {
         </div>
 
         <div style={{
-          background: "#f8fafc", borderTop: "1px solid #e2e8f0",
+          background: "var(--ord-bg)", borderTop: "1px solid var(--ord-border)",
           padding: "12px 20px", display: "flex", justifyContent: "flex-end",
         }}>
           <button

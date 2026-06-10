@@ -3,20 +3,13 @@
 import * as React from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 interface ComboboxOption {
   value: string;
   label: string;
+  /* optional colored badge shown on the right of the item */
+  rightLabel?: string;
+  rightColor?: string;
 }
 
 interface ComboboxProps {
@@ -28,8 +21,15 @@ interface ComboboxProps {
   emptyMessage?: string;
   disabled?: boolean;
   className?: string;
+  /* when set, an empty search shows a "create new" action with the typed text */
+  onCreateNew?: (searchText: string) => void;
 }
 
+/**
+ * Plain click-outside dropdown — NO Popover, NO cmdk, NO onBlur.
+ * Items select on a normal onClick; the list closes via a document mousedown
+ * "click outside" detector. This makes mouse-click selection always work.
+ */
 export function Combobox({
   options,
   value,
@@ -39,72 +39,139 @@ export function Combobox({
   emptyMessage = "No results found.",
   disabled = false,
   className,
+  onCreateNew,
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
+  const [search, setSearch] = React.useState("");
+  const rootRef = React.useRef<HTMLDivElement>(null);
 
-  const selectedOption = options.find((opt) => opt.value === value);
-
-  const handleSelect = React.useCallback(
-    (selectedValue: string) => {
-      onValueChange(selectedValue === value ? "" : selectedValue);
-      setOpen(false);
-    },
-    [onValueChange, value]
+  const selectedOption = options.find((o) => o.value === value);
+  const filtered = React.useMemo(
+    () =>
+      options.filter((o) =>
+        o.label.toLowerCase().includes(search.trim().toLowerCase())
+      ),
+    [options, search]
   );
 
+  // Close when clicking anywhere outside this component (mousedown, not blur).
+  React.useEffect(() => {
+    if (!open) return;
+    const onDocMouseDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setSearch("");
+      }
+    };
+    document.addEventListener("mousedown", onDocMouseDown);
+    return () => document.removeEventListener("mousedown", onDocMouseDown);
+  }, [open]);
+
+  const select = (v: string) => {
+    onValueChange(v);
+    setOpen(false);
+    setSearch("");
+  };
+
+  const create = () => {
+    onCreateNew?.(search.trim());
+    setOpen(false);
+    setSearch("");
+  };
+
+  const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      setSearch("");
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (filtered.length > 0) select(filtered[0].value);
+      else if (onCreateNew && search.trim()) create();
+    }
+  };
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          className={cn("w-full justify-between", className)}
-          disabled={disabled}
-        >
-          {selectedOption ? selectedOption.label : placeholder}
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        className="w-[var(--radix-popover-trigger-width)] p-0 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 duration-150"
-        align="start"
+    <div ref={rootRef} className="relative w-full">
+      <button
+        type="button"
+        role="combobox"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "flex h-9 w-full items-center justify-between rounded-md border border-input bg-card px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+          className
+        )}
       >
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} />
-          <CommandList>
-            <CommandEmpty>{emptyMessage}</CommandEmpty>
-            <CommandGroup>
-              {options.map((option, i) => (
-                <CommandItem
-                  key={option.value}
-                  value={option.label}
-                  /* FIX 1: prevent input blur stealing focus before click registers */
-                  onMouseDown={(e) => e.preventDefault()}
-                  /* FIX 1: also wire onClick as a fallback — cmdk's mouse handling
-                     intermittently fails when the input has focus */
-                  onClick={() => handleSelect(option.value)}
-                  onSelect={() => handleSelect(option.value)}
-                  /* FIX 2: stagger fade for each item */
+        <span className={cn("truncate", !selectedOption && "text-muted-foreground")}>
+          {selectedOption ? selectedOption.label : placeholder}
+        </span>
+        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md">
+          <input
+            autoFocus
+            placeholder={searchPlaceholder}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={onSearchKeyDown}
+            className="w-full border-b bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
+          />
+
+          {filtered.map((option, i) => (
+            <div
+              key={option.value}
+              onClick={() => select(option.value)}
+              className="flex cursor-pointer items-center px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+              style={{
+                ["--item-index" as string]: i,
+                animation: "comboItemIn 0.18s ease-out both",
+                animationDelay: `calc(var(--item-index, 0) * 0.02s)`,
+              } as React.CSSProperties}
+            >
+              <Check
+                className={cn(
+                  "mr-2 h-4 w-4 shrink-0",
+                  value === option.value ? "opacity-100" : "opacity-0"
+                )}
+              />
+              <span className="flex-1 truncate">{option.label}</span>
+              {option.rightLabel && (
+                <span
                   style={{
-                    ["--item-index" as string]: i,
-                    animation: "comboItemIn 0.18s ease-out both",
-                    animationDelay: `calc(var(--item-index, 0) * 0.02s)`,
-                  } as React.CSSProperties}
+                    marginLeft: "auto",
+                    background: option.rightColor ?? "#64748b",
+                    color: "#fff",
+                    borderRadius: "4px",
+                    padding: "1px 7px",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    whiteSpace: "nowrap",
+                  }}
                 >
-                  <Check
-                    className={cn(
-                      "mr-2 h-4 w-4",
-                      value === option.value ? "opacity-100" : "opacity-0"
-                    )}
-                  />
-                  {option.label}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+                  {option.rightLabel}
+                </span>
+              )}
+            </div>
+          ))}
+
+          {filtered.length === 0 &&
+            (onCreateNew && search.trim() ? (
+              <div
+                onClick={create}
+                className="cursor-pointer border-t px-3 py-2.5 text-sm font-medium"
+                style={{ color: "#2d6a9f" }}
+              >
+                + Create new: &quot;{search.trim()}&quot;
+              </div>
+            ) : (
+              <div className="px-3 py-2.5 text-sm text-muted-foreground">{emptyMessage}</div>
+            ))}
+        </div>
+      )}
+    </div>
   );
 }

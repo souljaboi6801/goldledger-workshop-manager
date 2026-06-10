@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { Input, inputClassName } from "@/components/ui/input";
+import { DecimalInput } from "@/components/ui/decimal-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -95,13 +96,13 @@ export default function ExpensePage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Receipt className="h-6 w-6 text-[#B8860B]" /> Expenses
+            <Receipt className="h-6 w-6 text-[#2d6a9f]" /> Expenses
           </h2>
           <p className="text-muted-foreground text-sm mt-1">Track all business expenses</p>
         </div>
         <Button
           onClick={() => { form.reset({ category: "", amount: 0, note: "", date: new Date().toISOString().split("T")[0] }); setDialogOpen(true); }}
-          className="bg-[#B8860B] hover:bg-[#8B6914] text-white"
+          className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white"
         >
           <Plus className="mr-2 h-4 w-4" /> Add Expense
         </Button>
@@ -111,7 +112,7 @@ export default function ExpensePage() {
         <Card>
           <CardHeader><CardTitle className="text-base">Total This Month</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold text-[#B8860B]">{formatCurrency(totalExpenses)}</p>
+            <p className="text-3xl font-bold text-[#2d6a9f]">{formatCurrency(totalExpenses)}</p>
           </CardContent>
         </Card>
 
@@ -158,11 +159,11 @@ export default function ExpensePage() {
                 <FormItem>
                   <FormLabel>Amount (₹) *</FormLabel>
                   <FormControl>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      {...field}
-                      onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                    <DecimalInput
+                      className={inputClassName}
+                      placeholder="0"
+                      value={field.value}
+                      onChange={(n) => field.onChange(n)}
                     />
                   </FormControl>
                   <FormMessage />
@@ -184,7 +185,7 @@ export default function ExpensePage() {
               )} />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" className="bg-[#B8860B] hover:bg-[#8B6914] text-white" disabled={createMutation.isPending}>
+                <Button type="submit" className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white" disabled={createMutation.isPending}>
                   {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Save
                 </Button>

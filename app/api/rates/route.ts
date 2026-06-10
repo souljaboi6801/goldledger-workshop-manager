@@ -31,6 +31,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const data = rateSchema.parse(body);
     const rate = await prisma.goldRate.create({ data });
+    // Also record in history for the trend graph.
+    await prisma.goldRateHistory.create({
+      data: { karat: data.karat, rate: data.ratePerGram, source: "manual" },
+    });
     return NextResponse.json({ data: rate }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {

@@ -8,6 +8,7 @@ import { PendingTab } from "./_components/pending-tab";
 import { CompletedTab } from "./_components/completed-tab";
 import { DeliveryTab } from "./_components/delivery-tab";
 import { DueTab } from "./_components/due-tab";
+import { HistoryTab } from "./_components/history-tab";
 
 const TABS = [
   { value: "receiving",  label: "Receiving" },
@@ -15,6 +16,7 @@ const TABS = [
   { value: "completed",  label: "Completed" },
   { value: "delivery",   label: "Delivery" },
   { value: "due",        label: "Due" },
+  { value: "history",    label: "History" },
 ] as const;
 
 type TabValue = (typeof TABS)[number]["value"];
@@ -32,7 +34,7 @@ export default function OrdersPage() {
   }, [activeTab]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "#f8fafc" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "var(--ord-bg)" }}>
 
       {/* ── Top header bar ── */}
       <div style={{
@@ -58,8 +60,8 @@ export default function OrdersPage() {
 
       {/* ── Tab Bar with sliding indicator ── */}
       <div style={{
-        background: "white",
-        borderBottom: "1px solid #e2e8f0",
+        background: "var(--ord-card)",
+        borderBottom: "1px solid var(--ord-border)",
         padding: "0 24px",
         display: "flex",
         flexShrink: 0,
@@ -75,7 +77,7 @@ export default function OrdersPage() {
               style={{
                 fontSize: "13px",
                 fontWeight: isActive ? 600 : 500,
-                color: isActive ? "#2d6a9f" : "#475569",
+                color: isActive ? "#2d6a9f" : "var(--ord-text-secondary)",
                 padding: "13px 20px",
                 background: "transparent",
                 border: "none",
@@ -88,12 +90,12 @@ export default function OrdersPage() {
               onMouseOver={(e) => {
                 if (!isActive) {
                   e.currentTarget.style.color = "#2d6a9f";
-                  e.currentTarget.style.background = "#f0f7ff";
+                  e.currentTarget.style.background = "var(--ord-row-hover)";
                 }
               }}
               onMouseOut={(e) => {
                 if (!isActive) {
-                  e.currentTarget.style.color = "#475569";
+                  e.currentTarget.style.color = "var(--ord-text-secondary)";
                   e.currentTarget.style.background = "transparent";
                 }
               }}
@@ -124,6 +126,7 @@ export default function OrdersPage() {
         {activeTab === "completed"  && <CompletedTab />}
         {activeTab === "delivery"   && <DeliveryTab />}
         {activeTab === "due"        && <DueTab />}
+        {activeTab === "history"    && <HistoryTab />}
       </div>
     </div>
   );

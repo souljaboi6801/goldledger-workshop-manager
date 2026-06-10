@@ -60,11 +60,11 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-50 to-yellow-100 dark:from-zinc-900 dark:to-zinc-800 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#e8f4fd] to-[#f0f7ff] dark:from-zinc-900 dark:to-zinc-800 p-4">
       <Card className="w-full max-w-md shadow-xl">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <div className="h-14 w-14 rounded-2xl bg-[#B8860B] flex items-center justify-center">
+            <div className="h-14 w-14 rounded-2xl bg-[#2d6a9f] flex items-center justify-center">
               <Gem className="h-7 w-7 text-white" />
             </div>
           </div>
@@ -104,7 +104,7 @@ export default function LoginPage() {
               />
               <Button
                 type="submit"
-                className="w-full bg-[#B8860B] hover:bg-[#8B6914] text-white"
+                className="w-full bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white"
                 disabled={isLoading}
               >
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

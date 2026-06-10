@@ -10,8 +10,10 @@ import { toast } from "sonner";
 import { Loader2, Plus, Save, X, RotateCcw, Printer, Search, Package, Trash2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
+import { DecimalInput } from "@/components/ui/decimal-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,6 +41,26 @@ interface Order {
 
 function generateBillNo() {
   return Math.random().toString(36).substring(2, 8).toUpperCase().padEnd(6, "X");
+}
+
+/* FIX 3: "C" + last 4 digits of timestamp + 2 random alphanumerics, e.g. "C8472KX" */
+function generateCustomerId() {
+  return (
+    "C" +
+    Date.now().toString().slice(-4) +
+    Math.random().toString(36).substring(2, 4).toUpperCase()
+  );
+}
+
+const ID_PROOF_TYPES = ["Aadhaar", "PAN", "Passport", "Other"] as const;
+interface NewCustomerForm {
+  customerId: string;
+  name: string;
+  phone: string;
+  city: string;
+  address: string;
+  idProofType: string;
+  idProofNumber: string;
 }
 
 /* ─── Zod schema ─────────────────────────────────────────────────── */
@@ -69,25 +91,25 @@ type FormValues = z.infer<typeof schema>;
 /* ─── Style helpers (LIGHT THEME) ────────────────────────────────── */
 const lbl: React.CSSProperties = {
   display: "block", fontSize: "12px", fontWeight: 500,
-  color: "#475569", marginBottom: "4px",
+  color: "var(--ord-label)", marginBottom: "4px",
 };
 const inp: React.CSSProperties = {
   height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px solid #e2e8f0", background: "white",
-  padding: "0 12px", fontSize: "13px", color: "#0f172a",
+  border: "1px solid var(--ord-border)", background: "var(--ord-input-bg)",
+  padding: "0 12px", fontSize: "13px", color: "var(--ord-text)",
   outline: "none", transition: "all 0.15s",
 };
 const inpRo: React.CSSProperties = {
   height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px dashed #e2e8f0", background: "#f8fafc",
-  padding: "0 12px", fontSize: "13px", color: "#64748b",
+  border: "1px dashed var(--ord-ro-border)", background: "var(--ord-ro-bg)",
+  padding: "0 12px", fontSize: "13px", color: "var(--ord-ro-text)",
   cursor: "default", outline: "none",
 };
 const inpCalc: React.CSSProperties = {
   height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px solid #bfdbfe", background: "#e8f4fd",
+  border: "1px solid var(--ord-calc-border)", background: "var(--ord-calc-bg)",
   padding: "0 12px", fontSize: "13px", fontWeight: 600,
-  color: "#1e4f7a", cursor: "default", outline: "none",
+  color: "var(--ord-calc-text)", cursor: "default", outline: "none",
 };
 
 function inputFocus(e: React.FocusEvent<HTMLInputElement>) {
@@ -95,7 +117,7 @@ function inputFocus(e: React.FocusEvent<HTMLInputElement>) {
   e.currentTarget.style.boxShadow = "0 0 0 3px rgba(45,106,159,0.12)";
 }
 function inputBlur(e: React.FocusEvent<HTMLInputElement>) {
-  e.currentTarget.style.borderColor = "#e2e8f0";
+  e.currentTarget.style.borderColor = "var(--ord-border)";
   e.currentTarget.style.boxShadow = "none";
 }
 
@@ -105,11 +127,11 @@ function Section({ label, first = false }: { label: string; first?: boolean }) {
     <div style={{
       marginTop: first ? 0 : "16px",
       marginBottom: "8px",
-      borderTop: first ? "none" : "1px solid #f1f5f9",
+      borderTop: first ? "none" : "1px solid var(--ord-divider)",
       paddingTop: first ? 0 : "14px",
     }}>
       <p style={{
-        fontSize: "10px", fontWeight: 700, color: "#4a8bbf",
+        fontSize: "10px", fontWeight: 700, color: "var(--ord-section)",
         letterSpacing: "0.12em", textTransform: "uppercase", margin: 0,
       }}>{label}</p>
     </div>
@@ -118,14 +140,14 @@ function Section({ label, first = false }: { label: string; first?: boolean }) {
 
 /* ─── Number field ───────────────────────────────────────────────── */
 function NumField({
-  form, name, label, readOnly = false, calc = false, decimals = 3,
+  form, name, label, readOnly = false, calc = false, placeholder = "0.000",
 }: {
   form: ReturnType<typeof useForm<FormValues>>;
   name: keyof FormValues;
   label: string;
   readOnly?: boolean;
   calc?: boolean;
-  decimals?: number;
+  placeholder?: string;
 }) {
   return (
     <FormField
@@ -135,16 +157,83 @@ function NumField({
         <FormItem>
           <label style={lbl}>{label}</label>
           <FormControl>
-            <input
-              type="number"
-              step={`0.${"0".repeat(decimals - 1)}1`}
-              readOnly={readOnly || calc}
-              style={calc ? inpCalc : readOnly ? inpRo : inp}
-              value={field.value as number}
-              onFocus={!readOnly && !calc ? inputFocus : undefined}
-              onBlur={!readOnly && !calc ? inputBlur : undefined}
-              onChange={readOnly || calc ? undefined : (e) => field.onChange(parseFloat(e.target.value) || 0)}
-            />
+            {readOnly || calc ? (
+              <input
+                type="text"
+                readOnly
+                placeholder={placeholder}
+                style={calc ? inpCalc : inpRo}
+                value={(field.value as number) ? String(field.value) : ""}
+              />
+            ) : (
+              <DecimalInput
+                style={inp}
+                placeholder={placeholder}
+                value={field.value as number}
+                onFocus={inputFocus}
+                onBlur={inputBlur}
+                onChange={(n) => field.onChange(n)}
+              />
+            )}
+          </FormControl>
+        </FormItem>
+      )}
+    />
+  );
+}
+
+/* ─── FIX 2: Editable touch field with formula reset ─────────────── */
+function TouchField({
+  form, name, label, multiplier, weight, fineness, setManual,
+}: {
+  form: ReturnType<typeof useForm<FormValues>>;
+  name: "fullTouch" | "halfTouch";
+  label: string;
+  multiplier: number;
+  weight: number;
+  fineness: number;
+  setManual: (v: boolean) => void;
+}) {
+  const recalc = () => {
+    setManual(false);
+    if (fineness > 0) {
+      form.setValue(name, parseFloat(((weight * multiplier) / fineness).toFixed(3)));
+    }
+  };
+  return (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <label style={lbl}>{label}</label>
+          <FormControl>
+            <div style={{ position: "relative" }}>
+              <DecimalInput
+                placeholder="Auto"
+                style={{ ...inp, paddingRight: "34px" }}
+                value={field.value as number}
+                onFocus={inputFocus}
+                onBlur={inputBlur}
+                onChange={(n) => { setManual(true); field.onChange(n); }}
+              />
+              <button
+                type="button"
+                onClick={recalc}
+                title="Recalculate from formula"
+                style={{
+                  position: "absolute", right: "6px", top: "50%",
+                  transform: "translateY(-50%)", width: "24px", height: "24px",
+                  border: "none", background: "transparent", color: "#94a3b8",
+                  cursor: "pointer", display: "flex", alignItems: "center",
+                  justifyContent: "center", borderRadius: "4px",
+                }}
+                onMouseOver={(e) => { e.currentTarget.style.color = "#2d6a9f"; e.currentTarget.style.background = "var(--ord-row-hover)"; }}
+                onMouseOut={(e) => { e.currentTarget.style.color = "#94a3b8"; e.currentTarget.style.background = "transparent"; }}
+              >
+                <RotateCcw size={13} />
+              </button>
+            </div>
           </FormControl>
         </FormItem>
       )}
@@ -159,7 +248,7 @@ function StatusPill({ status }: { status: string }) {
     pending:    { bg: "#fef3c7", color: "#92400e", label: "Pe" },
     processing: { bg: "#ede9fe", color: "#5b21b6", label: "Pr" },
     completed:  { bg: "#dcfce7", color: "#14532d", label: "Cm" },
-    delivered:  { bg: "#f1f5f9", color: "#475569", label: "Dl" },
+    delivered:  { bg: "#f1f5f9", color: "var(--ord-text-secondary)", label: "Dl" },
     rework:     { bg: "#fee2e2", color: "#991b1b", label: "Rw" },
   };
   const s = map[status] ?? map.pending;
@@ -178,6 +267,12 @@ export function ReceivingTab() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
+  /* FIX 3: create-customer modal */
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newCustomer, setNewCustomer] = useState<NewCustomerForm>({
+    customerId: "", name: "", phone: "", city: "", address: "",
+    idProofType: "Aadhaar", idProofNumber: "",
+  });
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
@@ -228,7 +323,7 @@ export function ReceivingTab() {
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      tokenNo: 1, billNo: generateBillNo(), contactNo: "", customerId: "",
+      tokenNo: 1, billNo: "", contactNo: "", customerId: "",
       modelId: "", weight: 0, fineness: 0, fullTouch: 0, halfTouch: 0,
       length: 0, lengthUnit: "INCH", clip: "", phoneOrder: false, seal: "",
       finalWeight: 0, balance: 0, wastage: 0, makingCharges: 0,
@@ -238,13 +333,43 @@ export function ReceivingTab() {
 
   const weight = useWatch({ control: form.control, name: "weight" });
   const fineness = useWatch({ control: form.control, name: "fineness" });
+  const phoneOrder = useWatch({ control: form.control, name: "phoneOrder" });
 
+  /* FIX 2: track whether the user manually overrode the touch fields */
+  const [halfTouchManual, setHalfTouchManual] = useState(false);
+  const [fullTouchManual, setFullTouchManual] = useState(false);
+
+  /* FIX 3: generate the bill number ONLY on the client (after mount) so the
+     server-rendered HTML and first client render match (no hydration mismatch). */
+  const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
-    if (weight > 0 && fineness > 0) {
-      form.setValue("fullTouch", parseFloat(((weight * 99.9) / fineness).toFixed(3)));
-      form.setValue("halfTouch", parseFloat(((weight * 99.5) / fineness).toFixed(3)));
+    setIsMounted(true);
+    if (!selectedOrderId) form.setValue("billNo", generateBillNo());
+    // mount-only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* FIX 2: auto-calc touch values from formula unless manually edited */
+  useEffect(() => {
+    if (fineness > 0) {
+      if (!fullTouchManual) {
+        form.setValue("fullTouch", parseFloat(((weight * 99.9) / fineness).toFixed(3)));
+      }
+      if (!halfTouchManual) {
+        form.setValue("halfTouch", parseFloat(((weight * 99.5) / fineness).toFixed(3)));
+      }
     }
-  }, [weight, fineness, form]);
+  }, [weight, fineness, fullTouchManual, halfTouchManual, form]);
+
+  /* FIX 4: phone orders zero out (and lock) final weight, balance, wastage & charges */
+  useEffect(() => {
+    if (phoneOrder) {
+      form.setValue("finalWeight", 0);
+      form.setValue("balance", 0);
+      form.setValue("wastage", 0);
+      form.setValue("makingCharges", 0);
+    }
+  }, [phoneOrder, form]);
 
   useEffect(() => {
     if (nextTokenData && !selectedOrderId) form.setValue("tokenNo", nextTokenData.nextToken);
@@ -253,6 +378,8 @@ export function ReceivingTab() {
   /* ─── FIX 1: resetForm() — fully resets including fresh bill ─── */
   const resetForm = useCallback(async () => {
     setSelectedOrderId(null);
+    setHalfTouchManual(false);
+    setFullTouchManual(false);
     const { data: fresh } = await refetchNextToken();
     form.reset({
       tokenNo: fresh?.nextToken ?? nextTokenData?.nextToken ?? 1,
@@ -268,6 +395,46 @@ export function ReceivingTab() {
     form.setValue("customerId", c.id);
     form.setValue("contactNo", c.phone);
   }, [form]);
+
+  /* FIX 3: open the create-customer modal pre-filled with the typed name */
+  const openCreateCustomer = useCallback((searchText: string) => {
+    setNewCustomer({
+      customerId: generateCustomerId(),
+      name: searchText, phone: "", city: "", address: "",
+      idProofType: "Aadhaar", idProofNumber: "",
+    });
+    setCreateOpen(true);
+  }, []);
+
+  const createCustomerMutation = useMutation({
+    mutationFn: async (payload: NewCustomerForm) => {
+      const res = await fetch("/api/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = (await res.json()).error;
+        throw new Error(typeof err === "string" ? err : "Failed to create customer");
+      }
+      return (await res.json()).data as Customer;
+    },
+    onSuccess: (created) => {
+      qc.invalidateQueries({ queryKey: ["customers"] });
+      fillCustomer(created);
+      setCreateOpen(false);
+      toast.success("Customer created and selected");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const handleSaveNewCustomer = () => {
+    if (!newCustomer.name.trim() || !newCustomer.phone.trim() || !newCustomer.city.trim()) {
+      toast.error("Name, phone and area are required");
+      return;
+    }
+    createCustomerMutation.mutate(newCustomer);
+  };
 
   const handleContactChange = (phone: string) => {
     form.setValue("contactNo", phone);
@@ -342,6 +509,9 @@ export function ReceivingTab() {
 
   const handleRowClick = (order: Order) => {
     setSelectedOrderId(order.id);
+    /* FIX 2: preserve the order's stored touch values instead of recalculating */
+    setHalfTouchManual(true);
+    setFullTouchManual(true);
     form.reset({
       tokenNo: order.tokenNo, billNo: order.billNo, contactNo: order.contactNo,
       customerId: order.customerId, modelId: order.modelId ?? "",
@@ -367,19 +537,19 @@ export function ReceivingTab() {
   return (
     <div style={{
       display: "grid", gridTemplateColumns: "45% 55%", gap: "20px",
-      padding: "20px", height: "calc(100vh - 180px)", background: "#f8fafc",
+      padding: "20px", height: "calc(100vh - 180px)", background: "var(--ord-bg)",
     }}>
 
       {/* ═══ LEFT: FORM CARD ═══ */}
       <div className="anim-slide-left card-hover" style={{
-        background: "white", borderRadius: "10px",
-        border: "1px solid #e2e8f0",
+        background: "var(--ord-card)", borderRadius: "10px",
+        border: "1px solid var(--ord-border)",
         overflow: "hidden", display: "flex", flexDirection: "column",
       }}>
 
         {/* Form header */}
         <div style={{
-          background: "#f0f7ff", borderBottom: "1px solid #e2e8f0",
+          background: "var(--ord-formhead-bg)", borderBottom: "1px solid var(--ord-border)",
           padding: "14px 20px", display: "flex",
           justifyContent: "space-between", alignItems: "center", flexShrink: 0,
         }}>
@@ -402,14 +572,14 @@ export function ReceivingTab() {
               TOKEN: {tokenDisplay}
             </span>
             <span
-              key={`bill-${billDisplay}`}
+              key="bill-display"
               style={{
                 background: "#2d6a9f", color: "white",
                 padding: "4px 12px", borderRadius: "6px",
                 fontSize: "12px", fontWeight: 600, letterSpacing: "0.04em",
                 transition: "opacity 0.2s ease",
               }}>
-              BILL: {billDisplay}
+              BILL: {isMounted && billDisplay ? billDisplay : "------"}
             </span>
           </div>
         </div>
@@ -453,6 +623,7 @@ export function ReceivingTab() {
                       onValueChange={(id) => { field.onChange(id); handleCustomerSelect(id); }}
                       placeholder="Search customer..."
                       searchPlaceholder="Type name or area..."
+                      onCreateNew={openCreateCustomer}
                     />
                   </FormControl>
                 )} />
@@ -482,8 +653,8 @@ export function ReceivingTab() {
               </div>
               <NumField form={form} name="weight" label="Weight (g)" />
               <NumField form={form} name="fineness" label="Fineness" />
-              <NumField form={form} name="fullTouch" label="Full Touch" calc />
-              <NumField form={form} name="halfTouch" label="Half Touch" calc />
+              <TouchField form={form} name="fullTouch" label="Full Touch" multiplier={99.9} weight={weight} fineness={fineness} setManual={setFullTouchManual} />
+              <TouchField form={form} name="halfTouch" label="Half Touch" multiplier={99.5} weight={weight} fineness={fineness} setManual={setHalfTouchManual} />
             </div>
 
             <Section label="Measurements" />
@@ -492,10 +663,10 @@ export function ReceivingTab() {
                 <label style={lbl}>Length</label>
                 <FormField control={form.control} name="length" render={({ field }) => (
                   <FormControl>
-                    <input type="number" step="0.001" style={inp}
+                    <DecimalInput style={inp} placeholder="0.000"
                       onFocus={inputFocus} onBlur={inputBlur}
                       value={field.value as number}
-                      onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} />
+                      onChange={(n) => field.onChange(n)} />
                   </FormControl>
                 )} />
               </div>
@@ -528,24 +699,33 @@ export function ReceivingTab() {
                   <FormControl><input style={inp} placeholder="e.g. 916 TR" {...field} onFocus={inputFocus} onBlur={inputBlur} /></FormControl>
                 )} />
               </div>
-              <NumField form={form} name="finalWeight" label="Final Weight" />
-              <NumField form={form} name="balance" label="Balance" />
-              <NumField form={form} name="wastage" label="Wastage" />
-              <NumField form={form} name="makingCharges" label="Making Charges" decimals={2} />
+              <NumField form={form} name="finalWeight" label="Final Weight" readOnly={phoneOrder} />
+              <NumField form={form} name="balance" label="Balance" readOnly={phoneOrder} />
+              <NumField form={form} name="wastage" label="Wastage" readOnly={phoneOrder} />
+              <NumField form={form} name="makingCharges" label="Making Charges" placeholder="0" readOnly={phoneOrder} />
 
               <div style={{ gridColumn: "1 / -1" }}>
                 <FormField control={form.control} name="phoneOrder" render={({ field }) => (
                   <FormItem>
                     <div style={{
                       display: "flex", alignItems: "center", gap: "10px",
-                      padding: "8px 12px", background: "#f8fafc",
-                      borderRadius: "6px", border: "1px solid #e2e8f0",
+                      padding: "8px 12px", background: "var(--ord-bg)",
+                      borderRadius: "6px", border: "1px solid var(--ord-border)",
                     }}>
                       <FormControl>
                         <Checkbox checked={field.value} onCheckedChange={field.onChange} />
                       </FormControl>
                       <label style={{ ...lbl, margin: 0, cursor: "pointer" }}>Phone Order</label>
                     </div>
+                    {/* FIX 4: info text while phone order is active */}
+                    {phoneOrder && (
+                      <p style={{
+                        color: "#6b7280", fontSize: "11px", fontStyle: "italic",
+                        margin: "4px 0 0 2px",
+                      }}>
+                        Final weight, balance, wastage &amp; charges set to 0
+                      </p>
+                    )}
                   </FormItem>
                 )} />
               </div>
@@ -571,7 +751,7 @@ export function ReceivingTab() {
 
         {/* Form footer */}
         <div style={{
-          background: "#f8fafc", borderTop: "1px solid #e2e8f0",
+          background: "var(--ord-bg)", borderTop: "1px solid var(--ord-border)",
           padding: "12px 20px", display: "flex", gap: "8px", flexShrink: 0,
         }}>
           {!selectedOrderId ? (
@@ -608,13 +788,13 @@ export function ReceivingTab() {
           <button onClick={resetForm}
             className="btn-lift"
             style={{
-              background: "white", color: "#475569",
-              border: "1px solid #e2e8f0", height: "36px", padding: "0 16px",
+              background: "var(--ord-card)", color: "var(--ord-text-secondary)",
+              border: "1px solid var(--ord-border)", height: "36px", padding: "0 16px",
               borderRadius: "6px", fontSize: "13px", fontWeight: 500,
               cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
             }}
-            onMouseOver={(e) => (e.currentTarget.style.background = "#f0f7ff")}
-            onMouseOut={(e) => (e.currentTarget.style.background = "white")}
+            onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
+            onMouseOut={(e) => (e.currentTarget.style.background = "var(--ord-card)")}
           >
             <RotateCcw size={13} /> CLEAR
           </button>
@@ -622,13 +802,13 @@ export function ReceivingTab() {
             <button onClick={resetForm}
               className="btn-lift"
               style={{
-                background: "white", color: "#475569",
-                border: "1px solid #e2e8f0", height: "36px", padding: "0 16px",
+                background: "var(--ord-card)", color: "var(--ord-text-secondary)",
+                border: "1px solid var(--ord-border)", height: "36px", padding: "0 16px",
                 borderRadius: "6px", fontSize: "13px", fontWeight: 500,
                 cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
               }}
-              onMouseOver={(e) => (e.currentTarget.style.background = "#f0f7ff")}
-              onMouseOut={(e) => (e.currentTarget.style.background = "white")}
+              onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
+              onMouseOut={(e) => (e.currentTarget.style.background = "var(--ord-card)")}
             >
               <X size={13} /> CANCEL
             </button>
@@ -636,14 +816,14 @@ export function ReceivingTab() {
           <button onClick={() => window.print()}
             className="btn-lift"
             style={{
-              background: "white", color: "#2d6a9f",
+              background: "var(--ord-card)", color: "#2d6a9f",
               border: "1px solid #2d6a9f", height: "36px", padding: "0 16px",
               borderRadius: "6px", fontSize: "13px", fontWeight: 500,
               cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
               marginLeft: "auto",
             }}
-            onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
-            onMouseOut={(e) => (e.currentTarget.style.background = "white")}
+            onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
+            onMouseOut={(e) => (e.currentTarget.style.background = "var(--ord-card)")}
           >
             <Printer size={13} /> PRINT
           </button>
@@ -652,14 +832,14 @@ export function ReceivingTab() {
 
       {/* ═══ RIGHT: TABLE CARD ═══ */}
       <div className="anim-slide-right card-hover" style={{
-        background: "white", borderRadius: "10px",
-        border: "1px solid #e2e8f0",
+        background: "var(--ord-card)", borderRadius: "10px",
+        border: "1px solid var(--ord-border)",
         overflow: "hidden", display: "flex", flexDirection: "column",
       }}>
 
         {/* Table header */}
         <div style={{
-          background: "white", borderBottom: "1px solid #e2e8f0",
+          background: "var(--ord-card)", borderBottom: "1px solid var(--ord-border)",
           padding: "14px 16px", display: "flex",
           justifyContent: "space-between", alignItems: "center", flexShrink: 0,
         }}>
@@ -668,7 +848,7 @@ export function ReceivingTab() {
             letterSpacing: "0.08em",
           }}>RECEIVING ORDERS</span>
           <span style={{
-            background: "#dbeafe", color: "#2d6a9f",
+            background: "var(--ord-pill-bg)", color: "var(--ord-pill-text)",
             borderRadius: "20px", padding: "2px 10px",
             fontSize: "12px", fontWeight: 600,
             transition: "all 0.2s ease",
@@ -679,7 +859,7 @@ export function ReceivingTab() {
 
         {/* Search */}
         <div style={{
-          background: "#f8fafc", borderBottom: "1px solid #e2e8f0",
+          background: "var(--ord-bg)", borderBottom: "1px solid var(--ord-border)",
           padding: "10px 14px", flexShrink: 0,
         }}>
           <div style={{ position: "relative" }}>
@@ -692,10 +872,10 @@ export function ReceivingTab() {
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by customer name..."
               style={{
-                width: "100%", height: "32px", border: "1px solid #e2e8f0",
+                width: "100%", height: "32px", border: "1px solid var(--ord-border)",
                 borderRadius: "6px", fontSize: "12px",
-                padding: "0 10px 0 30px", background: "white", outline: "none",
-                color: "#0f172a",
+                padding: "0 10px 0 30px", background: "var(--ord-card)", outline: "none",
+                color: "var(--ord-text)",
               }}
             />
           </div>
@@ -726,13 +906,13 @@ export function ReceivingTab() {
           ) : (
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
               <thead style={{ position: "sticky", top: 0 }}>
-                <tr style={{ background: "#e8f4fd" }}>
+                <tr style={{ background: "var(--ord-thead-bg)" }}>
                   {["Order No", "Date", "Time", "Customer", "Area", "Model", "Weight", "St", ""].map((h, i) => (
                     <th key={i} style={{
                       padding: "0 12px", height: "34px", textAlign: "left",
-                      color: "#1e4f7a", fontSize: "11px", fontWeight: 700,
+                      color: "var(--ord-thead-text)", fontSize: "11px", fontWeight: 700,
                       letterSpacing: "0.06em", textTransform: "uppercase",
-                      whiteSpace: "nowrap", borderBottom: "1px solid #bfdbfe",
+                      whiteSpace: "nowrap", borderBottom: "1px solid var(--ord-thead-border)",
                       ...(i === 8 ? { textAlign: "center" as const, width: "44px" } : {}),
                     }}>{h}</th>
                   ))}
@@ -748,26 +928,26 @@ export function ReceivingTab() {
                       className="anim-row"
                       style={{
                         ["--row-index" as string]: i,
-                        background: isSelected ? "#e8f4fd" : i % 2 === 0 ? "white" : "#fafbfc",
-                        borderBottom: "1px solid #f1f5f9",
+                        background: isSelected ? "var(--ord-row-sel)" : i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)",
+                        borderBottom: "1px solid var(--ord-divider)",
                         cursor: "pointer",
                         borderLeft: isSelected ? "3px solid #c8960c" : "3px solid transparent",
                         transition: "background-color 0.12s ease, border-left-width 0.1s ease",
                       } as React.CSSProperties}
-                      onMouseOver={(e) => { if (!isSelected) e.currentTarget.style.background = "#f0f7ff"; }}
-                      onMouseOut={(e) => { if (!isSelected) e.currentTarget.style.background = i % 2 === 0 ? "white" : "#fafbfc"; }}
+                      onMouseOver={(e) => { if (!isSelected) e.currentTarget.style.background = "var(--ord-row-hover)"; }}
+                      onMouseOut={(e) => { if (!isSelected) e.currentTarget.style.background = i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)"; }}
                     >
                       <td style={{ padding: "0 12px", height: "42px", color: "#c8960c", fontWeight: 700 }}>{order.tokenNo}</td>
-                      <td style={{ padding: "0 12px", color: "#475569", whiteSpace: "nowrap" }}>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
                         {format(new Date(order.recDate), "dd/MM/yy")}
                       </td>
-                      <td style={{ padding: "0 12px", color: "#475569", whiteSpace: "nowrap" }}>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
                         {format(new Date(order.recDate), "HH:mm")}
                       </td>
-                      <td style={{ padding: "0 12px", color: "#0f172a", fontWeight: 500 }}>{order.customer.name}</td>
-                      <td style={{ padding: "0 12px", color: "#64748b" }}>{order.customer.city ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.model?.name ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.weight.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.weight.toFixed(3)}</td>
                       <td style={{ padding: "0 12px" }}>
                         <StatusPill status={order.status} />
                       </td>
@@ -806,6 +986,86 @@ export function ReceivingTab() {
           )}
         </div>
       </div>
+
+      {/* ─── FIX 3: Create new customer dialog ─── */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="anim-scale">
+          <DialogHeader>
+            <DialogTitle>Add New Customer</DialogTitle>
+          </DialogHeader>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={lbl}>Customer ID (auto)</label>
+              <input readOnly style={inpRo} value={newCustomer.customerId} />
+            </div>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={lbl}>Full Name *</label>
+              <input style={inp} value={newCustomer.name} onFocus={inputFocus} onBlur={inputBlur}
+                onChange={(e) => setNewCustomer((p) => ({ ...p, name: e.target.value }))} />
+            </div>
+            <div>
+              <label style={lbl}>Phone Number *</label>
+              <input style={inp} value={newCustomer.phone} onFocus={inputFocus} onBlur={inputBlur}
+                onChange={(e) => setNewCustomer((p) => ({ ...p, phone: e.target.value }))} />
+            </div>
+            <div>
+              <label style={lbl}>Area / City *</label>
+              <input style={inp} value={newCustomer.city} onFocus={inputFocus} onBlur={inputBlur}
+                onChange={(e) => setNewCustomer((p) => ({ ...p, city: e.target.value }))} />
+            </div>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <label style={lbl}>Address</label>
+              <input style={inp} value={newCustomer.address} onFocus={inputFocus} onBlur={inputBlur}
+                onChange={(e) => setNewCustomer((p) => ({ ...p, address: e.target.value }))} />
+            </div>
+            <div>
+              <label style={lbl}>ID Proof Type</label>
+              <Select value={newCustomer.idProofType}
+                onValueChange={(v) => setNewCustomer((p) => ({ ...p, idProofType: v }))}>
+                <SelectTrigger className="h-9 text-[13px] border-[#e2e8f0]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ID_PROOF_TYPES.map((t) => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label style={lbl}>ID Proof Number</label>
+              <input style={inp} value={newCustomer.idProofNumber} onFocus={inputFocus} onBlur={inputBlur}
+                onChange={(e) => setNewCustomer((p) => ({ ...p, idProofNumber: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <button
+              onClick={() => setCreateOpen(false)}
+              style={{
+                background: "var(--ord-card)", color: "var(--ord-text-secondary)", border: "1px solid var(--ord-border)",
+                height: "36px", padding: "0 16px", borderRadius: "6px",
+                fontSize: "13px", fontWeight: 500, cursor: "pointer",
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSaveNewCustomer}
+              disabled={createCustomerMutation.isPending}
+              className="btn-lift"
+              style={{
+                background: "#2d6a9f", color: "white", border: "none",
+                height: "36px", padding: "0 18px", borderRadius: "6px",
+                fontSize: "13px", fontWeight: 600, cursor: "pointer",
+                display: "flex", alignItems: "center", gap: "6px",
+              }}
+            >
+              {createCustomerMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+              Save Customer
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ─── FIX 2: Delete confirmation dialog ─── */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
@@ -846,10 +1106,10 @@ export function StatusBadge({ status }: { status: string }) {
     pending:    { bg: "#fef3c7", color: "#92400e", label: "Pending" },
     processing: { bg: "#ede9fe", color: "#5b21b6", label: "Processing" },
     completed:  { bg: "#dcfce7", color: "#14532d", label: "Completed" },
-    delivered:  { bg: "#f1f5f9", color: "#475569", label: "Delivered" },
+    delivered:  { bg: "#f1f5f9", color: "var(--ord-text-secondary)", label: "Delivered" },
     rework:     { bg: "#fee2e2", color: "#991b1b", label: "Rework" },
   };
-  const s = map[status] ?? { bg: "#f1f5f9", color: "#475569", label: status };
+  const s = map[status] ?? { bg: "#f1f5f9", color: "var(--ord-text-secondary)", label: status };
   return (
     <span className="badge-pop" style={{
       background: s.bg, color: s.color, fontSize: "11px", fontWeight: 600,
