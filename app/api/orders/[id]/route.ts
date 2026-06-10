@@ -3,14 +3,32 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-const orderUpdateSchema = z.object({
-  status: z.enum(["receiving", "pending", "processing", "completed", "delivery", "due"]).optional(),
-  advancePaid: z.number().min(0).optional(),
-  dueAmount: z.number().min(0).optional(),
-  totalAmount: z.number().positive().optional(),
-  deliveryDate: z.string().nullable().optional(),
-  notes: z.string().optional(),
-  employeeId: z.string().optional().nullable(),
+const updateSchema = z.object({
+  contactNo: z.string().optional(),
+  customerId: z.string().optional(),
+  modelId: z.string().nullable().optional(),
+  weight: z.number().min(0).optional(),
+  fineness: z.number().min(0).optional(),
+  fullTouch: z.number().min(0).optional(),
+  halfTouch: z.number().min(0).optional(),
+  length: z.number().min(0).optional(),
+  lengthUnit: z.string().optional(),
+  clip: z.string().optional(),
+  phoneOrder: z.boolean().optional(),
+  seal: z.string().optional(),
+  finalWeight: z.number().min(0).optional(),
+  balance: z.number().min(0).optional(),
+  wastage: z.number().min(0).optional(),
+  makingCharges: z.number().min(0).optional(),
+  expectedDelivery: z.string().nullable().optional(),
+  finishedWeight: z.number().nullable().optional(),
+  totalWeight: z.number().nullable().optional(),
+  givenWeight: z.number().nullable().optional(),
+  orderBalance: z.number().optional(),
+  employeeId: z.string().nullable().optional(),
+  status: z.string().optional(),
+  isRework: z.boolean().optional(),
+  remarks: z.string().optional(),
 });
 
 async function requireAuth() {
@@ -20,18 +38,20 @@ async function requireAuth() {
   return user;
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requireAuth();
     const { id } = await params;
     const body = await req.json();
-    const data = orderUpdateSchema.parse(body);
+    const data = updateSchema.parse(body);
 
     const order = await prisma.order.update({
       where: { id },
       data: {
         ...data,
-        deliveryDate: data.deliveryDate ? new Date(data.deliveryDate) : undefined,
+        expectedDelivery: data.expectedDelivery ? new Date(data.expectedDelivery) : undefined,
+        modelId: data.modelId ?? undefined,
+        employeeId: data.employeeId ?? undefined,
       },
       include: { customer: true, model: true, employee: true },
     });
@@ -51,7 +71,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     await requireAuth();
     const { id } = await params;
     await prisma.order.delete({ where: { id } });
-    return NextResponse.json({ message: "Deleted successfully" });
+    return NextResponse.json({ message: "Deleted" });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Server error";
     return NextResponse.json({ error: message }, { status: message === "Unauthorized" ? 401 : 500 });

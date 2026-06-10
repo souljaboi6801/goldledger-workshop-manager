@@ -28,32 +28,18 @@ export async function POST(req: NextRequest) {
     if (body.bulk) {
       bulkAlertSchema.parse(body);
 
-      const dueOrders = await prisma.order.findMany({
-        where: { dueAmount: { gt: 0 } },
-        include: { customer: true },
+      // Use customer.totalDue instead of order.dueAmount
+      const dueCustomers = await prisma.customer.findMany({
+        where: { totalDue: { gt: 0 } },
       });
 
-      const customerDues = new Map<string, { name: string; phone: string; amount: number }>();
-      for (const order of dueOrders) {
-        const existing = customerDues.get(order.customerId);
-        if (existing) {
-          existing.amount += order.dueAmount;
-        } else {
-          customerDues.set(order.customerId, {
-            name: order.customer.name,
-            phone: order.customer.phone,
-            amount: order.dueAmount,
-          });
-        }
-      }
-
       const results = await Promise.allSettled(
-        Array.from(customerDues.values()).map(({ name, phone, amount }) =>
-          sendWhatsAppDueAlert(phone, name, amount)
+        dueCustomers.map(c =>
+          sendWhatsAppDueAlert(c.phone, c.name, c.totalDue)
         )
       );
 
-      const sent = results.filter((r) => r.status === "fulfilled" && r.value.success).length;
+      const sent = results.filter(r => r.status === "fulfilled" && r.value.success).length;
       const failed = results.length - sent;
 
       return NextResponse.json({ sent, failed, total: results.length });

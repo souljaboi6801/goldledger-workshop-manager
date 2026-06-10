@@ -2,15 +2,10 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Users,
-  ShoppingBag,
-  AlertCircle,
-  TrendingUp,
-  MessageSquare,
-  Loader2,
+  Users, ShoppingBag, AlertCircle, TrendingUp, MessageSquare, Loader2,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,40 +13,31 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { toast } from "sonner";
-import type { Order, OrderStatus } from "@/types";
+import { format } from "date-fns";
 
-const statusColors: Record<OrderStatus, string> = {
-  receiving: "info",
-  pending: "warning",
-  processing: "secondary",
-  completed: "success",
-  delivery: "gold",
-  due: "destructive",
+interface NewOrder {
+  id: string; tokenNo: number; recDate: string; weight: number;
+  finalWeight: number; orderBalance: number; status: string;
+  customer: { name: string; city: string | null; };
+  model: { name: string } | null;
+}
+
+interface Customer { id: string; name: string; totalDue: number; }
+
+const STATUS_COLORS: Record<string, string> = {
+  receiving: "info", pending: "warning", processing: "secondary",
+  completed: "success", delivered: "outline", rework: "destructive",
 };
 
 function StatCard({
-  title,
-  value,
-  icon: Icon,
-  isLoading,
-  subtitle,
+  title, value, icon: Icon, isLoading, subtitle,
 }: {
-  title: string;
-  value: string | number;
-  icon: React.ComponentType<{ className?: string }>;
-  isLoading?: boolean;
-  subtitle?: string;
+  title: string; value: string | number; icon: React.ComponentType<{ className?: string }>;
+  isLoading?: boolean; subtitle?: string;
 }) {
   return (
     <Card>
@@ -79,9 +65,9 @@ export default function DashboardPage() {
   const { data: ordersData, isLoading: ordersLoading } = useQuery({
     queryKey: ["orders-recent"],
     queryFn: async () => {
-      const res = await fetch("/api/orders?pageSize=10");
+      const res = await fetch("/api/orders");
       const json = await res.json();
-      return json.data as Order[];
+      return (json.data as NewOrder[]).slice(0, 10);
     },
   });
 
@@ -89,26 +75,25 @@ export default function DashboardPage() {
     queryKey: ["customers-count"],
     queryFn: async () => {
       const res = await fetch("/api/customers?pageSize=1");
-      const json = await res.json();
-      return json.total as number;
+      return (await res.json()).total as number;
     },
   });
 
-  const { data: dueOrders } = useQuery({
-    queryKey: ["orders-due"],
+  const { data: allCustomers } = useQuery({
+    queryKey: ["customers-all"],
     queryFn: async () => {
-      const res = await fetch("/api/orders?status=due&pageSize=100");
-      const json = await res.json();
-      return json.data as Order[];
+      const res = await fetch("/api/customers?pageSize=500");
+      return (await res.json()).data as Customer[];
     },
   });
 
-  const { data: pendingOrders } = useQuery({
-    queryKey: ["orders-pending"],
+  const dueCustomersCount = (allCustomers ?? []).filter(c => c.totalDue > 0).length;
+
+  const { data: pendingCount } = useQuery({
+    queryKey: ["orders-pending-count"],
     queryFn: async () => {
-      const res = await fetch("/api/orders?status=pending&pageSize=1");
-      const json = await res.json();
-      return json.total as number;
+      const res = await fetch("/api/orders?status=pending");
+      return ((await res.json()).data as NewOrder[]).length;
     },
   });
 
@@ -116,8 +101,7 @@ export default function DashboardPage() {
     queryKey: ["gold-rates"],
     queryFn: async () => {
       const res = await fetch("/api/rates");
-      const json = await res.json();
-      return json.data as { karat: string; ratePerGram: number; updatedAt: string }[];
+      return (await res.json()).data as { karat: string; ratePerGram: number; updatedAt: string }[];
     },
   });
 
@@ -125,16 +109,13 @@ export default function DashboardPage() {
     queryKey: ["reports-monthly"],
     queryFn: async () => {
       const res = await fetch(`/api/reports?type=monthly&year=${new Date().getFullYear()}`);
-      const json = await res.json();
-      return json.data;
+      return (await res.json()).data;
     },
   });
 
   const latestRate22K = ratesData
-    ?.filter((r) => r.karat === "22K")
-    .sort((a, b) => new Date(b.updatedAt ?? 0).getTime() - new Date(a.updatedAt ?? 0).getTime())[0];
-
-  const uniqueDueCustomers = new Set(dueOrders?.map((o) => o.customerId)).size;
+    ?.filter(r => r.karat === "22K")
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
 
   const handleSendAllAlerts = async () => {
     setSendingAll(true);
@@ -148,7 +129,7 @@ export default function DashboardPage() {
       if (res.ok) {
         toast.success(`Sent ${json.sent} alerts (${json.failed} failed)`);
       } else {
-        toast.error(json.error ?? "Failed to send alerts");
+        toast.error(json.error ?? "Failed");
       }
     } catch {
       toast.error("Failed to send alerts");
@@ -164,59 +145,29 @@ export default function DashboardPage() {
         <p className="text-muted-foreground">Overview of your jewellery shop</p>
       </div>
 
-      {/* Due Alert Banner */}
-      {uniqueDueCustomers > 0 && (
+      {dueCustomersCount > 0 && (
         <div className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-4 gap-4">
           <div className="flex items-center gap-3">
             <AlertCircle className="h-5 w-5 text-amber-600 shrink-0" />
             <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
-              {uniqueDueCustomers} customer{uniqueDueCustomers > 1 ? "s have" : " has"} pending dues.
+              {dueCustomersCount} customer{dueCustomersCount > 1 ? "s have" : " has"} pending dues.
             </p>
           </div>
-          <Button
-            size="sm"
-            onClick={handleSendAllAlerts}
-            disabled={sendingAll}
-            className="bg-[#B8860B] hover:bg-[#8B6914] text-white shrink-0"
-          >
-            {sendingAll ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <MessageSquare className="mr-2 h-4 w-4" />
-            )}
+          <Button size="sm" onClick={handleSendAllAlerts} disabled={sendingAll}
+            className="bg-[#B8860B] hover:bg-[#8B6914] text-white shrink-0">
+            {sendingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MessageSquare className="mr-2 h-4 w-4" />}
             Send All WhatsApp Alerts
           </Button>
         </div>
       )}
 
-      {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Total Customers"
-          value={customersData ?? 0}
-          icon={Users}
-          isLoading={customersLoading}
-        />
-        <StatCard
-          title="Today's Rate (22K)"
-          value={latestRate22K ? formatCurrency(latestRate22K.ratePerGram) + "/g" : "—"}
-          icon={TrendingUp}
-        />
-        <StatCard
-          title="Due Customers"
-          value={uniqueDueCustomers}
-          icon={AlertCircle}
-          subtitle="Customers with pending dues"
-        />
-        <StatCard
-          title="Pending Orders"
-          value={pendingOrders ?? 0}
-          icon={ShoppingBag}
-          subtitle="Awaiting processing"
-        />
+        <StatCard title="Total Customers" value={customersData ?? 0} icon={Users} isLoading={customersLoading} />
+        <StatCard title="Today's Rate (22K)" value={latestRate22K ? `${formatCurrency(latestRate22K.ratePerGram)}/g` : "—"} icon={TrendingUp} />
+        <StatCard title="Due Customers" value={dueCustomersCount} icon={AlertCircle} subtitle="With pending balance" />
+        <StatCard title="Pending Orders" value={pendingCount ?? 0} icon={ShoppingBag} subtitle="Awaiting assignment" />
       </div>
 
-      {/* Monthly Revenue Chart */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Monthly Revenue vs Expense ({new Date().getFullYear()})</CardTitle>
@@ -228,10 +179,7 @@ export default function DashboardPage() {
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                 <XAxis dataKey="month" className="text-xs" />
                 <YAxis className="text-xs" tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
-                <Tooltip
-                  formatter={(value) => formatCurrency(Number(value))}
-                  contentStyle={{ fontSize: "12px" }}
-                />
+                <Tooltip formatter={(value) => formatCurrency(Number(value))} contentStyle={{ fontSize: "12px" }} />
                 <Legend />
                 <Bar dataKey="revenue" name="Revenue" fill="#B8860B" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="expense" name="Expense" fill="#94a3b8" radius={[4, 4, 0, 0]} />
@@ -243,7 +191,6 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* Recent Orders */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Recent Orders</CardTitle>
@@ -251,54 +198,52 @@ export default function DashboardPage() {
         <CardContent>
           {ordersLoading ? (
             <div className="space-y-2">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full" />
-              ))}
+              {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead>Token</TableHead>
                     <TableHead>Customer</TableHead>
-                    <TableHead>Karat</TableHead>
+                    <TableHead>Area</TableHead>
+                    <TableHead>Model</TableHead>
                     <TableHead>Weight</TableHead>
-                    <TableHead>Total</TableHead>
-                    <TableHead>Due</TableHead>
+                    <TableHead>Balance</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Date</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {ordersData?.length === 0 ? (
+                  {!ordersData?.length ? (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center text-muted-foreground h-20">
+                      <TableCell colSpan={8} className="text-center text-muted-foreground h-20">
                         No orders yet
                       </TableCell>
                     </TableRow>
                   ) : (
-                    ordersData?.map((order) => (
+                    ordersData.map((order) => (
                       <TableRow key={order.id}>
-                        <TableCell className="font-medium">{order.customer?.name ?? "—"}</TableCell>
-                        <TableCell>{order.karat}</TableCell>
-                        <TableCell>{order.weightGrams}g</TableCell>
-                        <TableCell>{formatCurrency(order.totalAmount)}</TableCell>
+                        <TableCell className="font-bold text-[#B8860B]">{order.tokenNo}</TableCell>
+                        <TableCell className="font-medium">{order.customer.name}</TableCell>
+                        <TableCell className="text-muted-foreground">{order.customer.city ?? "—"}</TableCell>
+                        <TableCell>{order.model?.name ?? "—"}</TableCell>
+                        <TableCell>{order.weight.toFixed(3)}g</TableCell>
                         <TableCell>
-                          {order.dueAmount > 0 ? (
-                            <span className="text-destructive font-medium">
-                              {formatCurrency(order.dueAmount)}
-                            </span>
+                          {order.orderBalance > 0 ? (
+                            <span className="text-destructive font-medium">{order.orderBalance.toFixed(3)}</span>
                           ) : (
-                            <span className="text-green-600">Paid</span>
+                            <span className="text-green-600">—</span>
                           )}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={statusColors[order.status] as "default"}>
+                          <Badge variant={(STATUS_COLORS[order.status] ?? "secondary") as "default"}>
                             {order.status}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground text-sm">
-                          {formatDate(order.orderDate)}
+                          {format(new Date(order.recDate), "dd/MM/yy")}
                         </TableCell>
                       </TableRow>
                     ))

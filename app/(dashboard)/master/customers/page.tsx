@@ -20,6 +20,16 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Form,
   FormControl,
   FormField,
@@ -53,6 +63,7 @@ export default function CustomersPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [sendingAlert, setSendingAlert] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CustomerWithDue | null>(null);
 
   const form = useForm<CustomerForm>({
     resolver: zodResolver(customerSchema),
@@ -125,13 +136,17 @@ export default function CustomersPage() {
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json()).error);
+      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to delete");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["customers"] });
       toast.success("Customer deleted");
+      setDeleteTarget(null);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      toast.error(e.message);
+      setDeleteTarget(null);
+    },
   });
 
   const handleSendAlert = async (customer: CustomerWithDue) => {
@@ -191,7 +206,7 @@ export default function CustomersPage() {
       cell: ({ row }) => {
         const due = row.original.totalDue ?? 0;
         return due > 0 ? (
-          <span className="text-destructive font-medium">{formatCurrency(due)}</span>
+          <span style={{ color: "#dc2626", fontWeight: 600 }}>{formatCurrency(due)}</span>
         ) : (
           <Badge variant="success">Paid</Badge>
         );
@@ -212,7 +227,7 @@ export default function CustomersPage() {
               variant="outline"
               onClick={() => handleSendAlert(row.original)}
               disabled={sendingAlert === row.original.id}
-              className="gap-1 text-green-600 border-green-300 hover:bg-green-50"
+              className="gap-1 text-green-600 border-green-300 hover:bg-green-50 btn-lift"
             >
               {sendingAlert === row.original.id ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -222,32 +237,47 @@ export default function CustomersPage() {
               WhatsApp
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={() => openEdit(row.original)}>
+          <Button size="sm" variant="ghost" onClick={() => openEdit(row.original)} className="btn-lift">
             <Pencil className="h-4 w-4" />
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-destructive hover:text-destructive"
-            onClick={() => deleteMutation.mutate(row.original.id)}
+          <button
+            onClick={() => setDeleteTarget(row.original)}
+            title="Delete customer"
+            style={{
+              width: "28px", height: "28px", borderRadius: "4px",
+              background: "transparent", color: "#94a3b8",
+              border: "none", cursor: "pointer",
+              display: "inline-flex", alignItems: "center", justifyContent: "center",
+              transition: "all 0.15s",
+            }}
+            onMouseOver={(e) => {
+              e.currentTarget.style.background = "#fee2e2";
+              e.currentTarget.style.color = "#dc2626";
+              e.currentTarget.style.transform = "scale(1.1)";
+            }}
+            onMouseOut={(e) => {
+              e.currentTarget.style.background = "transparent";
+              e.currentTarget.style.color = "#94a3b8";
+              e.currentTarget.style.transform = "scale(1)";
+            }}
           >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+            <Trash2 size={14} />
+          </button>
         </div>
       ),
     },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 anim-fade">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Users className="h-6 w-6 text-[#B8860B]" /> Customers
+            <Users className="h-6 w-6 text-[#c8960c]" /> Customers
           </h2>
           <p className="text-muted-foreground text-sm mt-1">Manage customer information</p>
         </div>
-        <Button onClick={openCreate} className="bg-[#B8860B] hover:bg-[#8B6914] text-white">
+        <Button onClick={openCreate} className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white btn-lift">
           <Plus className="mr-2 h-4 w-4" /> Add Customer
         </Button>
       </div>
@@ -260,8 +290,9 @@ export default function CustomersPage() {
         isLoading={isLoading}
       />
 
+      {/* Create / Edit dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md anim-scale">
           <DialogHeader>
             <DialogTitle>{editingCustomer ? "Edit Customer" : "Add Customer"}</DialogTitle>
           </DialogHeader>
@@ -341,7 +372,7 @@ export default function CustomersPage() {
                 </Button>
                 <Button
                   type="submit"
-                  className="bg-[#B8860B] hover:bg-[#8B6914] text-white"
+                  className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white btn-lift"
                   disabled={createMutation.isPending || updateMutation.isPending}
                 >
                   {(createMutation.isPending || updateMutation.isPending) && (
@@ -354,6 +385,38 @@ export default function CustomersPage() {
           </Form>
         </DialogContent>
       </Dialog>
+
+      {/* Delete confirmation */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent className="anim-scale">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Customer</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget && (
+                <>
+                  Are you sure you want to delete <strong>{deleteTarget.name}</strong>?
+                  All associated orders and due records will also be affected. This cannot be undone.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+              }}
+              style={{ background: "#dc2626", color: "white" }}
+              className="btn-lift"
+            >
+              {deleteMutation.isPending && <Loader2 size={14} className="animate-spin mr-2" />}
+              Delete Customer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

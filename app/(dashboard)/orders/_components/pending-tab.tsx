@@ -1,0 +1,463 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { toast } from "sonner";
+import { Loader2, UserCheck, Printer, Package, Search, Trash2 } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { StatusBadge } from "./receiving-tab";
+
+interface Employee { id: string; name: string; role: string; }
+interface Order {
+  id: string; tokenNo: number; recDate: string; contactNo: string;
+  weight: number; finalWeight: number; status: string;
+  customer: { id: string; name: string; phone: string; city: string | null; };
+  model: { name: string } | null;
+  employee: Employee | null;
+}
+
+const TH: React.CSSProperties = {
+  padding: "0 12px", height: "34px", textAlign: "left",
+  color: "#1e4f7a", fontSize: "11px", fontWeight: 700,
+  letterSpacing: "0.06em", textTransform: "uppercase",
+  whiteSpace: "nowrap", borderBottom: "1px solid #bfdbfe",
+};
+
+export function PendingTab() {
+  const qc = useQueryClient();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [employeeMap, setEmployeeMap] = useState<Record<string, string>>({});
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
+
+  const { data: orders = [], isLoading } = useQuery({
+    queryKey: ["orders", "pending"],
+    queryFn: async () => {
+      const res = await fetch("/api/orders?status=pending");
+      if (!res.ok) {
+        console.error("Pending orders fetch failed:", res.status);
+        throw new Error("Failed to fetch pending orders");
+      }
+      const json = await res.json();
+      return (json.data ?? []) as Order[];
+    },
+    refetchInterval: 10000,
+  });
+
+  const { data: employees = [] } = useQuery({
+    queryKey: ["employees"],
+    queryFn: async () => {
+      const res = await fetch("/api/employees");
+      const j = await res.json();
+      return (j.data ?? []) as Employee[];
+    },
+  });
+
+  const assignMutation = useMutation({
+    mutationFn: async ({ id, employeeId }: { id: string; employeeId: string }) => {
+      const res = await fetch(`/api/orders/${id}/assign`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ employeeId }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Assign failed");
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["orders"] }),
+  });
+
+  /* FIX 4: delete mutation for pending orders */
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/orders/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Delete failed");
+    },
+    onSuccess: (_, deletedId) => {
+      qc.invalidateQueries({ queryKey: ["orders", "pending"] });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      toast.success("Order deleted successfully");
+      // Drop the deleted id from selection & employee map
+      setSelected(prev => { const n = new Set(prev); n.delete(deletedId); return n; });
+      setEmployeeMap(prev => { const { [deletedId]: _drop, ...rest } = prev; return rest; });
+      setDeleteTarget(null);
+    },
+    onError: (e: Error) => {
+      toast.error(e.message);
+      setDeleteTarget(null);
+    },
+  });
+
+  const filteredOrders = orders.filter(o =>
+    o.customer.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+  const selectedOrders = filteredOrders.filter(o => selected.has(o.id));
+
+  const toggleSelect = (id: string) => setSelected(prev => {
+    const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n;
+  });
+  const toggleAll = () => setSelected(prev =>
+    prev.size === filteredOrders.length ? new Set() : new Set(filteredOrders.map(o => o.id))
+  );
+
+  const handleConfirmAssign = async () => {
+    const toAssign = selectedOrders.filter((o: Order) => employeeMap[o.id]);
+    if (!toAssign.length) { toast.error("Select orders and assign employees first"); return; }
+    try {
+      await Promise.all(toAssign.map((o: Order) =>
+        assignMutation.mutateAsync({ id: o.id, employeeId: employeeMap[o.id] })
+      ));
+      toast.success(`${toAssign.length} order(s) moved to Processing`);
+      setSelected(new Set()); setEmployeeMap({}); setConfirmOpen(false);
+      qc.invalidateQueries({ queryKey: ["orders"] });
+    } catch {
+      toast.error("Some assignments failed");
+    }
+  };
+
+  return (
+    <div className="anim-fade" style={{ padding: "20px", background: "#f8fafc", minHeight: "100%" }}>
+      <div className="card-hover" style={{
+        background: "white", borderRadius: "10px",
+        border: "1px solid #e2e8f0",
+        overflow: "hidden", display: "flex", flexDirection: "column",
+      }}>
+
+        {/* Header */}
+        <div style={{
+          background: "white", borderBottom: "1px solid #e2e8f0",
+          padding: "14px 16px", display: "flex",
+          justifyContent: "space-between", alignItems: "center",
+        }}>
+          <span style={{
+            color: "#2d6a9f", fontSize: "12px", fontWeight: 700,
+            letterSpacing: "0.08em",
+          }}>PENDING ORDERS</span>
+          <span style={{
+            background: "#dbeafe", color: "#2d6a9f",
+            borderRadius: "20px", padding: "2px 10px",
+            fontSize: "12px", fontWeight: 600,
+            transition: "all 0.2s ease",
+          }}>
+            {filteredOrders.length}
+          </span>
+        </div>
+
+        {/* Search */}
+        <div style={{
+          background: "#f8fafc", borderBottom: "1px solid #e2e8f0",
+          padding: "10px 14px",
+        }}>
+          <div style={{ position: "relative", maxWidth: "320px" }}>
+            <Search size={14} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "#94a3b8" }} />
+            <input
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              placeholder="Search by customer name..."
+              style={{
+                width: "100%", height: "32px", border: "1px solid #e2e8f0",
+                borderRadius: "6px", fontSize: "12px",
+                padding: "0 10px 0 30px", background: "white",
+                outline: "none", color: "#0f172a",
+              }}
+            />
+          </div>
+        </div>
+
+        {/* Table */}
+        <div style={{ flex: 1, overflowX: "auto" }}>
+          {isLoading ? (
+            <div style={{ padding: "12px" }}>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="shimmer-bar" style={{
+                  height: "42px", borderRadius: "4px", marginBottom: "4px",
+                }} />
+              ))}
+            </div>
+          ) : filteredOrders.length === 0 ? (
+            <div style={{
+              display: "flex", flexDirection: "column",
+              alignItems: "center", justifyContent: "center",
+              height: "200px", gap: "8px",
+            }}>
+              <Package size={40} style={{ color: "#cbd5e1" }} />
+              <p style={{ color: "#94a3b8", fontSize: "14px", margin: 0 }}>No pending orders</p>
+              <p style={{ color: "#cbd5e1", fontSize: "12px", margin: 0 }}>
+                Add an order in the Receiving tab first
+              </p>
+            </div>
+          ) : (
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+              <thead style={{ position: "sticky", top: 0 }}>
+                <tr style={{ background: "#e8f4fd" }}>
+                  <th style={{ ...TH, width: "40px", textAlign: "center" as const }}>
+                    <Checkbox
+                      checked={selected.size === filteredOrders.length && filteredOrders.length > 0}
+                      onCheckedChange={toggleAll}
+                    />
+                  </th>
+                  {["Order No", "Date", "Time", "Customer", "Mobile", "Area", "Model", "Weight", "Final Wg", "Employee"].map(h => (
+                    <th key={h} style={TH}>{h}</th>
+                  ))}
+                  {/* FIX 4: delete column */}
+                  <th style={{ ...TH, width: "48px", textAlign: "center" as const }}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredOrders.map((order, i) => {
+                  const isSel = selected.has(order.id);
+                  return (
+                    <tr key={order.id}
+                      className="anim-row"
+                      style={{
+                        ["--row-index" as string]: i,
+                        background: isSel ? "#e8f4fd" : i % 2 === 0 ? "white" : "#fafbfc",
+                        borderBottom: "1px solid #f1f5f9",
+                        borderLeft: isSel ? "3px solid #c8960c" : "3px solid transparent",
+                        transition: "background-color 0.12s ease, border-left-width 0.1s ease",
+                      } as React.CSSProperties}
+                      onMouseOver={(e) => { if (!isSel) e.currentTarget.style.background = "#f0f7ff"; }}
+                      onMouseOut={(e) => { if (!isSel) e.currentTarget.style.background = i % 2 === 0 ? "white" : "#fafbfc"; }}
+                    >
+                      <td style={{ padding: "0 12px", height: "42px", textAlign: "center" }}>
+                        <Checkbox checked={isSel} onCheckedChange={() => toggleSelect(order.id)} />
+                      </td>
+                      <td style={{ padding: "0 12px", color: "#c8960c", fontWeight: 700 }}>{order.tokenNo}</td>
+                      <td style={{ padding: "0 12px", color: "#475569", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
+                      <td style={{ padding: "0 12px", color: "#475569", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "HH:mm")}</td>
+                      <td style={{ padding: "0 12px", color: "#0f172a", fontWeight: 500 }}>{order.customer.name}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.customer.phone}</td>
+                      <td style={{ padding: "0 12px", color: "#64748b" }}>{order.customer.city ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.model?.name ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.weight.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.finalWeight.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", minWidth: "150px" }}>
+                        <Select
+                          value={employeeMap[order.id] ?? ""}
+                          onValueChange={(v) => setEmployeeMap(prev => ({ ...prev, [order.id]: v }))}
+                        >
+                          <SelectTrigger style={{
+                            height: "30px", fontSize: "12px",
+                            border: "1px solid #e2e8f0", borderRadius: "4px",
+                            background: "white", minWidth: "130px",
+                          }}>
+                            <SelectValue placeholder="Select employee" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {employees.map((e: Employee) => (
+                              <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </td>
+                      {/* FIX 4: delete button */}
+                      <td style={{ padding: "0 8px", textAlign: "center" }}>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setDeleteTarget(order); }}
+                          title="Delete order"
+                          style={{
+                            width: "28px", height: "28px", borderRadius: "4px",
+                            background: "transparent", color: "#94a3b8",
+                            border: "none", cursor: "pointer",
+                            display: "inline-flex", alignItems: "center", justifyContent: "center",
+                            transition: "all 0.15s ease",
+                          }}
+                          onMouseOver={(e) => {
+                            e.currentTarget.style.background = "#fee2e2";
+                            e.currentTarget.style.color = "#dc2626";
+                            e.currentTarget.style.transform = "scale(1.1)";
+                          }}
+                          onMouseOut={(e) => {
+                            e.currentTarget.style.background = "transparent";
+                            e.currentTarget.style.color = "#94a3b8";
+                            e.currentTarget.style.transform = "scale(1)";
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div style={{
+          background: "#f8fafc", borderTop: "1px solid #e2e8f0",
+          padding: "12px 20px", display: "flex", gap: "8px",
+        }}>
+          <button
+            onClick={() => setConfirmOpen(true)}
+            disabled={selected.size === 0}
+            className={`btn-lift ${selected.size > 0 ? "anim-pulse-gold" : ""}`}
+            style={{
+              background: selected.size === 0 ? "#94a3b8" : "#2d6a9f",
+              color: "white", border: "none", height: "36px", padding: "0 18px",
+              borderRadius: "6px", fontSize: "13px", fontWeight: 600,
+              cursor: selected.size === 0 ? "not-allowed" : "pointer",
+              display: "flex", alignItems: "center", gap: "6px",
+            }}
+            onMouseOver={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#1e4f7a"; }}
+            onMouseOut={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#2d6a9f"; }}
+          >
+            <UserCheck size={14} />
+            ASSIGN ({selected.size})
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="btn-lift"
+            style={{
+              background: "white", color: "#2d6a9f",
+              border: "1px solid #2d6a9f", height: "36px", padding: "0 16px",
+              borderRadius: "6px", fontSize: "13px", fontWeight: 500,
+              cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
+            }}
+            onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
+            onMouseOut={(e) => (e.currentTarget.style.background = "white")}
+          >
+            <Printer size={13} /> PRINT
+          </button>
+        </div>
+      </div>
+
+      {/* Confirm Assignment Modal */}
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] flex flex-col p-0 overflow-hidden anim-scale">
+          <DialogHeader className="p-0">
+            <div style={{
+              background: "#f0f7ff", borderBottom: "1px solid #e2e8f0",
+              padding: "16px 24px",
+            }}>
+              <DialogTitle style={{
+                color: "#2d6a9f", fontSize: "14px", fontWeight: 700,
+                letterSpacing: "0.08em",
+              }}>
+                CONFIRM ASSIGNMENT
+              </DialogTitle>
+            </div>
+          </DialogHeader>
+          <div style={{ flex: 1, overflowY: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+              <thead>
+                <tr style={{ background: "#e8f4fd" }}>
+                  {["Order No", "Date", "Customer", "Mobile", "Area", "Model", "Weight", "Employee"].map(h => (
+                    <th key={h} style={TH}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {selectedOrders.map((order: Order, i: number) => {
+                  /* FIX 1: lookup employee by ID from the map populated in the pending table */
+                  const emp = employees.find((e: Employee) => e.id === employeeMap[order.id]);
+                  return (
+                    <tr key={order.id} className="anim-row"
+                      style={{
+                        ["--row-index" as string]: i,
+                        background: i % 2 === 0 ? "white" : "#fafbfc",
+                        borderBottom: "1px solid #f1f5f9",
+                      } as React.CSSProperties}>
+                      <td style={{ padding: "0 12px", height: "42px", color: "#c8960c", fontWeight: 700 }}>{order.tokenNo}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
+                      <td style={{ padding: "0 12px", color: "#0f172a", fontWeight: 500 }}>{order.customer.name}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.customer.phone}</td>
+                      <td style={{ padding: "0 12px", color: "#64748b" }}>{order.customer.city ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.model?.name ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.weight.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px" }}>
+                        {/* FIX 1: show actual employee NAME, not a status badge */}
+                        {emp ? (
+                          <span style={{ fontWeight: 600, color: "#1e3a5f" }}>
+                            {emp.name}
+                          </span>
+                        ) : (
+                          <span style={{ color: "#94a3b8", fontStyle: "italic", fontSize: "11px" }}>
+                            — Unassigned —
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <DialogFooter style={{
+            padding: "12px 20px", borderTop: "1px solid #e2e8f0",
+            background: "#f8fafc",
+          }}>
+            <button onClick={() => setConfirmOpen(false)}
+              className="btn-lift"
+              style={{
+                background: "white", color: "#475569",
+                border: "1px solid #e2e8f0", height: "36px", padding: "0 18px",
+                borderRadius: "6px", fontSize: "13px", fontWeight: 500,
+                cursor: "pointer",
+              }}>
+              CANCEL
+            </button>
+            <button
+              onClick={handleConfirmAssign}
+              disabled={assignMutation.isPending}
+              className="btn-lift"
+              style={{
+                background: "#2d6a9f", color: "white", border: "none",
+                height: "36px", padding: "0 18px", borderRadius: "6px",
+                fontSize: "13px", fontWeight: 600, cursor: "pointer",
+                display: "flex", alignItems: "center", gap: "6px",
+              }}
+              onMouseOver={(e) => (e.currentTarget.style.background = "#1e4f7a")}
+              onMouseOut={(e) => (e.currentTarget.style.background = "#2d6a9f")}
+            >
+              {assignMutation.isPending && <Loader2 size={13} className="animate-spin" />}
+              CONFIRM ASSIGN
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* FIX 4: Delete confirmation dialog */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent className="anim-scale">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Pending Order</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget && (
+                <>Delete <strong>Token #{deleteTarget.tokenNo}</strong> for <strong>{deleteTarget.customer.name}</strong>? This order will be permanently removed.</>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+              }}
+              className="btn-lift"
+              style={{ background: "#dc2626", color: "white" }}
+            >
+              {deleteMutation.isPending && <Loader2 size={14} className="animate-spin mr-2" />}
+              Delete Order
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

@@ -7,16 +7,18 @@ datasource db {
 }
 
 model Customer {
-  id            String   @id @default(cuid())
+  id            String       @id @default(cuid())
   name          String
-  phone         String   @unique
+  phone         String       @unique
   city          String?
-  idProofType   String?  @map("id_proof_type")
-  idProofNumber String?  @map("id_proof_number")
+  idProofType   String?      @map("id_proof_type")
+  idProofNumber String?      @map("id_proof_number")
   address       String?
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  totalDue      Float        @default(0) @map("total_due")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
   orders        Order[]
+  duePayments   DuePayment[]
 
   @@map("customers")
 }
@@ -58,37 +60,58 @@ model GoldRate {
   @@map("gold_rates")
 }
 
-enum OrderStatus {
-  receiving
-  pending
-  processing
-  completed
-  delivery
-  due
-}
-
 model Order {
-  id           String      @id @default(cuid())
-  customerId   String      @map("customer_id")
-  modelId      String?     @map("model_id")
-  employeeId   String?     @map("employee_id")
-  karat        String
-  weightGrams  Float       @map("weight_grams")
-  advancePaid  Float       @default(0) @map("advance_paid")
-  totalAmount  Float       @map("total_amount")
-  dueAmount    Float       @default(0) @map("due_amount")
-  status       OrderStatus @default(pending)
-  orderDate    DateTime    @default(now()) @map("order_date")
-  deliveryDate DateTime?   @map("delivery_date")
-  notes        String?
-  createdAt    DateTime    @default(now()) @map("created_at")
-  updatedAt    DateTime    @updatedAt @map("updated_at")
+  id               String    @id @default(cuid())
+  tokenNo          Int       @unique @map("token_no")
+  billNo           String    @unique @map("bill_no")
+  recDate          DateTime  @default(now()) @map("rec_date")
+  contactNo        String    @map("contact_no")
+  customerId       String    @map("customer_id")
+  modelId          String?   @map("model_id")
+  employeeId       String?   @map("employee_id")
+  weight           Float     @default(0)
+  fineness         Float     @default(0)
+  fullTouch        Float     @default(0) @map("full_touch")
+  halfTouch        Float     @default(0) @map("half_touch")
+  length           Float     @default(0)
+  lengthUnit       String    @default("INCH") @map("length_unit")
+  clip             String?
+  phoneOrder       Boolean   @default(false) @map("phone_order")
+  seal             String?
+  finalWeight      Float     @default(0) @map("final_weight")
+  balance          Float     @default(0)
+  wastage          Float     @default(0)
+  makingCharges    Float     @default(0) @map("making_charges")
+  expectedDelivery DateTime? @map("expected_delivery")
+  finishedWeight   Float?    @map("finished_weight")
+  totalWeight      Float?    @map("total_weight")
+  givenWeight      Float?    @map("given_weight")
+  orderBalance     Float     @default(0) @map("order_balance")
+  status           String    @default("receiving")
+  isRework         Boolean   @default(false) @map("is_rework")
+  remarks          String?
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   customer Customer  @relation(fields: [customerId], references: [id])
   model    Model?    @relation(fields: [modelId], references: [id])
   employee Employee? @relation(fields: [employeeId], references: [id])
 
   @@map("orders")
+}
+
+model DuePayment {
+  id          String   @id @default(cuid())
+  customerId  String   @map("customer_id")
+  previousDue Float    @map("previous_due")
+  amountPaid  Float    @map("amount_paid")
+  balanceDue  Float    @map("balance_due")
+  notes       String?
+  paidAt      DateTime @default(now()) @map("paid_at")
+
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@map("due_payments")
 }
 
 model Expense {

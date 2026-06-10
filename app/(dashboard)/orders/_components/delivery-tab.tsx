@@ -1,0 +1,224 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { toast } from "sonner";
+import { Loader2, Truck, Package, Search } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+
+interface Order {
+  id: string; tokenNo: number; recDate: string; contactNo: string;
+  weight: number; finalWeight: number; finishedWeight: number | null;
+  wastage: number; totalWeight: number | null; givenWeight: number | null;
+  orderBalance: number;
+  customer: { name: string; phone: string; city: string | null; };
+  model: { name: string } | null;
+}
+
+const TH: React.CSSProperties = {
+  padding: "0 12px", height: "34px", textAlign: "left",
+  color: "#1e4f7a", fontSize: "11px", fontWeight: 700,
+  letterSpacing: "0.06em", textTransform: "uppercase",
+  whiteSpace: "nowrap", borderBottom: "1px solid #bfdbfe",
+};
+
+export function DeliveryTab() {
+  const qc = useQueryClient();
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [givenWeights, setGivenWeights] = useState<Record<string, string>>({});
+
+  const { data: orders = [], isLoading } = useQuery({
+    queryKey: ["orders", "completed"],
+    queryFn: async () => {
+      const res = await fetch("/api/orders/completed-status");
+      if (!res.ok) throw new Error("Failed");
+      return ((await res.json()).data ?? []) as Order[];
+    },
+  });
+
+  const deliverMutation = useMutation({
+    mutationFn: async ({ id, givenWeight }: { id: string; givenWeight?: number }) => {
+      const res = await fetch(`/api/orders/${id}/deliver`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ givenWeight }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
+    },
+  });
+
+  const filteredOrders = orders.filter(o =>
+    o.customer.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const toggle = (id: string) => setSelected(prev => {
+    const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n;
+  });
+  const toggleAll = () => setSelected(prev =>
+    prev.size === filteredOrders.length ? new Set() : new Set(filteredOrders.map(o => o.id))
+  );
+
+  const handleDeliver = async () => {
+    const toDeliver = filteredOrders.filter(o => selected.has(o.id));
+    if (!toDeliver.length) return;
+    try {
+      await Promise.all(toDeliver.map(o =>
+        deliverMutation.mutateAsync({ id: o.id, givenWeight: givenWeights[o.id] ? parseFloat(givenWeights[o.id]) : undefined })
+      ));
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      toast.success(`${toDeliver.length} order(s) marked as Delivered`);
+      setSelected(new Set()); setGivenWeights({});
+    } catch { toast.error("Some deliveries failed"); }
+  };
+
+  return (
+    <div className="anim-fade" style={{ padding: "20px", background: "#f8fafc", minHeight: "100%" }}>
+      <div className="card-hover" style={{
+        background: "white", borderRadius: "10px",
+        border: "1px solid #e2e8f0",
+        overflow: "hidden", display: "flex", flexDirection: "column",
+      }}>
+
+        <div style={{
+          background: "white", borderBottom: "1px solid #e2e8f0",
+          padding: "14px 16px", display: "flex",
+          justifyContent: "space-between", alignItems: "center",
+        }}>
+          <span style={{
+            color: "#2d6a9f", fontSize: "12px", fontWeight: 700,
+            letterSpacing: "0.08em",
+          }}>ORDER DELIVERY</span>
+          <span style={{
+            background: "#dbeafe", color: "#2d6a9f",
+            borderRadius: "20px", padding: "2px 10px",
+            fontSize: "12px", fontWeight: 600,
+            transition: "all 0.2s ease",
+          }}>{filteredOrders.length}</span>
+        </div>
+
+        <div style={{
+          background: "#f8fafc", borderBottom: "1px solid #e2e8f0",
+          padding: "10px 14px",
+        }}>
+          <div style={{ position: "relative", maxWidth: "320px" }}>
+            <Search size={14} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "#94a3b8" }} />
+            <input value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
+              placeholder="Search by customer name..."
+              style={{
+                width: "100%", height: "32px", border: "1px solid #e2e8f0",
+                borderRadius: "6px", fontSize: "12px",
+                padding: "0 10px 0 30px", background: "white",
+                outline: "none", color: "#0f172a",
+              }} />
+          </div>
+        </div>
+
+        <div style={{ flex: 1, overflowX: "auto" }}>
+          {isLoading ? (
+            <div style={{ padding: "12px" }}>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="shimmer-bar" style={{
+                  height: "42px", borderRadius: "4px", marginBottom: "4px",
+                }} />
+              ))}
+            </div>
+          ) : filteredOrders.length === 0 ? (
+            <div style={{
+              display: "flex", flexDirection: "column",
+              alignItems: "center", justifyContent: "center",
+              height: "200px", gap: "8px",
+            }}>
+              <Package size={40} style={{ color: "#cbd5e1" }} />
+              <p style={{ color: "#94a3b8", fontSize: "14px", margin: 0 }}>No orders ready for delivery</p>
+            </div>
+          ) : (
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+              <thead>
+                <tr style={{ background: "#e8f4fd" }}>
+                  <th style={{ ...TH, width: "40px", textAlign: "center" as const }}>
+                    <Checkbox checked={selected.size === filteredOrders.length && filteredOrders.length > 0} onCheckedChange={toggleAll} />
+                  </th>
+                  {["Order No", "Date", "Time", "Customer", "Mobile", "Area", "Model", "Finished Wg", "Wastage", "Total Wg", "Given Wg", "Balance"].map(h => (
+                    <th key={h} style={TH}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filteredOrders.map((order, i) => {
+                  const isSel = selected.has(order.id);
+                  const balPos = order.orderBalance > 0;
+                  return (
+                    <tr key={order.id}
+                      className="anim-row"
+                      style={{
+                        ["--row-index" as string]: i,
+                        background: isSel ? "#e8f4fd" : i % 2 === 0 ? "white" : "#fafbfc",
+                        borderBottom: "1px solid #f1f5f9",
+                        borderLeft: isSel ? "3px solid #c8960c" : "3px solid transparent",
+                        transition: "background-color 0.12s ease",
+                      } as React.CSSProperties}
+                      onMouseOver={(e) => { if (!isSel) e.currentTarget.style.background = "#f0f7ff"; }}
+                      onMouseOut={(e) => { if (!isSel) e.currentTarget.style.background = i % 2 === 0 ? "white" : "#fafbfc"; }}
+                    >
+                      <td style={{ padding: "0 12px", height: "42px", textAlign: "center" }}>
+                        <Checkbox checked={isSel} onCheckedChange={() => toggle(order.id)} />
+                      </td>
+                      <td style={{ padding: "0 12px", color: "#c8960c", fontWeight: 700 }}>{order.tokenNo}</td>
+                      <td style={{ padding: "0 12px", color: "#475569", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
+                      <td style={{ padding: "0 12px", color: "#475569", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "HH:mm")}</td>
+                      <td style={{ padding: "0 12px", color: "#0f172a", fontWeight: 500 }}>{order.customer.name}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.customer.phone}</td>
+                      <td style={{ padding: "0 12px", color: "#64748b" }}>{order.customer.city ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.model?.name ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.finishedWeight?.toFixed(3) ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.wastage.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "#475569" }}>{order.totalWeight?.toFixed(3) ?? "—"}</td>
+                      <td style={{ padding: "0 12px", width: "110px" }}>
+                        <input type="number" step="0.001" placeholder="0.000"
+                          value={givenWeights[order.id] ?? ""}
+                          onChange={e => setGivenWeights(prev => ({ ...prev, [order.id]: e.target.value }))}
+                          style={{
+                            height: "28px", width: "100%",
+                            border: "1px solid #e2e8f0", borderRadius: "4px",
+                            fontSize: "12px", padding: "0 6px", outline: "none",
+                          }} />
+                      </td>
+                      <td style={{ padding: "0 12px", fontWeight: 600, color: balPos ? "#dc2626" : "#16a34a" }}>
+                        {order.orderBalance.toFixed(3)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div style={{
+          background: "#f8fafc", borderTop: "1px solid #e2e8f0",
+          padding: "12px 20px", display: "flex", justifyContent: "flex-end",
+        }}>
+          <button
+            onClick={handleDeliver}
+            disabled={selected.size === 0 || deliverMutation.isPending}
+            className="btn-lift"
+            style={{
+              background: selected.size === 0 ? "#94a3b8" : "#2d6a9f",
+              color: "white", border: "none", height: "36px", padding: "0 24px",
+              borderRadius: "6px", fontSize: "13px", fontWeight: 600,
+              cursor: selected.size === 0 ? "not-allowed" : "pointer",
+              display: "flex", alignItems: "center", gap: "6px",
+            }}
+            onMouseOver={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#1e4f7a"; }}
+            onMouseOut={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#2d6a9f"; }}
+          >
+            {deliverMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Truck size={14} />}
+            DELIVER ({selected.size})
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

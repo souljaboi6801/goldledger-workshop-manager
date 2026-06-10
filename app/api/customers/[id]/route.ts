@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       include: {
         orders: {
           include: { model: true, employee: true },
-          orderBy: { orderDate: "desc" },
+          orderBy: { recDate: "desc" },
         },
       },
     });
@@ -67,9 +67,20 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     await requireAuth();
     const { id } = await params;
     await prisma.customer.delete({ where: { id } });
-    return NextResponse.json({ message: "Deleted successfully" });
+    return NextResponse.json({ success: true, message: "Deleted successfully" });
   } catch (error) {
+    console.error("Customer delete error:", error);
     const message = error instanceof Error ? error.message : "Server error";
-    return NextResponse.json({ error: message }, { status: message === "Unauthorized" ? 401 : 500 });
+    if (message === "Unauthorized") {
+      return NextResponse.json({ error: message }, { status: 401 });
+    }
+    // Foreign key violation
+    if (message.includes("foreign key") || message.includes("P2003") || message.includes("Foreign")) {
+      return NextResponse.json(
+        { error: "Cannot delete customer with existing orders" },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
