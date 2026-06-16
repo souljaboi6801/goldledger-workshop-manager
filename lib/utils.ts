@@ -13,12 +13,23 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
-export function formatDate(date: Date | string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(date));
+export function formatDate(date: Date | string | null | undefined): string {
+  try {
+    if (!date) return "—";
+
+    const d = new Date(date);
+
+    // Guard against invalid dates ("Invalid time value")
+    if (isNaN(d.getTime())) return "—";
+
+    return new Intl.DateTimeFormat("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }).format(d);
+  } catch {
+    return "—";
+  }
 }
 
 export function calculateOrderTotal(

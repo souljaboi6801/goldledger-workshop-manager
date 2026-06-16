@@ -54,7 +54,6 @@ export async function GET(req: NextRequest) {
         _sum: { makingCharges: true },
         _count: { id: true },
         orderBy: { _sum: { makingCharges: "desc" } },
-        take: 10,
       });
 
       const customerIds = customers.map(c => c.customerId);

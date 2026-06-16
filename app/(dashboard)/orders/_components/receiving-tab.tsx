@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 /* ─── Types ─────────────────────────────────────────────────────── */
-interface Customer { id: string; name: string; phone: string; city: string | null; }
+interface Customer { id: string; name: string; phone: string; city: string | null; totalDue: number; }
 interface GoldModel { id: string; code: string; name: string; }
 interface Order {
   id: string; tokenNo: number; billNo: string; recDate: string;
@@ -730,7 +730,42 @@ export function ReceivingTab() {
                 )} />
               </div>
               <NumField form={form} name="finalWeight" label="Final Weight" readOnly={phoneOrder} />
-              <NumField form={form} name="balance" label="Balance" readOnly={phoneOrder} />
+
+              {/* FIX 1: Balance shows the selected customer's current due (read-only, in grams) */}
+              {(() => {
+                const due = selectedCustomer ? selectedCustomer.totalDue : null;
+                const dueColor =
+                  due === null ? "#94a3b8" : due > 0 ? "#dc2626" : due < 0 ? "#2563aa" : "#16a34a";
+                const dueLabel =
+                  due === null
+                    ? "Select customer first"
+                    : due > 0
+                    ? "↑ Customer owes shop"
+                    : due < 0
+                    ? "↓ Shop owes customer"
+                    : "✓ No due";
+                const dueValue = due === null ? "" : Math.abs(due).toFixed(3);
+                return (
+                  <div>
+                    <label style={lbl}>Balance</label>
+                    <input
+                      readOnly
+                      placeholder="0.000"
+                      value={dueValue}
+                      style={{
+                        height: "36px", width: "100%", borderRadius: "6px",
+                        border: "1px solid #e2e8f0", background: "#ffffff",
+                        padding: "0 12px", fontSize: "13px", fontWeight: 600,
+                        color: dueColor, cursor: "default", outline: "none",
+                      }}
+                    />
+                    <p style={{ fontSize: "11px", margin: "4px 0 0 0", color: dueColor, fontWeight: 500 }}>
+                      {dueLabel}
+                    </p>
+                  </div>
+                );
+              })()}
+
               <NumField form={form} name="wastage" label="Wastage" readOnly={phoneOrder} />
               <NumField form={form} name="makingCharges" label="Making Charges" placeholder="0" readOnly={phoneOrder} />
 

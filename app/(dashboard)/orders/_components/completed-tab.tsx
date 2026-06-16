@@ -77,7 +77,9 @@ export function CompletedTab() {
 
   const selected    = processingOrders.find(o => o.id === orderId);
   const totalWeight = finishedWeight + wastage;
-  const balance     = totalWeight - (selected?.weight ?? 0);
+  // Balance is measured against the actual gold received (Final Weight),
+  // NOT the original weight derived from the touch formulas.
+  const balance     = totalWeight - (selected?.finalWeight ?? 0);
   const customerDue = selected?.customer.totalDue ?? 0;   // + customer owes, - shop owes
   const maxCredit   = Math.abs(customerDue);              // applicable shop credit (Scenario B)
 
@@ -238,10 +240,10 @@ export function CompletedTab() {
                       color: balance > 0 ? "#dc2626" : balance < 0 ? "#2563aa" : "#16a34a",
                     }}>
                       {balance > 0
-                        ? `Customer will owe ${balance.toFixed(3)}g more after this order`
+                        ? `Customer owes ${balance.toFixed(3)}g`
                         : balance < 0
-                        ? `Shop will owe customer ${Math.abs(balance).toFixed(3)}g after this order`
-                        : "Perfect balance - no due"}
+                        ? `Shop owes ${Math.abs(balance).toFixed(3)}g`
+                        : "Perfect balance"}
                     </p>
                   </div>
                 </div>
