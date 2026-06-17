@@ -105,9 +105,11 @@ export async function GET(req: NextRequest) {
       orderBy: { recDate: "desc" },
     });
 
-    return NextResponse.json({ data: orders });
+    return NextResponse.json({ data: orders ?? [] });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Server error";
-    return NextResponse.json({ error: message }, { status: message === "Unauthorized" ? 401 : 500 });
+    // Always return a valid JSON shape ({ data: [] }) so the UI never crashes
+    // with "Query data cannot be undefined".
+    console.error("Report API error:", error);
+    return NextResponse.json({ data: [] }, { status: 200 });
   }
 }

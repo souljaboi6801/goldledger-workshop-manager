@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { sendWhatsAppDueAlert } from "@/lib/whatsapp";
+import { sendWhatsAppDueAlert, fetchDueBreakdown } from "@/lib/whatsapp";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 
@@ -34,8 +34,8 @@ export async function POST(req: NextRequest) {
       });
 
       const results = await Promise.allSettled(
-        dueCustomers.map(c =>
-          sendWhatsAppDueAlert(c.phone, c.name, c.totalDue)
+        dueCustomers.map(async c =>
+          sendWhatsAppDueAlert(c.phone, c.name, c.totalDue, await fetchDueBreakdown(c.id))
         )
       );
 

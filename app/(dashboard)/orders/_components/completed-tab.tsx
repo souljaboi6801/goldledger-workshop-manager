@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Save, RotateCcw, TriangleAlert, Info } from "lucide-react";
+import { Loader2, Save, RotateCcw, TriangleAlert } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
 import { DecimalInput } from "@/components/ui/decimal-input";
@@ -68,23 +67,19 @@ export function CompletedTab() {
     defaultValues: { orderId: "", finishedWeight: 0, wastage: 0, isRework: false },
   });
 
-  // Shop-credit to apply (Scenario B only). Kept as a string for free decimal entry.
-  const [applyFromDue, setApplyFromDue] = useState("");
-
   const orderId        = useWatch({ control: form.control, name: "orderId" });
   const finishedWeight = useWatch({ control: form.control, name: "finishedWeight" });
   const wastage        = useWatch({ control: form.control, name: "wastage" });
 
   const selected    = processingOrders.find(o => o.id === orderId);
   const totalWeight = finishedWeight + wastage;
-  // Balance is measured against the actual gold received (Final Weight),
-  // NOT the original weight derived from the touch formulas.
-  const balance     = totalWeight - (selected?.finalWeight ?? 0);
+  // Balance is measured against the original (touch-derived) Weight, NOT the
+  // Final Weight received. Final Weight stays visible as reference only.
+  const balance     = totalWeight - (selected?.weight ?? 0);
   const customerDue = selected?.customer.totalDue ?? 0;   // + customer owes, - shop owes
-  const maxCredit   = Math.abs(customerDue);              // applicable shop credit (Scenario B)
 
   const completeMutation = useMutation({
-    mutationFn: async (data: FormValues & { applied: number }) => {
+    mutationFn: async (data: FormValues) => {
       const res = await fetch(`/api/orders/${data.orderId}/complete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -92,7 +87,6 @@ export function CompletedTab() {
           finishedWeight: data.finishedWeight,
           wastage: data.wastage,
           isRework: data.isRework,
-          applyFromDue: data.applied,
         }),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
@@ -104,23 +98,19 @@ export function CompletedTab() {
       const newDue = res?.newTotalDue ?? 0;
       if (vars.isRework) {
         toast.success("Sent back to Pending (Rework)");
-      } else if (vars.applied > 0) {
-        toast.success(`Order completed. ${vars.applied.toFixed(3)}g credit applied. New balance: ${newDue.toFixed(3)}g`);
       } else if (newDue < 0) {
-        toast.success(`Order completed. Shop still owes ${Math.abs(newDue).toFixed(3)}g`);
+        toast.success(`Order completed. Shop owes ${Math.abs(newDue).toFixed(3)}g`);
       } else {
         toast.success(`Order completed. Customer due: ${newDue.toFixed(3)}g`);
       }
       form.reset({ orderId: "", finishedWeight: 0, wastage: 0, isRework: false });
-      setApplyFromDue("");
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  // Reset applied credit + weights when a different token is picked (handled in onValueChange).
+  // Reset weights when a different token is picked.
   const handleTokenChange = (v: string) => {
     form.setValue("orderId", v);
-    setApplyFromDue("");
     form.setValue("finishedWeight", 0);
     form.setValue("wastage", 0);
   };
@@ -268,62 +258,6 @@ export function CompletedTab() {
                   </div>
                 )}
 
-                {/* SCENARIO B — shop owes the customer: offer to apply the credit */}
-                {selected && customerDue < 0 && (
-                  <div style={{
-                    background: "#eff6ff", border: "1px solid #bfdbfe",
-                    borderLeft: "4px solid #2563aa", borderRadius: "6px",
-                    padding: "14px 16px",
-                  }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
-                      <Info size={16} color="#2563aa" />
-                      <span style={{ fontWeight: 700, color: "#1e40af", fontSize: "13px" }}>
-                        Shop Owes This Customer
-                      </span>
-                    </div>
-                    <p style={{ color: "#1e40af", fontSize: "13px", marginBottom: "12px", marginTop: 0 }}>
-                      Shop owes customer <strong>{maxCredit.toFixed(3)}g</strong>. You can apply this
-                      credit to reduce the current order&apos;s weight.
-                    </p>
-
-                    <label style={{ fontSize: "12px", color: "#1e40af", fontWeight: 600, display: "block", marginBottom: "6px" }}>
-                      Apply shop due credit (grams)
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={applyFromDue}
-                      onChange={(e) => {
-                        const raw = e.target.value.replace(/[^0-9.]/g, "");
-                        if (raw !== "" && parseFloat(raw) > maxCredit) {
-                          setApplyFromDue(maxCredit.toFixed(3));
-                        } else {
-                          setApplyFromDue(raw);
-                        }
-                      }}
-                      placeholder="0.000"
-                      style={{
-                        width: "100%", padding: "8px 12px",
-                        border: "1px solid #bfdbfe", borderRadius: "6px",
-                        fontSize: "13px", background: "white", color: "#0f172a", outline: "none",
-                      }}
-                    />
-                    <p style={{ fontSize: "11px", color: "#6b7280", marginTop: "4px", marginBottom: 0 }}>
-                      Max: {maxCredit.toFixed(3)}g · This will reduce what the shop owes the customer
-                    </p>
-
-                    {(parseFloat(applyFromDue) || 0) > 0 && (
-                      <div style={{
-                        marginTop: "10px", padding: "8px 12px",
-                        background: "#dbeafe", borderRadius: "4px",
-                        fontSize: "12px", color: "#1e40af", fontWeight: 500,
-                      }}>
-                        After applying: Shop will still owe {(maxCredit - (parseFloat(applyFromDue) || 0)).toFixed(3)}g
-                      </div>
-                    )}
-                  </div>
-                )}
-
                 {/* Rework */}
                 <FormField control={form.control} name="isRework" render={({ field }) => (
                   <FormItem>
@@ -353,7 +287,7 @@ export function CompletedTab() {
                 }}>
                   <button
                     disabled={!orderId || completeMutation.isPending}
-                    onClick={form.handleSubmit(v => completeMutation.mutate({ ...v, applied: parseFloat(applyFromDue) || 0 }))}
+                    onClick={form.handleSubmit(v => completeMutation.mutate(v))}
                     className="btn-lift"
                     style={{
                       background: !orderId ? "#94a3b8" : "#2d6a9f",
@@ -370,7 +304,7 @@ export function CompletedTab() {
                     SAVE
                   </button>
                   <button
-                    onClick={() => { form.reset({ orderId: "", finishedWeight: 0, wastage: 0, isRework: false }); setApplyFromDue(""); }}
+                    onClick={() => form.reset({ orderId: "", finishedWeight: 0, wastage: 0, isRework: false })}
                     className="btn-lift"
                     style={{
                       background: "var(--ord-card)", color: "var(--ord-text-secondary)",

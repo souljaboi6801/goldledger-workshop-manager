@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,6 +11,7 @@ import { Loader2, RotateCcw, ArrowUp, ArrowDown, MessageSquare } from "lucide-re
 import { Combobox } from "@/components/ui/combobox";
 import { DecimalInput } from "@/components/ui/decimal-input";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
+import { WhatsAppPreviewDialog } from "@/components/whatsapp-preview-dialog";
 
 interface Customer { id: string; name: string; phone: string; city: string | null; totalDue: number; }
 interface DuePayment { id: string; paidAt: string; previousDue: number; amountPaid: number; balanceDue: number; notes: string | null; }
@@ -163,16 +165,45 @@ export function DueTab() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const alertMutation = useMutation({
-    mutationFn: async () => {
+  // FIX 4: preview the Tamil message before sending
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewMsg, setPreviewMsg] = useState("");
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  const openPreview = async () => {
+    setPreviewMsg("");
+    setPreviewLoading(true);
+    setPreviewOpen(true);
+    try {
       const res = await fetch("/api/whatsapp/send-alert", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerId }),
+        body: JSON.stringify({ customerId, preview: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Failed to build preview");
+      setPreviewMsg(json.message ?? "");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to build preview");
+      setPreviewOpen(false);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const alertMutation = useMutation({
+    mutationFn: async (customMessage?: string) => {
+      const res = await fetch("/api/whatsapp/send-alert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerId, customMessage }),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed to send");
     },
-    onSuccess: () => toast.success(`WhatsApp alert sent to ${selectedCustomer?.name ?? "customer"}`),
+    onSuccess: () => {
+      setPreviewOpen(false);
+      toast.success(`WhatsApp alert sent to ${selectedCustomer?.name ?? "customer"}`);
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -277,8 +308,8 @@ export function DueTab() {
                   {customerId && currentDue > 0 && (
                     <button
                       type="button"
-                      onClick={() => alertMutation.mutate()}
-                      disabled={alertMutation.isPending}
+                      onClick={openPreview}
+                      disabled={alertMutation.isPending || previewLoading}
                       className="btn-lift"
                       style={{
                         marginTop: "8px", width: "100%", height: "34px",
@@ -286,10 +317,10 @@ export function DueTab() {
                         background: "var(--ord-card)", color: "#2d6a9f",
                         border: "1px solid #2d6a9f", borderRadius: "6px",
                         fontSize: "13px", fontWeight: 600,
-                        cursor: alertMutation.isPending ? "not-allowed" : "pointer",
+                        cursor: alertMutation.isPending || previewLoading ? "not-allowed" : "pointer",
                       }}
                     >
-                      {alertMutation.isPending
+                      {alertMutation.isPending || previewLoading
                         ? <Loader2 size={14} className="animate-spin" />
                         : <MessageSquare size={14} />}
                       Send WhatsApp Alert
@@ -436,6 +467,16 @@ export function DueTab() {
           </div>
         </div>
       </div>
+
+      {/* FIX 4: Tamil message preview before sending */}
+      <WhatsAppPreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        message={previewMsg}
+        loading={previewLoading}
+        sending={alertMutation.isPending}
+        onSend={(customMessage) => alertMutation.mutate(customMessage)}
+      />
     </div>
   );
 }

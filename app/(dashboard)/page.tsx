@@ -5,10 +5,9 @@ export const dynamic = "force-dynamic";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Users, ShoppingBag, AlertCircle, TrendingUp, MessageSquare, Loader2, ArrowUp, ArrowDown, RefreshCw,
+  Users, ShoppingBag, AlertCircle, TrendingUp, MessageSquare, Loader2, RefreshCw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -17,6 +16,7 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { WhatsAppPreviewDialog } from "@/components/whatsapp-preview-dialog";
 
 interface NewOrder {
   id: string; tokenNo: number; recDate: string; weight: number;
@@ -64,6 +64,11 @@ export default function DashboardPage() {
   const qc = useQueryClient();
   const [sendingAll, setSendingAll] = useState(false);
   const [updatingRate, setUpdatingRate] = useState(false);
+  // FIX 4: bulk WhatsApp preview
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewMsg, setPreviewMsg] = useState("");
+  const [previewCount, setPreviewCount] = useState(0);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const refreshRateFromMarket = async () => {
     setUpdatingRate(true);
@@ -143,6 +148,30 @@ export default function DashboardPage() {
     ?.filter(r => r.karat === "22K")
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
 
+  // FIX 4: build a preview (sample message + recipient count) before sending in bulk
+  const openBulkPreview = async () => {
+    setPreviewMsg("");
+    setPreviewCount(0);
+    setPreviewLoading(true);
+    setPreviewOpen(true);
+    try {
+      const res = await fetch("/api/whatsapp/send-alert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bulk: true, preview: true }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Failed to build preview");
+      setPreviewMsg(json.preview ?? "");
+      setPreviewCount(json.count ?? 0);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to build preview");
+      setPreviewOpen(false);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
   const handleSendAllAlerts = async () => {
     setSendingAll(true);
     try {
@@ -153,6 +182,7 @@ export default function DashboardPage() {
       });
       const json = await res.json();
       if (res.ok) {
+        setPreviewOpen(false);
         toast.success(`Sent ${json.sent} alerts (${json.failed} failed)`);
       } else {
         toast.error(json.error ?? "Failed");
@@ -198,14 +228,14 @@ export default function DashboardPage() {
             )}
           </div>
           {oweList.length > 0 && (
-            <button onClick={handleSendAllAlerts} disabled={sendingAll}
+            <button onClick={openBulkPreview} disabled={sendingAll || previewLoading}
               style={{
                 display: "inline-flex", alignItems: "center", gap: "8px",
                 background: "#ffffff", color: "#2d6a9f", border: "1px solid #2d6a9f",
                 borderRadius: "6px", padding: "7px 16px", fontSize: "13px", fontWeight: 600,
-                cursor: sendingAll ? "not-allowed" : "pointer",
+                cursor: sendingAll || previewLoading ? "not-allowed" : "pointer",
               }}>
-              {sendingAll ? <Loader2 size={15} className="animate-spin" /> : <MessageSquare size={15} />}
+              {sendingAll || previewLoading ? <Loader2 size={15} className="animate-spin" /> : <MessageSquare size={15} />}
               Send WhatsApp Alerts
             </button>
           )}
@@ -325,6 +355,18 @@ export default function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* FIX 4: bulk Tamil message preview before sending */}
+      <WhatsAppPreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        message={previewMsg}
+        loading={previewLoading}
+        sending={sendingAll}
+        bulk
+        bulkCount={previewCount}
+        onSend={() => handleSendAllAlerts()}
+      />
     </div>
   );
 }

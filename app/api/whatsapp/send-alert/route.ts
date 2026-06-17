@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { sendWhatsAppDueAlert } from "@/lib/whatsapp";
+import { sendWhatsAppDueAlert, sendWhatsAppMessage, buildDueAlertMessage, fetchDueBreakdown } from "@/lib/whatsapp";
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,12 +10,25 @@ export async function POST(req: NextRequest) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await req.json();
+    const preview: boolean = body.preview === true;
 
     // Bulk: alert every customer who owes the shop (positive due).
     if (body.bulk) {
       const dueCustomers = await prisma.customer.findMany({ where: { totalDue: { gt: 0 } } });
+
+      // Preview: don't send — return a sample message + how many will receive one.
+      if (preview) {
+        const sample = dueCustomers[0];
+        const sampleMessage = sample
+          ? buildDueAlertMessage(sample.name, sample.totalDue, await fetchDueBreakdown(sample.id))
+          : "";
+        return NextResponse.json({ count: dueCustomers.length, preview: sampleMessage });
+      }
+
       const results = await Promise.allSettled(
-        dueCustomers.map((c) => sendWhatsAppDueAlert(c.phone, c.name, c.totalDue))
+        dueCustomers.map(async (c) =>
+          sendWhatsAppDueAlert(c.phone, c.name, c.totalDue, await fetchDueBreakdown(c.id))
+        )
       );
       const sent = results.filter((r) => r.status === "fulfilled" && r.value.success).length;
       return NextResponse.json({ sent, failed: results.length - sent, total: results.length });
@@ -25,10 +38,21 @@ export async function POST(req: NextRequest) {
     if (body.customerId) {
       const customer = await prisma.customer.findUnique({ where: { id: body.customerId } });
       if (!customer) return NextResponse.json({ error: "Customer not found" }, { status: 404 });
-      if (customer.totalDue <= 0) {
+      if (customer.totalDue === 0) {
         return NextResponse.json({ error: "Customer has no outstanding due" }, { status: 400 });
       }
-      const result = await sendWhatsAppDueAlert(customer.phone, customer.name, customer.totalDue);
+      const breakdown = await fetchDueBreakdown(customer.id);
+
+      if (preview) {
+        return NextResponse.json({ message: buildDueAlertMessage(customer.name, customer.totalDue, breakdown) });
+      }
+
+      // Honor an operator-edited message body if supplied; otherwise auto-generate.
+      const customMessage: string | undefined =
+        typeof body.customMessage === "string" && body.customMessage.trim() ? body.customMessage : undefined;
+      const result = customMessage
+        ? await sendWhatsAppMessage(customer.phone, customMessage)
+        : await sendWhatsAppDueAlert(customer.phone, customer.name, customer.totalDue, breakdown);
       if (!result.success) return NextResponse.json({ error: result.error }, { status: 500 });
       return NextResponse.json({ success: true, sid: result.sid });
     }
@@ -38,7 +62,10 @@ export async function POST(req: NextRequest) {
     if (!phone || !name || typeof amount !== "number") {
       return NextResponse.json({ error: "phone, name and amount are required" }, { status: 400 });
     }
-    const result = await sendWhatsAppDueAlert(phone, name, amount);
+    if (preview) {
+      return NextResponse.json({ message: buildDueAlertMessage(name, amount, []) });
+    }
+    const result = await sendWhatsAppDueAlert(phone, name, amount, []);
     if (!result.success) return NextResponse.json({ error: result.error }, { status: 500 });
     return NextResponse.json({ success: true, sid: result.sid });
   } catch (error) {

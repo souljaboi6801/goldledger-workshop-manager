@@ -3,8 +3,9 @@
 export const dynamic = "force-dynamic";
 
 import React, { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { FileText, Download, TrendingUp, Users, Package, Truck, ChevronDown, Search, Eye, Printer } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { FileText, Download, TrendingUp, Users, Package, Truck, ChevronDown, Search, Eye, Printer, Pencil, Loader2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,14 +20,30 @@ import {
   ResponsiveContainer, Legend,
 } from "recharts";
 import { ColumnDef } from "@tanstack/react-table";
-import type { Order } from "@/types";
-import { Badge } from "@/components/ui/badge";
-import type { OrderStatus } from "@/types";
 
-const statusVariant: Record<OrderStatus, string> = {
-  receiving: "info", pending: "warning", processing: "secondary",
-  completed: "success", delivery: "gold", due: "destructive",
-};
+/* Order report row mirrors the real Prisma Order fields (FIX 2). */
+interface ReportOrder {
+  id: string;
+  tokenNo: number;
+  customer?: { name: string; phone: string } | null;
+  model?: { name: string } | null;
+  employee?: { name: string } | null;
+  fineness: number;
+  weight: number;
+  makingCharges: number;
+  orderBalance: number;
+  wastage: number;
+  status: string;
+  recDate: string | null;
+  createdAt: string | null;
+}
+
+/* Soft due badge: red = customer owes, blue = shop owes, green = clear. */
+function DueBadge({ value }: { value: number }) {
+  if (value > 0) return <span style={{ color: "#dc2626", fontWeight: 600 }}>↑ {value.toFixed(3)}g</span>;
+  if (value < 0) return <span style={{ color: "#2563aa", fontWeight: 600 }}>↓ {Math.abs(value).toFixed(3)}g</span>;
+  return <span style={{ color: "#16a34a", fontWeight: 600 }}>✓ Clear</span>;
+}
 
 function exportToCSV(data: Record<string, unknown>[], filename: string) {
   if (!data.length) return;
@@ -395,6 +412,172 @@ function CustomerOrdersTable({ customerId }: { customerId: string }) {
   );
 }
 
+/* ─── Orders report table with inline Edit dialog (FIX 8) ─────────── */
+const EDIT_STATUSES = ["receiving", "pending", "processing", "completed", "delivered"];
+
+function OrdersReportTable({ orders, isLoading }: { orders: ReportOrder[]; isLoading: boolean }) {
+  const qc = useQueryClient();
+  const [editOrder, setEditOrder] = useState<ReportOrder | null>(null);
+  const [status, setStatus] = useState("pending");
+  const [weight, setWeight] = useState("0");
+  const [wastage, setWastage] = useState("0");
+  const [makingCharges, setMakingCharges] = useState("0");
+
+  const openEdit = (o: ReportOrder) => {
+    setEditOrder(o);
+    setStatus(o.status);
+    setWeight(String(o.weight ?? 0));
+    setWastage(String(o.wastage ?? 0));
+    setMakingCharges(String(o.makingCharges ?? 0));
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      if (!editOrder) return;
+      const res = await fetch(`/api/orders/${editOrder.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status,
+          weight: parseFloat(weight) || 0,
+          wastage: parseFloat(wastage) || 0,
+          makingCharges: parseFloat(makingCharges) || 0,
+        }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to update order");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["reports-orders"] });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      toast.success("Order updated successfully");
+      setEditOrder(null);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const th: React.CSSProperties = {
+    textAlign: "left", padding: "10px 16px", fontSize: "11px", fontWeight: 700,
+    color: "#64748b", letterSpacing: "0.05em", textTransform: "uppercase", whiteSpace: "nowrap",
+  };
+  const td: React.CSSProperties = {
+    padding: "10px 16px", fontSize: "13px", color: "#334155", whiteSpace: "nowrap",
+  };
+  const editFieldStyle: React.CSSProperties = {
+    height: "36px", width: "100%", borderRadius: "6px", border: "1px solid #e2e8f0",
+    padding: "0 12px", fontSize: "13px", color: "#0f172a", outline: "none",
+  };
+
+  return (
+    <>
+      <div className="rounded-md border overflow-x-auto">
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+          <thead>
+            <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
+              {["Customer", "Karat", "Weight", "Total", "Due", "Status", "Date", "Employee", "Actions"].map((h) => (
+                <th key={h} style={th}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              Array.from({ length: 5 }).map((_, i) => (
+                <tr key={i}>
+                  {Array.from({ length: 9 }).map((_, j) => (
+                    <td key={j} style={{ padding: "10px 16px" }}><Skeleton className="h-5 w-full" /></td>
+                  ))}
+                </tr>
+              ))
+            ) : orders.length === 0 ? (
+              <tr>
+                <td colSpan={9} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>
+                  No orders found
+                </td>
+              </tr>
+            ) : (
+              orders.map((o) => (
+                <tr
+                  key={o.id}
+                  style={{ borderBottom: "1px solid #eef2f7" }}
+                  onMouseOver={(e) => (e.currentTarget.style.background = "#f0f7ff")}
+                  onMouseOut={(e) => (e.currentTarget.style.background = "transparent")}
+                >
+                  <td style={{ ...td, fontWeight: 500, color: "#0f172a" }}>{o.customer?.name ?? "Unknown"}</td>
+                  <td style={td}>{o.fineness ? `${o.fineness}` : "—"}</td>
+                  <td style={td}>{(o.weight ?? 0).toFixed(3)}g</td>
+                  <td style={td}>₹{(o.makingCharges ?? 0).toLocaleString("en-IN")}</td>
+                  <td style={td}><DueBadge value={o.orderBalance ?? 0} /></td>
+                  <td style={td}><MiniStatus status={o.status} /></td>
+                  <td style={td}>{formatDate(o.recDate ?? o.createdAt)}</td>
+                  <td style={td}>{o.employee?.name ?? "—"}</td>
+                  <td style={td}>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(o)}
+                      style={{
+                        background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f",
+                        borderRadius: "4px", padding: "4px 10px", fontSize: "11px", fontWeight: 500,
+                        cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px",
+                      }}
+                      onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
+                      onMouseOut={(e) => (e.currentTarget.style.background = "white")}
+                    >
+                      <Pencil size={14} /> Edit
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <Dialog open={!!editOrder} onOpenChange={(open) => !open && setEditOrder(null)}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>Edit Order {editOrder ? `· Token ${editOrder.tokenNo}` : ""}</DialogTitle>
+          </DialogHeader>
+          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 500, color: "#475569", display: "block", marginBottom: "4px" }}>Status</label>
+              <Select value={status} onValueChange={setStatus}>
+                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {EDIT_STATUSES.map((s) => (
+                    <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 500, color: "#475569", display: "block", marginBottom: "4px" }}>Weight (g)</label>
+              <input type="number" step="0.001" value={weight} onChange={(e) => setWeight(e.target.value)} style={editFieldStyle} />
+            </div>
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 500, color: "#475569", display: "block", marginBottom: "4px" }}>Wastage (g)</label>
+              <input type="number" step="0.001" value={wastage} onChange={(e) => setWastage(e.target.value)} style={editFieldStyle} />
+            </div>
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 500, color: "#475569", display: "block", marginBottom: "4px" }}>Making Charges (₹)</label>
+              <input type="number" step="1" value={makingCharges} onChange={(e) => setMakingCharges(e.target.value)} style={editFieldStyle} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditOrder(null)}>Cancel</Button>
+            <Button
+              onClick={() => saveMutation.mutate()}
+              disabled={saveMutation.isPending}
+              style={{ background: "#2d6a9f", color: "white" }}
+            >
+              {saveMutation.isPending ? <Loader2 size={14} className="mr-2 animate-spin" /> : null}
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export default function ReportsPage() {
   const [year, setYear] = useState(new Date().getFullYear());
   const [startDate, setStartDate] = useState("");
@@ -407,7 +590,8 @@ export default function ReportsPage() {
     queryKey: ["reports-monthly", year],
     queryFn: async () => {
       const res = await fetch(`/api/reports?type=monthly&year=${year}`);
-      return (await res.json()).data;
+      if (!res.ok) return [];
+      return (await res.json()).data ?? [];
     },
   });
 
@@ -415,7 +599,8 @@ export default function ReportsPage() {
     queryKey: ["reports-top-customers"],
     queryFn: async () => {
       const res = await fetch("/api/reports?type=top-customers");
-      return (await res.json()).data;
+      if (!res.ok) return [];
+      return (await res.json()).data ?? [];
     },
   });
 
@@ -423,7 +608,8 @@ export default function ReportsPage() {
     queryKey: ["reports-employees"],
     queryFn: async () => {
       const res = await fetch("/api/reports?type=employee");
-      return (await res.json()).data;
+      if (!res.ok) return [];
+      return (await res.json()).data ?? [];
     },
   });
 
@@ -436,24 +622,21 @@ export default function ReportsPage() {
     queryKey: ["reports-orders", startDate, endDate, statusFilter],
     queryFn: async () => {
       const res = await fetch(`/api/reports?${orderParams.toString()}`);
-      return (await res.json()).data as Order[];
+      if (!res.ok) return [] as ReportOrder[];
+      return ((await res.json()).data ?? []) as ReportOrder[];
     },
   });
 
-  const deliveryOrders = (orderReports ?? []).filter((o) => o.status === "delivery");
+  const deliveryOrders = (orderReports ?? []).filter((o) => o.status === "delivery" || o.status === "delivered");
 
-  const orderColumns: ColumnDef<Order>[] = [
-    { id: "customerName", accessorFn: (row) => row.customer?.name ?? "", header: "Customer", cell: ({ row }) => row.original.customer?.name ?? "—" },
-    { accessorKey: "karat", header: "Karat" },
-    { accessorKey: "weightGrams", header: "Weight", cell: ({ row }) => `${row.original.weightGrams}g` },
-    { accessorKey: "totalAmount", header: "Total", cell: ({ row }) => formatCurrency(row.original.totalAmount) },
-    { accessorKey: "dueAmount", header: "Due", cell: ({ row }) => row.original.dueAmount > 0 ? formatCurrency(row.original.dueAmount) : "—" },
-    { accessorKey: "status", header: "Status", cell: ({ row }) => <Badge variant={statusVariant[row.original.status] as "default"}>{row.original.status}</Badge> },
-    { accessorKey: "orderDate", header: "Date", cell: ({ row }) => {
-      const date = row.original.orderDate;
-      if (!date) return <span>—</span>;
-      return <span>{formatDate(date)}</span>;
-    } },
+  const orderColumns: ColumnDef<ReportOrder>[] = [
+    { id: "customerName", accessorFn: (row) => row.customer?.name ?? "", header: "Customer", cell: ({ row }) => row.original.customer?.name ?? "Unknown" },
+    { id: "karat", header: "Karat", cell: ({ row }) => row.original.fineness ? `${row.original.fineness}` : "—" },
+    { id: "weight", header: "Weight", cell: ({ row }) => `${(row.original.weight ?? 0).toFixed(3)}g` },
+    { id: "total", header: "Total", cell: ({ row }) => `₹${(row.original.makingCharges ?? 0).toLocaleString("en-IN")}` },
+    { id: "due", header: "Due", cell: ({ row }) => <DueBadge value={row.original.orderBalance ?? 0} /> },
+    { id: "status", header: "Status", cell: ({ row }) => <MiniStatus status={row.original.status} /> },
+    { id: "date", header: "Date", cell: ({ row }) => <span>{formatDate(row.original.recDate ?? row.original.createdAt)}</span> },
     { id: "employeeName", accessorFn: (row) => row.employee?.name ?? "", header: "Employee", cell: ({ row }) => row.original.employee?.name ?? "—" },
   ];
 
@@ -540,9 +723,10 @@ export default function ReportsPage() {
               variant="outline"
               onClick={() => exportToCSV(
                 (orderReports ?? []).map((o) => ({
-                  Customer: o.customer?.name, Phone: o.customer?.phone, Karat: o.karat,
-                  Weight: o.weightGrams, Total: o.totalAmount, Due: o.dueAmount,
-                  Status: o.status, Date: formatDate(o.orderDate),
+                  Customer: o.customer?.name ?? "Unknown", Phone: o.customer?.phone ?? "",
+                  Karat: o.fineness ?? "", Weight: (o.weight ?? 0).toFixed(3),
+                  Total: o.makingCharges ?? 0, Due: o.orderBalance ?? 0,
+                  Status: o.status, Date: formatDate(o.recDate ?? o.createdAt),
                 })),
                 "order-report"
               )}
@@ -550,7 +734,7 @@ export default function ReportsPage() {
               <Download className="mr-2 h-4 w-4" /> Export CSV
             </Button>
           </div>
-          <DataTable columns={orderColumns} data={orderReports ?? []} isLoading={ordersLoading} />
+          <OrdersReportTable orders={orderReports ?? []} isLoading={ordersLoading} />
         </TabsContent>
 
         {/* Customers */}

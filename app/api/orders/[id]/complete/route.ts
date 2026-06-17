@@ -7,7 +7,6 @@ const completeSchema = z.object({
   finishedWeight: z.number().min(0),
   wastage: z.number().min(0),
   isRework: z.boolean().default(false),
-  applyFromDue: z.number().min(0).default(0),
 });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -18,11 +17,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const { id } = await params;
     const body = await req.json();
-    const { finishedWeight, wastage, isRework, applyFromDue } = completeSchema.parse(body);
+    const { finishedWeight, wastage, isRework } = completeSchema.parse(body);
 
     const existing = await prisma.order.findUnique({ where: { id } });
     if (!existing) return NextResponse.json({ error: "Order not found" }, { status: 404 });
 
+    // Balance is measured against the original (touch-derived) weight.
     const totalWeight = finishedWeight + wastage;
     const orderBalance = totalWeight - existing.weight;
     const newStatus = isRework ? "pending" : "completed";
@@ -34,32 +34,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     // Adjust customer due only when completing (not on rework).
     // totalDue convention: positive = customer owes shop, negative = shop owes customer.
-    // Applied credit (only meaningful when shop owes, i.e. due < 0) moves the balance
-    // toward zero, so it is ADDED; the new order's balance is also added.
-    //   newDue = currentDue + applied + orderBalance
+    // Negative balances (shop owes) are simply tracked here and physically settled at
+    // Delivery time, so no manual credit application is needed:
+    //   newDue = currentDue + orderBalance
     let newTotalDue: number | undefined;
     if (!isRework) {
       const customer = await prisma.customer.findUnique({ where: { id: existing.customerId } });
       if (customer) {
-        newTotalDue = customer.totalDue + applyFromDue + orderBalance;
-
+        newTotalDue = customer.totalDue + orderBalance;
         await prisma.customer.update({
           where: { id: customer.id },
           data: { totalDue: newTotalDue },
         });
-
-        // Record a DuePayment entry when credit was applied during completion.
-        if (applyFromDue > 0) {
-          await prisma.duePayment.create({
-            data: {
-              customerId: customer.id,
-              previousDue: customer.totalDue,
-              amountPaid: applyFromDue,
-              balanceDue: newTotalDue,
-              notes: `Credit applied during order completion - Token #${existing.tokenNo}`,
-            },
-          });
-        }
       }
     }
 

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Loader2, Plus, Save, X, RotateCcw, Printer, Search, Package, Trash2 } from "lucide-react";
+import { Loader2, Plus, Save, X, RotateCcw, Printer, Search, Package, Trash2, CheckCircle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
 import { DecimalInput } from "@/components/ui/decimal-input";
@@ -40,11 +40,31 @@ interface Order {
   customer: Customer; model: GoldModel | null;
 }
 
+/* FIX 7: a single item queued under the shared token/bill before submitting. */
+interface DraftItem {
+  id: string;
+  modelId: string;
+  modelName: string;
+  weight: number;
+  fineness: number;
+  halfTouch: number;
+  fullTouch: number;
+  touchMode: "half" | "full" | "";
+  length: number;
+  lengthUnit: string;
+  clip: string;
+  seal: string;
+  finalWeight: number;
+  wastage: number;
+  makingCharges: number;
+  phoneOrder: boolean;
+}
+
 function generateBillNo() {
   return Math.random().toString(36).substring(2, 8).toUpperCase().padEnd(6, "X");
 }
 
-/* FIX 3: "C" + last 4 digits of timestamp + 2 random alphanumerics, e.g. "C8472KX" */
+/* "C" + last 4 digits of timestamp + 2 random alphanumerics, e.g. "C8472KX" */
 function generateCustomerId() {
   return (
     "C" +
@@ -107,25 +127,12 @@ const inpRo: React.CSSProperties = {
   padding: "0 12px", fontSize: "13px", color: "var(--ord-ro-text)",
   cursor: "default", outline: "none",
 };
-const inpCalc: React.CSSProperties = {
-  height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px solid var(--ord-calc-border)", background: "var(--ord-calc-bg)",
-  padding: "0 12px", fontSize: "13px", fontWeight: 600,
-  color: "var(--ord-calc-text)", cursor: "default", outline: "none",
-};
-/* Auto-calculated Weight field (read-only, blue) */
-const inpWeight: React.CSSProperties = {
-  height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px solid #bfdbfe", background: "#f0f7ff",
-  padding: "0 12px", fontSize: "13px", fontWeight: 600,
-  color: "#1d4ed8", cursor: "default", outline: "none",
-};
-/* Disabled touch field */
+/* FIX 6: disabled field style (phone orders) */
 const inpDisabled: React.CSSProperties = {
   height: "36px", width: "100%", borderRadius: "6px",
   border: "1px dashed #e2e8f0", background: "#f9fafb",
   padding: "0 12px", fontSize: "13px", color: "#94a3b8",
-  cursor: "not-allowed", opacity: 0.6, outline: "none",
+  cursor: "not-allowed", outline: "none",
 };
 
 function inputFocus(e: React.FocusEvent<HTMLInputElement>) {
@@ -135,6 +142,29 @@ function inputFocus(e: React.FocusEvent<HTMLInputElement>) {
 function inputBlur(e: React.FocusEvent<HTMLInputElement>) {
   e.currentTarget.style.borderColor = "var(--ord-border)";
   e.currentTarget.style.boxShadow = "none";
+}
+
+/* ─── FIX 1: hover handled with React state (NO direct DOM mutation) ─── */
+function HoverButton({
+  baseStyle, hoverStyle, disabled, className, children, ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  baseStyle: React.CSSProperties;
+  hoverStyle?: React.CSSProperties;
+}) {
+  const [hover, setHover] = useState(false);
+  return (
+    <button
+      {...rest}
+      type={rest.type ?? "button"}
+      className={className}
+      disabled={disabled}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={hover && !disabled && hoverStyle ? { ...baseStyle, ...hoverStyle } : baseStyle}
+    >
+      {children}
+    </button>
+  );
 }
 
 /* ─── Section header ─────────────────────────────────────────────── */
@@ -156,13 +186,11 @@ function Section({ label, first = false }: { label: string; first?: boolean }) {
 
 /* ─── Number field ───────────────────────────────────────────────── */
 function NumField({
-  form, name, label, readOnly = false, calc = false, placeholder = "0.000",
+  form, name, label, placeholder = "0.000",
 }: {
   form: ReturnType<typeof useForm<FormValues>>;
   name: keyof FormValues;
   label: string;
-  readOnly?: boolean;
-  calc?: boolean;
   placeholder?: string;
 }) {
   return (
@@ -173,24 +201,14 @@ function NumField({
         <FormItem>
           <label style={lbl}>{label}</label>
           <FormControl>
-            {readOnly || calc ? (
-              <input
-                type="text"
-                readOnly
-                placeholder={placeholder}
-                style={calc ? inpCalc : inpRo}
-                value={(field.value as number) ? String(field.value) : ""}
-              />
-            ) : (
-              <DecimalInput
-                style={inp}
-                placeholder={placeholder}
-                value={field.value as number}
-                onFocus={inputFocus}
-                onBlur={inputBlur}
-                onChange={(n) => field.onChange(n)}
-              />
-            )}
+            <DecimalInput
+              style={inp}
+              placeholder={placeholder}
+              value={field.value as number}
+              onFocus={inputFocus}
+              onBlur={inputBlur}
+              onChange={(n) => field.onChange(n)}
+            />
           </FormControl>
         </FormItem>
       )}
@@ -217,6 +235,98 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
+/* ─── FIX 1: a receiving-table row that manages its own hover via state ─── */
+function ReceivingRow({
+  order, index, isSelected, baseBg, count, isGroup, isFirstOfToken, canDelete, onSelect, onDelete,
+}: {
+  order: Order;
+  index: number;
+  isSelected: boolean;
+  baseBg: string;
+  count: number;
+  isGroup: boolean;
+  isFirstOfToken: boolean;
+  canDelete: boolean;
+  onSelect: () => void;
+  onDelete: () => void;
+}) {
+  const [hover, setHover] = useState(false);
+  const background = isSelected ? "var(--ord-row-sel)" : hover ? "var(--ord-row-hover)" : baseBg;
+  return (
+    <tr
+      onClick={onSelect}
+      className="anim-row"
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        ["--row-index" as string]: index,
+        background,
+        borderBottom: "1px solid var(--ord-divider)",
+        cursor: "pointer",
+        borderLeft: isSelected ? "3px solid #c8960c" : "3px solid transparent",
+        transition: "background-color 0.12s ease, border-left-width 0.1s ease",
+      } as React.CSSProperties}
+    >
+      <td style={{ padding: "0 12px", height: "42px", color: "#c8960c", fontWeight: 700, whiteSpace: "nowrap" }}>
+        {isFirstOfToken ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            {order.tokenNo}
+            {isGroup && (
+              <span style={{
+                background: "#dbeafe", color: "#1e40af", fontSize: "9px",
+                fontWeight: 700, padding: "1px 6px", borderRadius: "10px",
+              }}>
+                {count} items
+              </span>
+            )}
+          </span>
+        ) : (
+          <span style={{ color: "#cbd5e1" }}>↳ {order.tokenNo}</span>
+        )}
+      </td>
+      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
+        {format(new Date(order.recDate), "dd/MM/yy")}
+      </td>
+      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
+        {format(new Date(order.recDate), "HH:mm")}
+      </td>
+      <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
+      <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
+      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
+      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.weight.toFixed(3)}</td>
+      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.fineness.toFixed(3)}</td>
+      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
+        {(order.touchMode === "half" || (order.touchMode !== "full" && order.halfTouch > 0))
+          ? `HT: ${order.halfTouch.toFixed(3)}`
+          : order.fullTouch > 0
+          ? `FT: ${order.fullTouch.toFixed(3)}`
+          : "—"}
+      </td>
+      <td style={{ padding: "0 12px" }}>
+        <StatusPill status={order.status} />
+      </td>
+      <td style={{ padding: "0 8px", textAlign: "center" }}>
+        {canDelete && (
+          <HoverButton
+            onClick={(e) => { e.stopPropagation(); onDelete(); }}
+            title="Delete order"
+            baseStyle={{
+              width: "28px", height: "28px", borderRadius: "4px",
+              background: "transparent", color: "#94a3b8",
+              border: "none", cursor: "pointer",
+              display: "inline-flex", alignItems: "center", justifyContent: "center",
+              transition: "all 0.15s",
+            }}
+            hoverStyle={{ background: "#fee2e2", color: "#dc2626", transform: "scale(1.1)" }}
+          >
+            <Trash2 size={14} />
+          </HoverButton>
+        )}
+      </td>
+    </tr>
+  );
+}
+
 /* ══════════════════════════════════════════════════════════════════ */
 export function ReceivingTab() {
   const qc = useQueryClient();
@@ -224,7 +334,12 @@ export function ReceivingTab() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
-  /* FIX 3: create-customer modal */
+  const [clearAllOpen, setClearAllOpen] = useState(false);
+  /* FIX 5: track when the user has manually overridden the auto-calculated weight */
+  const [weightManuallyEdited, setWeightManuallyEdited] = useState(false);
+  /* FIX 7: items queued under the current token/bill */
+  const [draftItems, setDraftItems] = useState<DraftItem[]>([]);
+  /* create-customer modal */
   const [createOpen, setCreateOpen] = useState(false);
   const [newCustomer, setNewCustomer] = useState<NewCustomerForm>({
     customerId: "", name: "", phone: "", city: "", address: "",
@@ -295,7 +410,7 @@ export function ReceivingTab() {
   const touchMode = useWatch({ control: form.control, name: "touchMode" });
   const phoneOrder = useWatch({ control: form.control, name: "phoneOrder" });
 
-  /* FIX 3: generate the bill number ONLY on the client (after mount) so the
+  /* Generate the bill number ONLY on the client (after mount) so the
      server-rendered HTML and first client render match (no hydration mismatch). */
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
@@ -305,18 +420,18 @@ export function ReceivingTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* Auto-calculate WEIGHT from fineness + the chosen touch value.
+  /* FIX 5: Auto-calculate WEIGHT from fineness + touch — unless the user has
+     manually overridden it, or this is a phone order.
      Weight = (halfTouch * 99.5) / fineness  OR  (fullTouch * 99.9) / fineness */
   useEffect(() => {
-    if (!fineness || fineness <= 0) { form.setValue("weight", 0); return; }
+    if (phoneOrder || weightManuallyEdited) return;
+    if (!fineness || fineness <= 0) return;
     if (touchMode === "half" && halfTouch > 0) {
       form.setValue("weight", parseFloat(((halfTouch * 99.5) / fineness).toFixed(3)));
     } else if (touchMode === "full" && fullTouch > 0) {
       form.setValue("weight", parseFloat(((fullTouch * 99.9) / fineness).toFixed(3)));
-    } else {
-      form.setValue("weight", 0);
     }
-  }, [fineness, halfTouch, fullTouch, touchMode, form]);
+  }, [fineness, halfTouch, fullTouch, touchMode, phoneOrder, weightManuallyEdited, form]);
 
   /* Touch handlers: typing one touch picks the mode and clears the other. */
   const handleHalfTouchChange = (n: number) => {
@@ -330,13 +445,25 @@ export function ReceivingTab() {
     else { form.setValue("touchMode", ""); }
   };
 
-  /* FIX 4: phone orders zero out (and lock) final weight, balance, wastage & charges */
+  /* FIX 5: manual weight entry */
+  const handleWeightChange = (n: number) => {
+    form.setValue("weight", n);
+    setWeightManuallyEdited(true);
+  };
+  /* FIX 5: reset back to the auto-calculated value */
+  const handleWeightReset = () => {
+    setWeightManuallyEdited(false);
+  };
+
+  /* FIX 6: phone orders disable + clear the measurement fields */
   useEffect(() => {
     if (phoneOrder) {
-      form.setValue("finalWeight", 0);
-      form.setValue("balance", 0);
-      form.setValue("wastage", 0);
-      form.setValue("makingCharges", 0);
+      form.setValue("fineness", 0);
+      form.setValue("halfTouch", 0);
+      form.setValue("fullTouch", 0);
+      form.setValue("touchMode", "");
+      form.setValue("weight", 0);
+      setWeightManuallyEdited(false);
     }
   }, [phoneOrder, form]);
 
@@ -344,9 +471,10 @@ export function ReceivingTab() {
     if (nextTokenData && !selectedOrderId) form.setValue("tokenNo", nextTokenData.nextToken);
   }, [nextTokenData, selectedOrderId, form]);
 
-  /* ─── FIX 1: resetForm() — fully resets including fresh bill ─── */
+  /* resetForm() — fully resets including fresh bill + token + drafts */
   const resetForm = useCallback(async () => {
     setSelectedOrderId(null);
+    setWeightManuallyEdited(false);
     const { data: fresh } = await refetchNextToken();
     form.reset({
       tokenNo: fresh?.nextToken ?? nextTokenData?.nextToken ?? 1,
@@ -358,12 +486,31 @@ export function ReceivingTab() {
     });
   }, [form, nextTokenData?.nextToken, refetchNextToken]);
 
+  /* FIX 7: clear ONLY the item-specific fields, keep customer + token + bill */
+  const clearItemFields = useCallback(() => {
+    form.setValue("modelId", "");
+    form.setValue("weight", 0);
+    form.setValue("fineness", 0);
+    form.setValue("halfTouch", 0);
+    form.setValue("fullTouch", 0);
+    form.setValue("touchMode", "");
+    form.setValue("length", 0);
+    form.setValue("lengthUnit", "INCH");
+    form.setValue("clip", "");
+    form.setValue("seal", "");
+    form.setValue("finalWeight", 0);
+    form.setValue("wastage", 0);
+    form.setValue("makingCharges", 0);
+    form.setValue("phoneOrder", false);
+    setWeightManuallyEdited(false);
+  }, [form]);
+
   const fillCustomer = useCallback((c: Customer) => {
     form.setValue("customerId", c.id);
     form.setValue("contactNo", c.phone);
   }, [form]);
 
-  /* FIX 3: open the create-customer modal pre-filled with the typed name */
+  /* open the create-customer modal pre-filled with the typed name */
   const openCreateCustomer = useCallback((searchText: string) => {
     setNewCustomer({
       customerId: generateCustomerId(),
@@ -421,24 +568,6 @@ export function ReceivingTab() {
   const billDisplay = form.watch("billNo");
 
   /* ── Mutations ── */
-  const createMutation = useMutation({
-    mutationFn: async (data: FormValues) => {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, status: "pending" }),
-      });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to save");
-    },
-    onSuccess: async () => {
-      qc.invalidateQueries({ queryKey: ["orders"] });
-      qc.invalidateQueries({ queryKey: ["next-token"] });
-      toast.success("Order saved — appears in Pending tab");
-      await resetForm();
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<FormValues> }) => {
       const res = await fetch(`/api/orders/${id}`, {
@@ -456,7 +585,45 @@ export function ReceivingTab() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  /* ─── FIX 2: DELETE mutation ─── */
+  /* FIX 7: submit ALL draft items under one shared token/bill */
+  const bulkMutation = useMutation({
+    mutationFn: async () => {
+      const v = form.getValues();
+      const res = await fetch("/api/orders/bulk-submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerId: v.customerId,
+          tokenNo: v.tokenNo,
+          billNo: v.billNo,
+          contactNo: v.contactNo,
+          recDate: new Date().toISOString(),
+          expectedDelivery: v.expectedDelivery || null,
+          items: draftItems.map((d) => ({
+            modelId: d.modelId || null,
+            weight: d.weight, fineness: d.fineness,
+            halfTouch: d.halfTouch, fullTouch: d.fullTouch,
+            length: d.length, lengthUnit: d.lengthUnit,
+            clip: d.clip, seal: d.seal,
+            finalWeight: d.finalWeight, wastage: d.wastage,
+            makingCharges: d.makingCharges, phoneOrder: d.phoneOrder,
+          })),
+        }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to submit");
+      return (await res.json()) as { count: number };
+    },
+    onSuccess: async (data) => {
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: ["next-token"] });
+      toast.success(`${data.count} item${data.count === 1 ? "" : "s"} submitted successfully`);
+      setDraftItems([]);
+      await resetForm();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  /* DELETE mutation */
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await fetch(`/api/orders/${id}`, { method: "DELETE" });
@@ -476,6 +643,7 @@ export function ReceivingTab() {
 
   const handleRowClick = (order: Order) => {
     setSelectedOrderId(order.id);
+    setWeightManuallyEdited(true); // keep the stored weight as-is when editing
     const mode: "half" | "full" | "" =
       order.touchMode === "half" || order.touchMode === "full"
         ? order.touchMode
@@ -494,19 +662,71 @@ export function ReceivingTab() {
     });
   };
 
-  const validateWeight = (v: FormValues): boolean => {
-    if (!v.fineness || v.fineness <= 0) { toast.error("Fineness is required"); return false; }
-    if ((v.halfTouch <= 0) && (v.fullTouch <= 0)) { toast.error("Enter Half Touch or Full Touch"); return false; }
-    if (!v.weight || v.weight <= 0) { toast.error("Cannot calculate weight - check fineness and touch values"); return false; }
+  const validateItem = (v: FormValues): boolean => {
+    if (!v.phoneOrder && (!v.weight || v.weight <= 0)) {
+      toast.error("Enter a weight, or mark it as a Phone Order");
+      return false;
+    }
     return true;
   };
 
-  const onAdd = form.handleSubmit((v) => { if (!selectedOrderId && validateWeight(v)) createMutation.mutate(v); });
-  const onSave = form.handleSubmit((v) => { if (selectedOrderId && validateWeight(v)) updateMutation.mutate({ id: selectedOrderId, data: v }); });
+  /* FIX 7: queue the current form values as a draft item */
+  const handleAddItem = () => {
+    const v = form.getValues();
+    if (!v.customerId) { toast.error("Select a customer first"); return; }
+    if (!validateItem(v)) return;
+    const model = modelsData.find((m) => m.id === v.modelId);
+    setDraftItems((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        modelId: v.modelId ?? "",
+        modelName: model?.name ?? "—",
+        weight: v.weight, fineness: v.fineness,
+        halfTouch: v.halfTouch, fullTouch: v.fullTouch, touchMode: v.touchMode,
+        length: v.length, lengthUnit: v.lengthUnit,
+        clip: v.clip ?? "", seal: v.seal ?? "",
+        finalWeight: v.finalWeight, wastage: v.wastage,
+        makingCharges: v.makingCharges, phoneOrder: v.phoneOrder,
+      },
+    ]);
+    clearItemFields();
+  };
+
+  const handleRemoveDraft = (id: string) => {
+    setDraftItems((prev) => prev.filter((d) => d.id !== id));
+  };
+
+  const handleBulkSubmit = () => {
+    const v = form.getValues();
+    if (!v.customerId) { toast.error("Select a customer first"); return; }
+    if (draftItems.length === 0) { toast.error("Add at least one item"); return; }
+    bulkMutation.mutate();
+  };
+
+  const handleClearAll = async () => {
+    setDraftItems([]);
+    setClearAllOpen(false);
+    await resetForm();
+  };
+
+  const onSave = form.handleSubmit((v) => {
+    if (selectedOrderId && validateItem(v)) updateMutation.mutate({ id: selectedOrderId, data: v });
+  });
 
   const filteredOrders = ordersData.filter(o =>
     o.customer.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  /* FIX 7: how many rows share each token (for grouped display) */
+  const tokenCounts = filteredOrders.reduce<Record<number, number>>((acc, o) => {
+    acc[o.tokenNo] = (acc[o.tokenNo] ?? 0) + 1;
+    return acc;
+  }, {});
+  const seenTokens = new Set<number>();
+
+  /* FIX 1: hover state for the SUBMIT button (no direct DOM mutation) */
+  const [isSubmitHovered, setIsSubmitHovered] = useState(false);
 
   /* ════════════════════════════════════════════════════════════════ */
   return (
@@ -626,8 +846,51 @@ export function ReceivingTab() {
                   </FormControl>
                 )} />
               </div>
+
+              {/* FIX 6: Phone Order checkbox moved directly above Fineness */}
               <div style={{ gridColumn: "1 / -1" }}>
-                <NumField form={form} name="fineness" label="Fineness *" placeholder="e.g. 92.000" />
+                <FormField control={form.control} name="phoneOrder" render={({ field }) => (
+                  <FormItem>
+                    <div style={{
+                      display: "flex", alignItems: "center", gap: "10px",
+                      padding: "8px 12px", background: "var(--ord-bg)",
+                      borderRadius: "6px", border: "1px solid var(--ord-border)",
+                    }}>
+                      <FormControl>
+                        <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                      </FormControl>
+                      <label style={{ ...lbl, margin: 0, cursor: "pointer" }}>Phone Order</label>
+                    </div>
+                    {phoneOrder && (
+                      <p style={{
+                        color: "#94a3b8", fontSize: "11px", fontStyle: "italic",
+                        margin: "4px 0 0 2px",
+                      }}>
+                        Measurements disabled for phone orders
+                      </p>
+                    )}
+                  </FormItem>
+                )} />
+              </div>
+
+              {/* Fineness — disabled for phone orders */}
+              <div style={{ gridColumn: "1 / -1" }}>
+                <FormField control={form.control} name="fineness" render={({ field }) => (
+                  <FormItem>
+                    <label style={lbl}>Fineness *</label>
+                    <FormControl>
+                      <DecimalInput
+                        placeholder={phoneOrder ? "Disabled for phone order" : "e.g. 92.000"}
+                        disabled={phoneOrder}
+                        style={phoneOrder ? inpDisabled : inp}
+                        value={field.value as number}
+                        onFocus={phoneOrder ? undefined : inputFocus}
+                        onBlur={phoneOrder ? undefined : inputBlur}
+                        onChange={(n) => field.onChange(n)}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )} />
               </div>
 
               <div style={{ gridColumn: "1 / -1", marginTop: "-4px" }}>
@@ -636,53 +899,83 @@ export function ReceivingTab() {
                 </p>
               </div>
 
-              {/* Half Touch — drives Weight; disables Full Touch when used */}
-              <FormField control={form.control} name="halfTouch" render={({ field }) => (
-                <FormItem>
-                  <label style={lbl}>Half Touch</label>
-                  <FormControl>
-                    <DecimalInput
-                      placeholder={touchMode === "full" ? "Disabled - clear other field first" : "0.000"}
-                      disabled={touchMode === "full"}
-                      style={touchMode === "full" ? inpDisabled : inp}
-                      value={field.value as number}
-                      onFocus={touchMode === "full" ? undefined : inputFocus}
-                      onBlur={touchMode === "full" ? undefined : inputBlur}
-                      onChange={handleHalfTouchChange}
-                    />
-                  </FormControl>
-                </FormItem>
-              )} />
+              {/* Half Touch — drives Weight; disabled for phone orders / when Full Touch used */}
+              <FormField control={form.control} name="halfTouch" render={({ field }) => {
+                const disabled = phoneOrder || touchMode === "full";
+                return (
+                  <FormItem>
+                    <label style={lbl}>Half Touch</label>
+                    <FormControl>
+                      <DecimalInput
+                        placeholder={disabled ? "Disabled" : "0.000"}
+                        disabled={disabled}
+                        style={disabled ? inpDisabled : inp}
+                        value={field.value as number}
+                        onFocus={disabled ? undefined : inputFocus}
+                        onBlur={disabled ? undefined : inputBlur}
+                        onChange={handleHalfTouchChange}
+                      />
+                    </FormControl>
+                  </FormItem>
+                );
+              }} />
 
-              {/* Full Touch — drives Weight; disables Half Touch when used */}
-              <FormField control={form.control} name="fullTouch" render={({ field }) => (
-                <FormItem>
-                  <label style={lbl}>Full Touch</label>
-                  <FormControl>
-                    <DecimalInput
-                      placeholder={touchMode === "half" ? "Disabled - clear other field first" : "0.000"}
-                      disabled={touchMode === "half"}
-                      style={touchMode === "half" ? inpDisabled : inp}
-                      value={field.value as number}
-                      onFocus={touchMode === "half" ? undefined : inputFocus}
-                      onBlur={touchMode === "half" ? undefined : inputBlur}
-                      onChange={handleFullTouchChange}
-                    />
-                  </FormControl>
-                </FormItem>
-              )} />
+              {/* Full Touch — drives Weight; disabled for phone orders / when Half Touch used */}
+              <FormField control={form.control} name="fullTouch" render={({ field }) => {
+                const disabled = phoneOrder || touchMode === "half";
+                return (
+                  <FormItem>
+                    <label style={lbl}>Full Touch</label>
+                    <FormControl>
+                      <DecimalInput
+                        placeholder={disabled ? "Disabled" : "0.000"}
+                        disabled={disabled}
+                        style={disabled ? inpDisabled : inp}
+                        value={field.value as number}
+                        onFocus={disabled ? undefined : inputFocus}
+                        onBlur={disabled ? undefined : inputBlur}
+                        onChange={handleFullTouchChange}
+                      />
+                    </FormControl>
+                  </FormItem>
+                );
+              }} />
 
-              {/* Weight — READ ONLY, auto-calculated */}
+              {/* FIX 5: Weight — editable numeric input with manual override + recalc */}
               <div style={{ gridColumn: "1 / -1" }}>
                 <label style={lbl}>Weight (g)</label>
-                <input
-                  readOnly
-                  placeholder="Auto-calculated"
-                  style={inpWeight}
-                  value={weight ? weight.toFixed(3) : ""}
-                />
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <div style={{ flex: 1 }}>
+                    <DecimalInput
+                      placeholder={phoneOrder ? "Disabled for phone order" : "0.000"}
+                      disabled={phoneOrder}
+                      style={phoneOrder ? inpDisabled : inp}
+                      value={weight}
+                      onFocus={phoneOrder ? undefined : inputFocus}
+                      onBlur={phoneOrder ? undefined : inputBlur}
+                      onChange={handleWeightChange}
+                    />
+                  </div>
+                  <HoverButton
+                    title="Recalculate from touch values"
+                    onClick={handleWeightReset}
+                    disabled={phoneOrder}
+                    baseStyle={{
+                      width: "36px", height: "36px", flexShrink: 0, borderRadius: "6px",
+                      border: "1px solid var(--ord-border)", background: "var(--ord-card)",
+                      color: phoneOrder ? "#cbd5e1" : "#2d6a9f",
+                      cursor: phoneOrder ? "not-allowed" : "pointer",
+                      display: "inline-flex", alignItems: "center", justifyContent: "center",
+                    }}
+                    hoverStyle={{ background: "var(--ord-row-hover)" }}
+                  >
+                    <RotateCcw size={14} />
+                  </HoverButton>
+                </div>
                 <p style={{ fontSize: "11px", color: "#6b7280", margin: "4px 0 0 0" }}>
-                  Auto-calculated from touch values
+                  {weightManuallyEdited
+                    ? "Manually edited — click ↺ to recalculate from touch values"
+                    : "Auto-calculates from touch values; you can override it"}
                 </p>
               </div>
             </div>
@@ -729,9 +1022,9 @@ export function ReceivingTab() {
                   <FormControl><input style={inp} placeholder="e.g. 916 TR" {...field} onFocus={inputFocus} onBlur={inputBlur} /></FormControl>
                 )} />
               </div>
-              <NumField form={form} name="finalWeight" label="Final Weight" readOnly={phoneOrder} />
+              <NumField form={form} name="finalWeight" label="Final Weight" />
 
-              {/* FIX 1: Balance shows the selected customer's current due (read-only, in grams) */}
+              {/* Balance shows the selected customer's current due (read-only, in grams) */}
               {(() => {
                 const due = selectedCustomer ? selectedCustomer.totalDue : null;
                 const dueColor =
@@ -766,34 +1059,8 @@ export function ReceivingTab() {
                 );
               })()}
 
-              <NumField form={form} name="wastage" label="Wastage" readOnly={phoneOrder} />
-              <NumField form={form} name="makingCharges" label="Making Charges" placeholder="0" readOnly={phoneOrder} />
-
-              <div style={{ gridColumn: "1 / -1" }}>
-                <FormField control={form.control} name="phoneOrder" render={({ field }) => (
-                  <FormItem>
-                    <div style={{
-                      display: "flex", alignItems: "center", gap: "10px",
-                      padding: "8px 12px", background: "var(--ord-bg)",
-                      borderRadius: "6px", border: "1px solid var(--ord-border)",
-                    }}>
-                      <FormControl>
-                        <Checkbox checked={field.value} onCheckedChange={field.onChange} />
-                      </FormControl>
-                      <label style={{ ...lbl, margin: 0, cursor: "pointer" }}>Phone Order</label>
-                    </div>
-                    {/* FIX 4: info text while phone order is active */}
-                    {phoneOrder && (
-                      <p style={{
-                        color: "#6b7280", fontSize: "11px", fontStyle: "italic",
-                        margin: "4px 0 0 2px",
-                      }}>
-                        Final weight, balance, wastage &amp; charges set to 0
-                      </p>
-                    )}
-                  </FormItem>
-                )} />
-              </div>
+              <NumField form={form} name="wastage" label="Wastage" />
+              <NumField form={form} name="makingCharges" label="Making Charges" placeholder="0" />
             </div>
 
             <Section label="Delivery" />
@@ -811,87 +1078,181 @@ export function ReceivingTab() {
                 )} />
               </div>
             </div>
+
+            {/* FIX 7: draft items list (only in new-order mode) */}
+            {!selectedOrderId && draftItems.length > 0 && (
+              <div style={{
+                background: "#f0f7ff", border: "1px solid #bfdbfe",
+                borderRadius: "8px", padding: "12px", margin: "12px 0",
+              }}>
+                <p style={{
+                  fontSize: "11px", fontWeight: 700, color: "#1e40af",
+                  letterSpacing: "0.06em", textTransform: "uppercase", margin: "0 0 8px 0",
+                }}>
+                  Items in this order ({draftItems.length})
+                </p>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+                  <thead>
+                    <tr style={{ color: "#2d6a9f", textAlign: "left" }}>
+                      <th style={{ padding: "4px 6px", fontWeight: 700 }}>#</th>
+                      <th style={{ padding: "4px 6px", fontWeight: 700 }}>Model</th>
+                      <th style={{ padding: "4px 6px", fontWeight: 700 }}>Weight</th>
+                      <th style={{ padding: "4px 6px", fontWeight: 700 }}>Fineness</th>
+                      <th style={{ padding: "4px 6px", fontWeight: 700 }}>Final Wt</th>
+                      <th style={{ padding: "4px 6px", fontWeight: 700, textAlign: "center" }}>Remove</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {draftItems.map((d, i) => (
+                      <tr key={d.id} style={{ borderTop: "1px solid #dbeafe", color: "#334155" }}>
+                        <td style={{ padding: "4px 6px" }}>{i + 1}</td>
+                        <td style={{ padding: "4px 6px" }}>
+                          {d.modelName}{d.phoneOrder ? " (Phone)" : ""}
+                        </td>
+                        <td style={{ padding: "4px 6px" }}>{d.weight.toFixed(3)}</td>
+                        <td style={{ padding: "4px 6px" }}>{d.fineness.toFixed(3)}</td>
+                        <td style={{ padding: "4px 6px" }}>{d.finalWeight.toFixed(3)}</td>
+                        <td style={{ padding: "4px 6px", textAlign: "center" }}>
+                          <HoverButton
+                            onClick={() => handleRemoveDraft(d.id)}
+                            title="Remove item"
+                            baseStyle={{
+                              width: "24px", height: "24px", borderRadius: "4px",
+                              background: "transparent", color: "#94a3b8", border: "none",
+                              cursor: "pointer", display: "inline-flex",
+                              alignItems: "center", justifyContent: "center",
+                            }}
+                            hoverStyle={{ background: "#fee2e2", color: "#dc2626" }}
+                          >
+                            <X size={14} />
+                          </HoverButton>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Form>
         </div>
 
         {/* Form footer */}
         <div style={{
           background: "var(--ord-bg)", borderTop: "1px solid var(--ord-border)",
-          padding: "12px 20px", display: "flex", gap: "8px", flexShrink: 0,
+          padding: "12px 20px", display: "flex", gap: "8px", flexShrink: 0, flexWrap: "wrap",
         }}>
-          {!selectedOrderId ? (
-            <button onClick={onAdd} disabled={createMutation.isPending}
-              className="btn-lift"
-              style={{
-                background: "#2d6a9f", color: "white", border: "none",
-                height: "36px", padding: "0 18px", borderRadius: "6px",
-                fontSize: "13px", fontWeight: 600, cursor: "pointer",
-                display: "flex", alignItems: "center", gap: "6px",
-              }}
-              onMouseOver={(e) => (e.currentTarget.style.background = "#1e4f7a")}
-              onMouseOut={(e) => (e.currentTarget.style.background = "#2d6a9f")}
-            >
-              {createMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-              ADD
-            </button>
+          {selectedOrderId ? (
+            <>
+              <HoverButton onClick={onSave} disabled={updateMutation.isPending}
+                className="btn-lift"
+                baseStyle={{
+                  background: "#2d6a9f", color: "white", border: "none",
+                  height: "36px", padding: "0 18px", borderRadius: "6px",
+                  fontSize: "13px", fontWeight: 600, cursor: "pointer",
+                  display: "flex", alignItems: "center", gap: "6px",
+                }}
+                hoverStyle={{ background: "#1e4f7a" }}
+              >
+                {updateMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                <span>SAVE</span>
+              </HoverButton>
+              <HoverButton onClick={resetForm}
+                className="btn-lift"
+                baseStyle={{
+                  background: "var(--ord-card)", color: "var(--ord-text-secondary)",
+                  border: "1px solid var(--ord-border)", height: "36px", padding: "0 16px",
+                  borderRadius: "6px", fontSize: "13px", fontWeight: 500,
+                  cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
+                }}
+                hoverStyle={{ background: "var(--ord-row-hover)" }}
+              >
+                <X size={13} /> <span>CANCEL</span>
+              </HoverButton>
+            </>
           ) : (
-            <button onClick={onSave} disabled={updateMutation.isPending}
-              className="btn-lift"
-              style={{
-                background: "#2d6a9f", color: "white", border: "none",
-                height: "36px", padding: "0 18px", borderRadius: "6px",
-                fontSize: "13px", fontWeight: 600, cursor: "pointer",
-                display: "flex", alignItems: "center", gap: "6px",
-              }}
-              onMouseOver={(e) => (e.currentTarget.style.background = "#1e4f7a")}
-              onMouseOut={(e) => (e.currentTarget.style.background = "#2d6a9f")}
-            >
-              {updateMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-              SAVE
-            </button>
+            <>
+              {/* FIX 7: ADD ITEM */}
+              <HoverButton onClick={handleAddItem}
+                className="btn-lift"
+                baseStyle={{
+                  background: "white", color: "#2d6a9f", border: "1px solid #2d6a9f",
+                  height: "36px", padding: "0 16px", borderRadius: "6px",
+                  fontSize: "13px", fontWeight: 600, cursor: "pointer",
+                  display: "flex", alignItems: "center", gap: "6px",
+                }}
+                hoverStyle={{ background: "#e8f4fd" }}
+              >
+                <Plus size={14} /> <span>ADD ITEM</span>
+              </HoverButton>
+
+              {/* FIX 1 + FIX 7: SUBMIT TO PENDING — state-based hover, stable text wrapper */}
+              <button
+                onMouseEnter={() => setIsSubmitHovered(true)}
+                onMouseLeave={() => setIsSubmitHovered(false)}
+                disabled={draftItems.length === 0 || bulkMutation.isPending}
+                onClick={handleBulkSubmit}
+                className="btn-lift"
+                style={{
+                  background: draftItems.length === 0
+                    ? "#9ca3af"
+                    : isSubmitHovered
+                      ? "#1e4f7a"
+                      : "#2d6a9f",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "6px",
+                  height: "36px",
+                  padding: "0 18px",
+                  fontWeight: 700,
+                  fontSize: "13px",
+                  cursor: draftItems.length === 0 ? "not-allowed" : "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  transition: "background 0.15s ease",
+                }}
+              >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  {bulkMutation.isPending ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <CheckCircle size={14} />
+                  )}
+                  <span>
+                    SUBMIT TO PENDING{draftItems.length > 0 ? ` (${draftItems.length})` : ""}
+                  </span>
+                </span>
+              </button>
+
+              {/* FIX 7: CLEAR ALL */}
+              <HoverButton onClick={() => setClearAllOpen(true)}
+                className="btn-lift"
+                baseStyle={{
+                  background: "var(--ord-card)", color: "var(--ord-text-secondary)",
+                  border: "1px solid var(--ord-border)", height: "36px", padding: "0 16px",
+                  borderRadius: "6px", fontSize: "13px", fontWeight: 500,
+                  cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
+                }}
+                hoverStyle={{ background: "var(--ord-row-hover)" }}
+              >
+                <RotateCcw size={13} /> <span>CLEAR ALL</span>
+              </HoverButton>
+            </>
           )}
-          <button onClick={resetForm}
+
+          <HoverButton onClick={() => window.print()}
             className="btn-lift"
-            style={{
-              background: "var(--ord-card)", color: "var(--ord-text-secondary)",
-              border: "1px solid var(--ord-border)", height: "36px", padding: "0 16px",
-              borderRadius: "6px", fontSize: "13px", fontWeight: 500,
-              cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
-            }}
-            onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
-            onMouseOut={(e) => (e.currentTarget.style.background = "var(--ord-card)")}
-          >
-            <RotateCcw size={13} /> CLEAR
-          </button>
-          {selectedOrderId && (
-            <button onClick={resetForm}
-              className="btn-lift"
-              style={{
-                background: "var(--ord-card)", color: "var(--ord-text-secondary)",
-                border: "1px solid var(--ord-border)", height: "36px", padding: "0 16px",
-                borderRadius: "6px", fontSize: "13px", fontWeight: 500,
-                cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
-              }}
-              onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
-              onMouseOut={(e) => (e.currentTarget.style.background = "var(--ord-card)")}
-            >
-              <X size={13} /> CANCEL
-            </button>
-          )}
-          <button onClick={() => window.print()}
-            className="btn-lift"
-            style={{
+            baseStyle={{
               background: "var(--ord-card)", color: "#2d6a9f",
               border: "1px solid #2d6a9f", height: "36px", padding: "0 16px",
               borderRadius: "6px", fontSize: "13px", fontWeight: 500,
               cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
               marginLeft: "auto",
             }}
-            onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
-            onMouseOut={(e) => (e.currentTarget.style.background = "var(--ord-card)")}
+            hoverStyle={{ background: "var(--ord-row-hover)" }}
           >
-            <Printer size={13} /> PRINT
-          </button>
+            <Printer size={13} /> <span>PRINT</span>
+          </HoverButton>
         </div>
       </div>
 
@@ -985,73 +1346,27 @@ export function ReceivingTab() {
               </thead>
               <tbody>
                 {filteredOrders.map((order, i) => {
-                  const isSelected = selectedOrderId === order.id;
-                  const canDelete = order.status === "receiving";
+                  const count = tokenCounts[order.tokenNo] ?? 1;
+                  const isGroup = count > 1;
+                  const isFirstOfToken = !seenTokens.has(order.tokenNo);
+                  seenTokens.add(order.tokenNo);
+                  const baseBg = isGroup
+                    ? "#fafbff"
+                    : (i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)");
                   return (
-                    <tr key={order.id}
-                      onClick={() => handleRowClick(order)}
-                      className="anim-row"
-                      style={{
-                        ["--row-index" as string]: i,
-                        background: isSelected ? "var(--ord-row-sel)" : i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)",
-                        borderBottom: "1px solid var(--ord-divider)",
-                        cursor: "pointer",
-                        borderLeft: isSelected ? "3px solid #c8960c" : "3px solid transparent",
-                        transition: "background-color 0.12s ease, border-left-width 0.1s ease",
-                      } as React.CSSProperties}
-                      onMouseOver={(e) => { if (!isSelected) e.currentTarget.style.background = "var(--ord-row-hover)"; }}
-                      onMouseOut={(e) => { if (!isSelected) e.currentTarget.style.background = i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)"; }}
-                    >
-                      <td style={{ padding: "0 12px", height: "42px", color: "#c8960c", fontWeight: 700 }}>{order.tokenNo}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
-                        {format(new Date(order.recDate), "dd/MM/yy")}
-                      </td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
-                        {format(new Date(order.recDate), "HH:mm")}
-                      </td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.weight.toFixed(3)}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.fineness.toFixed(3)}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
-                        {(order.touchMode === "half" || (order.touchMode !== "full" && order.halfTouch > 0))
-                          ? `HT: ${order.halfTouch.toFixed(3)}`
-                          : order.fullTouch > 0
-                          ? `FT: ${order.fullTouch.toFixed(3)}`
-                          : "—"}
-                      </td>
-                      <td style={{ padding: "0 12px" }}>
-                        <StatusPill status={order.status} />
-                      </td>
-                      <td style={{ padding: "0 8px", textAlign: "center" }}>
-                        {canDelete && (
-                          <button
-                            onClick={(e) => { e.stopPropagation(); setDeleteTarget(order); }}
-                            title="Delete order"
-                            style={{
-                              width: "28px", height: "28px", borderRadius: "4px",
-                              background: "transparent", color: "#94a3b8",
-                              border: "none", cursor: "pointer",
-                              display: "inline-flex", alignItems: "center", justifyContent: "center",
-                              transition: "all 0.15s",
-                            }}
-                            onMouseOver={(e) => {
-                              e.currentTarget.style.background = "#fee2e2";
-                              e.currentTarget.style.color = "#dc2626";
-                              e.currentTarget.style.transform = "scale(1.1)";
-                            }}
-                            onMouseOut={(e) => {
-                              e.currentTarget.style.background = "transparent";
-                              e.currentTarget.style.color = "#94a3b8";
-                              e.currentTarget.style.transform = "scale(1)";
-                            }}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
+                    <ReceivingRow
+                      key={order.id}
+                      order={order}
+                      index={i}
+                      isSelected={selectedOrderId === order.id}
+                      baseBg={baseBg}
+                      count={count}
+                      isGroup={isGroup}
+                      isFirstOfToken={isFirstOfToken}
+                      canDelete={order.status === "receiving"}
+                      onSelect={() => handleRowClick(order)}
+                      onDelete={() => setDeleteTarget(order)}
+                    />
                   );
                 })}
               </tbody>
@@ -1060,7 +1375,7 @@ export function ReceivingTab() {
         </div>
       </div>
 
-      {/* ─── FIX 3: Create new customer dialog ─── */}
+      {/* ─── Create new customer dialog ─── */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="anim-scale">
           <DialogHeader>
@@ -1140,7 +1455,7 @@ export function ReceivingTab() {
         </DialogContent>
       </Dialog>
 
-      {/* ─── FIX 2: Delete confirmation dialog ─── */}
+      {/* ─── Delete confirmation dialog ─── */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent className="anim-scale">
           <AlertDialogHeader>
@@ -1164,6 +1479,29 @@ export function ReceivingTab() {
             >
               {deleteMutation.isPending ? <Loader2 size={14} className="animate-spin mr-2" /> : null}
               Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* ─── FIX 7: Clear-all confirmation dialog ─── */}
+      <AlertDialog open={clearAllOpen} onOpenChange={setClearAllOpen}>
+        <AlertDialogContent className="anim-scale">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear all items?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Clear all items and start over? This removes the {draftItems.length} queued item
+              {draftItems.length === 1 ? "" : "s"} and resets the customer, token and bill.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleClearAll(); }}
+              className="btn-lift"
+              style={{ background: "#dc2626", color: "white" }}
+            >
+              Clear All
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

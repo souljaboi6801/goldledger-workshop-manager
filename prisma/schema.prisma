@@ -62,8 +62,8 @@ model GoldRate {
 
 model Order {
   id               String    @id @default(cuid())
-  tokenNo          Int       @unique @map("token_no")
-  billNo           String    @unique @map("bill_no")
+  tokenNo          Int       @map("token_no")
+  billNo           String    @map("bill_no")
   recDate          DateTime  @default(now()) @map("rec_date")
   contactNo        String    @map("contact_no")
   customerId       String    @map("customer_id")
