@@ -136,11 +136,15 @@ export default function DashboardPage() {
     },
   });
 
-  const { data: monthlyData } = useQuery({
-    queryKey: ["reports-monthly"],
+  const { data: dueTrend } = useQuery({
+    queryKey: ["dashboard-due-trend"],
     queryFn: async () => {
-      const res = await fetch(`/api/reports?type=monthly&year=${new Date().getFullYear()}`);
-      return (await res.json()).data;
+      const res = await fetch(`/api/dashboard/due-trend?year=${new Date().getFullYear()}`);
+      return (await res.json()) as {
+        data: { month: string; customersOwe: number; shopOwes: number }[];
+        totalCustomersOwe: number;
+        totalShopOwes: number;
+      };
     },
   });
 
@@ -266,27 +270,36 @@ export default function DashboardPage() {
         background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px",
         padding: "24px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
       }}>
-        <h3 style={{ color: "#0f172a", fontSize: "15px", fontWeight: 600, margin: "0 0 20px 0" }}>
-          Monthly Revenue vs Expense ({new Date().getFullYear()})
+        <h3 style={{ color: "#0f172a", fontSize: "15px", fontWeight: 600, margin: "0 0 2px 0" }}>
+          Monthly Due Breakdown ({new Date().getFullYear()})
         </h3>
-        {monthlyData ? (
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={monthlyData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-              <XAxis dataKey="month" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
-              <YAxis
-                tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false}
-                tickFormatter={(v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 3 })}g`}
-              />
-              <Tooltip
-                formatter={(value, name) => [`${Number(value).toFixed(3)}g`, name]}
-                contentStyle={{ fontSize: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
-              />
-              <Legend wrapperStyle={{ fontSize: "12px", color: "#64748b" }} iconType="circle" />
-              <Bar dataKey="revenue" name="Revenue" fill="#2d6a9f" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="expense" name="Expense" fill="#e2e8f0" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+        <p style={{ color: "#94a3b8", fontSize: "12px", margin: "0 0 18px 0" }}>
+          Outstanding amounts by direction, per month
+        </p>
+        {dueTrend ? (
+          <>
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart data={dueTrend.data} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                <XAxis dataKey="month" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
+                <YAxis
+                  tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false}
+                  tickFormatter={(v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 3 })}g`}
+                />
+                <Tooltip
+                  formatter={(value, name) => [`${Number(value).toFixed(3)}g`, name]}
+                  contentStyle={{ fontSize: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
+                />
+                <Legend wrapperStyle={{ fontSize: "12px", color: "#64748b" }} iconType="circle" />
+                <Bar dataKey="customersOwe" name="Customers Owe Shop" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="shopOwes" name="Shop Owes Customers" fill="#2563aa" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+            <p style={{ color: "#475569", fontSize: "13px", marginTop: "12px", textAlign: "center" }}>
+              Currently: <strong style={{ color: "#dc2626" }}>{(dueTrend.totalCustomersOwe ?? 0).toFixed(3)}g</strong> owed to shop,{" "}
+              <strong style={{ color: "#2563aa" }}>{(dueTrend.totalShopOwes ?? 0).toFixed(3)}g</strong> owed to customers
+            </p>
+          </>
         ) : (
           <Skeleton className="h-[280px] w-full" />
         )}

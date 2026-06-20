@@ -5,28 +5,26 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const customerSchema = z.object({
   name: z.string().min(1, "Name is required"),
-  phone: z.string().min(10, "Valid phone number required"),
+  phone: z.string().optional(),
   city: z.string().optional(),
-  idProofType: z.string().optional(),
-  idProofNumber: z.string().optional(),
   address: z.string().optional(),
-  customerId: z.string().optional(),
 });
-
-/** "C" + last 4 digits of timestamp + 2 random alphanumerics, e.g. "C8472KX" */
-function generateCustomerId() {
-  return (
-    "C" +
-    Date.now().toString().slice(-4) +
-    Math.random().toString(36).substring(2, 4).toUpperCase()
-  );
-}
 
 async function requireAuth() {
   const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
   return user;
+}
+
+/** Next sequential customer code ("1", "2", "3", …) based on the highest existing one. */
+async function nextCustomerCode(): Promise<string> {
+  const existing = await prisma.customer.findMany({ select: { customerCode: true } });
+  const max = existing.reduce((m, c) => {
+    const n = parseInt(c.customerCode ?? "0", 10);
+    return isNaN(n) ? m : Math.max(m, n);
+  }, 0);
+  return String(max + 1);
 }
 
 export async function GET(req: NextRequest) {
@@ -43,6 +41,7 @@ export async function GET(req: NextRequest) {
             { name: { contains: search, mode: "insensitive" as const } },
             { phone: { contains: search } },
             { city: { contains: search, mode: "insensitive" as const } },
+            { customerCode: { contains: search } },
           ],
         }
       : {};
@@ -68,16 +67,26 @@ export async function POST(req: NextRequest) {
   try {
     await requireAuth();
     const body = await req.json();
-    const { customerId, ...data } = customerSchema.parse(body);
+    const data = customerSchema.parse(body);
+    // Empty phone → null (avoids the unique constraint colliding on "")
+    const phone = data.phone?.trim() ? data.phone.trim() : null;
 
-    // Use the client-supplied id if given; otherwise generate one.
-    // Regenerate until the id is unique to avoid collisions.
-    let id = customerId && customerId.trim() ? customerId.trim() : generateCustomerId();
-    while (await prisma.customer.findUnique({ where: { id } })) {
-      id = generateCustomerId();
+    // Assign a sequential customer code. Retry on the rare unique collision
+    // (two creates racing for the same number).
+    let customer;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const customerCode = await nextCustomerCode();
+      try {
+        customer = await prisma.customer.create({ data: { ...data, phone, customerCode } });
+        break;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (msg.includes("Unique constraint") || msg.includes("P2002")) continue;
+        throw e;
+      }
     }
+    if (!customer) throw new Error("Could not allocate a customer code, please retry");
 
-    const customer = await prisma.customer.create({ data: { id, ...data } });
     return NextResponse.json({ data: customer }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {

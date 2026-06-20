@@ -12,9 +12,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const preview: boolean = body.preview === true;
 
-    // Bulk: alert every customer who owes the shop (positive due).
+    // Bulk: alert every customer who owes the shop (positive due) AND has a phone.
     if (body.bulk) {
-      const dueCustomers = await prisma.customer.findMany({ where: { totalDue: { gt: 0 } } });
+      const allDue = await prisma.customer.findMany({ where: { totalDue: { gt: 0 } } });
+      const skipped = allDue.filter((c) => !c.phone).map((c) => c.name);
+      const dueCustomers = allDue.filter((c): c is typeof c & { phone: string } => !!c.phone);
 
       // Preview: don't send — return a sample message + how many will receive one.
       if (preview) {
@@ -22,7 +24,7 @@ export async function POST(req: NextRequest) {
         const sampleMessage = sample
           ? buildDueAlertMessage(sample.name, sample.totalDue, await fetchDueBreakdown(sample.id))
           : "";
-        return NextResponse.json({ count: dueCustomers.length, preview: sampleMessage });
+        return NextResponse.json({ count: dueCustomers.length, preview: sampleMessage, skipped });
       }
 
       const results = await Promise.allSettled(
@@ -31,7 +33,14 @@ export async function POST(req: NextRequest) {
         )
       );
       const sent = results.filter((r) => r.status === "fulfilled" && r.value.success).length;
-      return NextResponse.json({ sent, failed: results.length - sent, total: results.length });
+      // Record the alert timestamp for each customer whose message actually sent.
+      const sentIds = dueCustomers
+        .filter((_, i) => results[i].status === "fulfilled" && (results[i] as PromiseFulfilledResult<{ success: boolean }>).value.success)
+        .map((c) => c.id);
+      if (sentIds.length) {
+        await prisma.customer.updateMany({ where: { id: { in: sentIds } }, data: { lastWhatsAppAlertAt: new Date() } });
+      }
+      return NextResponse.json({ sent, failed: results.length - sent, total: results.length, skipped });
     }
 
     // Single customer by id.
@@ -47,6 +56,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ message: buildDueAlertMessage(customer.name, customer.totalDue, breakdown) });
       }
 
+      // No phone on file → skip (informational, not an error).
+      if (!customer.phone) {
+        return NextResponse.json({ skipped: true, customerName: customer.name });
+      }
+
       // Honor an operator-edited message body if supplied; otherwise auto-generate.
       const customMessage: string | undefined =
         typeof body.customMessage === "string" && body.customMessage.trim() ? body.customMessage : undefined;
@@ -54,6 +68,7 @@ export async function POST(req: NextRequest) {
         ? await sendWhatsAppMessage(customer.phone, customMessage)
         : await sendWhatsAppDueAlert(customer.phone, customer.name, customer.totalDue, breakdown);
       if (!result.success) return NextResponse.json({ error: result.error }, { status: 500 });
+      await prisma.customer.update({ where: { id: customer.id }, data: { lastWhatsAppAlertAt: new Date() } });
       return NextResponse.json({ success: true, sid: result.sid });
     }
 

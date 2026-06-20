@@ -27,24 +27,11 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Input, inputClassName } from "@/components/ui/input";
-import { DecimalInput } from "@/components/ui/decimal-input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import type { GoldModel } from "@/types";
-import { KARAT_OPTIONS } from "@/types";
 
 const modelSchema = z.object({
-  code: z.string().min(1, "Code required"),
   name: z.string().min(1, "Name required"),
-  karat: z.string().min(1, "Karat required"),
-  makingChargePercent: z.number().min(0).max(100),
-  weightRange: z.string().optional(),
 });
 
 type ModelForm = z.infer<typeof modelSchema>;
@@ -56,7 +43,7 @@ export default function ModelsPage() {
 
   const form = useForm<ModelForm>({
     resolver: zodResolver(modelSchema),
-    defaultValues: { code: "", name: "", karat: "22K", makingChargePercent: 10, weightRange: "" },
+    defaultValues: { name: "" },
   });
 
   const { data: models, isLoading } = useQuery({
@@ -117,19 +104,13 @@ export default function ModelsPage() {
 
   const openCreate = () => {
     setEditingModel(null);
-    form.reset({ code: "", name: "", karat: "22K", makingChargePercent: 10, weightRange: "" });
+    form.reset({ name: "" });
     setDialogOpen(true);
   };
 
   const openEdit = (model: GoldModel) => {
     setEditingModel(model);
-    form.reset({
-      code: model.code,
-      name: model.name,
-      karat: model.karat,
-      makingChargePercent: model.makingChargePercent,
-      weightRange: model.weightRange ?? "",
-    });
+    form.reset({ name: model.name });
     setDialogOpen(true);
   };
 
@@ -142,15 +123,7 @@ export default function ModelsPage() {
   };
 
   const columns: ColumnDef<GoldModel>[] = [
-    { accessorKey: "code", header: "Code" },
-    { accessorKey: "name", header: "Name" },
-    { accessorKey: "karat", header: "Karat" },
-    {
-      accessorKey: "makingChargePercent",
-      header: "Making Charge",
-      cell: ({ row }) => `${row.original.makingChargePercent}%`,
-    },
-    { accessorKey: "weightRange", header: "Weight Range", cell: ({ row }) => row.original.weightRange ?? "—" },
+    { accessorKey: "name", header: "Model Name" },
     {
       id: "actions",
       cell: ({ row }) => (
@@ -194,79 +167,17 @@ export default function ModelsPage() {
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="code"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Code *</FormLabel>
-                      <FormControl><Input placeholder="e.g. RNG001" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="karat"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Karat *</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {KARAT_OPTIONS.map((k) => (
-                            <SelectItem key={k} value={k}>{k}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem className="col-span-2">
-                      <FormLabel>Name *</FormLabel>
-                      <FormControl><Input placeholder="e.g. Gold Ring" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="makingChargePercent"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Making Charge %</FormLabel>
-                      <FormControl>
-                        <DecimalInput
-                          className={inputClassName}
-                          placeholder="0"
-                          value={field.value}
-                          onChange={(n) => field.onChange(n)}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="weightRange"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Weight Range</FormLabel>
-                      <FormControl><Input placeholder="e.g. 5-10g" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Model Name *</FormLabel>
+                    <FormControl><Input placeholder="e.g. Ring" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
                 <Button

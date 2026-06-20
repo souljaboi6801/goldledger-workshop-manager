@@ -8,6 +8,7 @@ export type OrderStatus =
 
 export interface Customer {
   id: string;
+  customerCode?: string | null;
   name: string;
   phone: string;
   city?: string | null;
@@ -15,16 +16,17 @@ export interface Customer {
   idProofNumber?: string | null;
   address?: string | null;
   totalDue: number;
+  lastWhatsAppAlertAt?: string | Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export interface GoldModel {
   id: string;
-  code: string;
+  code?: string | null;
   name: string;
-  karat: string;
-  makingChargePercent: number;
+  karat?: string | null;
+  makingChargePercent?: number;
   weightRange?: string | null;
   createdAt: Date;
   updatedAt: Date;

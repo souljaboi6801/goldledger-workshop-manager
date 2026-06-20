@@ -28,10 +28,9 @@ export async function POST(req: NextRequest) {
     if (body.bulk) {
       bulkAlertSchema.parse(body);
 
-      // Use customer.totalDue instead of order.dueAmount
-      const dueCustomers = await prisma.customer.findMany({
-        where: { totalDue: { gt: 0 } },
-      });
+      // Customers who owe the shop AND have a phone on file
+      const allDue = await prisma.customer.findMany({ where: { totalDue: { gt: 0 } } });
+      const dueCustomers = allDue.filter((c): c is typeof c & { phone: string } => !!c.phone);
 
       const results = await Promise.allSettled(
         dueCustomers.map(async c =>
@@ -41,8 +40,9 @@ export async function POST(req: NextRequest) {
 
       const sent = results.filter(r => r.status === "fulfilled" && r.value.success).length;
       const failed = results.length - sent;
+      const skipped = allDue.length - dueCustomers.length;
 
-      return NextResponse.json({ sent, failed, total: results.length });
+      return NextResponse.json({ sent, failed, total: results.length, skipped });
     }
 
     const data = alertSchema.parse(body);

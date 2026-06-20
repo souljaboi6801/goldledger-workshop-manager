@@ -29,7 +29,13 @@ export async function POST(req: NextRequest) {
     await requireAuth();
     const body = await req.json();
     const data = expenseTypeSchema.parse(body);
-    const type = await prisma.expenseType.create({ data });
+    // Idempotent: name is unique — reuse an existing type so inline-create from the
+    // Expense form never errors on a duplicate.
+    const type = await prisma.expenseType.upsert({
+      where: { name: data.name },
+      update: {},
+      create: data,
+    });
     return NextResponse.json({ data: type }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {

@@ -19,10 +19,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { StatusBadge } from "./receiving-tab";
+import { PrintList } from "@/components/print-area";
 
 interface Employee { id: string; name: string; role: string; }
 interface Order {
-  id: string; tokenNo: number; recDate: string; contactNo: string;
+  id: string; tokenNo: number; billNo: string; recDate: string; contactNo: string;
   weight: number; finalWeight: number; status: string;
   customer: { id: string; name: string; phone: string; city: string | null; };
   model: { name: string } | null;
@@ -208,7 +209,7 @@ export function PendingTab() {
                       onCheckedChange={toggleAll}
                     />
                   </th>
-                  {["Order No", "Date", "Time", "Customer", "Mobile", "Area", "Model", "Weight", "Final Wg", "Employee"].map(h => (
+                  {["Bill No", "Token", "Date", "Time", "Customer", "Mobile", "Area", "Model", "Weight", "Final Wg", "Employee"].map(h => (
                     <th key={h} style={TH}>{h}</th>
                   ))}
                   {/* FIX 4: delete column */}
@@ -234,7 +235,8 @@ export function PendingTab() {
                       <td style={{ padding: "0 12px", height: "42px", textAlign: "center" }}>
                         <Checkbox checked={isSel} onCheckedChange={() => toggleSelect(order.id)} />
                       </td>
-                      <td style={{ padding: "0 12px", color: "#c8960c", fontWeight: 700 }}>{order.tokenNo}</td>
+                      <td style={{ padding: "0 12px", color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{order.billNo}</td>
+                      <td style={{ padding: "0 12px", color: "#B8860B", fontWeight: 700 }}>{order.tokenNo}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "HH:mm")}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
@@ -319,7 +321,7 @@ export function PendingTab() {
             ASSIGN ({selected.size})
           </button>
           <button
-            onClick={() => window.print()}
+            onClick={() => setTimeout(() => window.print(), 100)}
             className="btn-lift"
             style={{
               background: "var(--ord-card)", color: "#2d6a9f",
@@ -355,7 +357,7 @@ export function PendingTab() {
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
               <thead>
                 <tr style={{ background: "var(--ord-thead-bg)" }}>
-                  {["Order No", "Date", "Customer", "Mobile", "Area", "Model", "Weight", "Employee"].map(h => (
+                  {["Bill No", "Token", "Date", "Customer", "Mobile", "Area", "Model", "Weight", "Employee"].map(h => (
                     <th key={h} style={TH}>{h}</th>
                   ))}
                 </tr>
@@ -371,7 +373,8 @@ export function PendingTab() {
                         background: i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)",
                         borderBottom: "1px solid var(--ord-divider)",
                       } as React.CSSProperties}>
-                      <td style={{ padding: "0 12px", height: "42px", color: "#c8960c", fontWeight: 700 }}>{order.tokenNo}</td>
+                      <td style={{ padding: "0 12px", height: "42px", color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{order.billNo}</td>
+                      <td style={{ padding: "0 12px", color: "#B8860B", fontWeight: 700 }}>{order.tokenNo}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.customer.phone}</td>
@@ -458,6 +461,16 @@ export function PendingTab() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* FIX 8: printable pending list */}
+      <PrintList
+        title="Pending Orders"
+        headers={["Token", "Customer", "Model", "Weight", "Employee"]}
+        rows={filteredOrders.map(o => [
+          o.tokenNo, o.customer.name, o.model?.name ?? "-",
+          `${o.weight.toFixed(3)}g`, o.employee?.name ?? "-",
+        ])}
+      />
     </div>
   );
 }

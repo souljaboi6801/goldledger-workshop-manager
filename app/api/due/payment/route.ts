@@ -7,6 +7,8 @@ const paymentSchema = z.object({
   customerId: z.string().min(1),
   amountPaid: z.number().positive(),
   notes: z.string().optional(),
+  // BUG 1: every payment must be tied to a specific order — no more general payments.
+  relatedOrderId: z.string().min(1),
 });
 
 export async function POST(req: NextRequest) {
@@ -16,7 +18,11 @@ export async function POST(req: NextRequest) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await req.json();
-    const { customerId, amountPaid, notes } = paymentSchema.parse(body);
+    // BUG 1: explicit guard so the client gets a clean message (not a Zod array).
+    if (!body?.relatedOrderId) {
+      return NextResponse.json({ error: "relatedOrderId is required" }, { status: 400 });
+    }
+    const { customerId, amountPaid, notes, relatedOrderId } = paymentSchema.parse(body);
 
     const customer = await prisma.customer.findUnique({ where: { id: customerId } });
     if (!customer) return NextResponse.json({ error: "Customer not found" }, { status: 404 });
@@ -27,7 +33,7 @@ export async function POST(req: NextRequest) {
 
     const [payment, updatedCustomer] = await prisma.$transaction([
       prisma.duePayment.create({
-        data: { customerId, previousDue, amountPaid, balanceDue, notes },
+        data: { customerId, previousDue, amountPaid, balanceDue, notes, relatedOrderId: relatedOrderId || null },
       }),
       prisma.customer.update({
         where: { id: customerId },

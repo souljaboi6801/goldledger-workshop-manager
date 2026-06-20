@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 import { useEffect, useRef, useState } from "react";
 import { ReceivingTab } from "./_components/receiving-tab";
 import { PendingTab } from "./_components/pending-tab";
+import { ProcessingTab } from "./_components/processing-tab";
 import { CompletedTab } from "./_components/completed-tab";
 import { DeliveryTab } from "./_components/delivery-tab";
 import { DueTab } from "./_components/due-tab";
@@ -13,6 +14,7 @@ import { HistoryTab } from "./_components/history-tab";
 const TABS = [
   { value: "receiving",  label: "Receiving" },
   { value: "pending",    label: "Pending" },
+  { value: "processing", label: "Processing" },
   { value: "completed",  label: "Completed" },
   { value: "delivery",   label: "Delivery" },
   { value: "due",        label: "Due" },
@@ -123,6 +125,7 @@ export default function OrdersPage() {
       <div key={activeTab} className="anim-fade" style={{ flex: 1, overflowY: "auto" }}>
         {activeTab === "receiving"  && <ReceivingTab />}
         {activeTab === "pending"    && <PendingTab />}
+        {activeTab === "processing" && <ProcessingTab />}
         {activeTab === "completed"  && <CompletedTab />}
         {activeTab === "delivery"   && <DeliveryTab />}
         {activeTab === "due"        && <DueTab />}

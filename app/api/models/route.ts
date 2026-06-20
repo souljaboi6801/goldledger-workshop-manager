@@ -4,10 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const modelSchema = z.object({
-  code: z.string().min(1),
   name: z.string().min(1),
-  karat: z.string().min(1),
-  makingChargePercent: z.number().min(0).max(100),
+  code: z.string().optional(),
+  karat: z.string().optional(),
+  makingChargePercent: z.number().min(0).max(100).optional(),
   weightRange: z.string().optional(),
 });
 

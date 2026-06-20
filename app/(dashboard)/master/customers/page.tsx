@@ -41,12 +41,23 @@ import { Input } from "@/components/ui/input";
 import { formatDate } from "@/lib/utils";
 import type { Customer, Order } from "@/types";
 
+function formatRelativeTime(date: string | Date): string {
+  const minutes = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+function isRecent(date: string | Date): boolean {
+  return (Date.now() - new Date(date).getTime()) / 3600000 < 24;
+}
+
 const customerSchema = z.object({
   name: z.string().min(1, "Name required"),
-  phone: z.string().min(10, "Valid phone required"),
+  phone: z.string().optional(),
   city: z.string().optional(),
-  idProofType: z.string().optional(),
-  idProofNumber: z.string().optional(),
   address: z.string().optional(),
 });
 
@@ -66,7 +77,7 @@ export default function CustomersPage() {
 
   const form = useForm<CustomerForm>({
     resolver: zodResolver(customerSchema),
-    defaultValues: { name: "", phone: "", city: "", idProofType: "", idProofNumber: "", address: "" },
+    defaultValues: { name: "", phone: "", city: "", address: "" },
   });
 
   const { data: customersData, isLoading } = useQuery({
@@ -150,18 +161,27 @@ export default function CustomersPage() {
 
   const handleSendAlert = async (customer: CustomerWithDue) => {
     if (!customer.totalDue) return;
+    // Soft warning to avoid duplicate reminders within 24h.
+    if (customer.lastWhatsAppAlertAt && isRecent(customer.lastWhatsAppAlertAt)) {
+      const ok = window.confirm(`This customer was already alerted ${formatRelativeTime(customer.lastWhatsAppAlertAt)} ago. Send another reminder anyway?`);
+      if (!ok) return;
+    }
     setSendingAlert(customer.id);
     try {
-      const res = await fetch("/api/whatsapp", {
+      // Use the tracking endpoint so lastWhatsAppAlertAt is recorded.
+      const res = await fetch("/api/whatsapp/send-alert", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: customer.phone, name: customer.name, amount: customer.totalDue }),
+        body: JSON.stringify({ customerId: customer.id }),
       });
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data.skipped) {
+        toast.error(`${customer.name} has no phone number on file`);
+      } else if (res.ok) {
         toast.success(`WhatsApp alert sent to ${customer.name}`);
+        queryClient.invalidateQueries({ queryKey: ["customers"] });
       } else {
-        const err = await res.json();
-        toast.error(err.error ?? "Failed to send");
+        toast.error(data.error ?? "Failed to send");
       }
     } finally {
       setSendingAlert(null);
@@ -170,7 +190,7 @@ export default function CustomersPage() {
 
   const openCreate = () => {
     setEditingCustomer(null);
-    form.reset({ name: "", phone: "", city: "", idProofType: "", idProofNumber: "", address: "" });
+    form.reset({ name: "", phone: "", city: "", address: "" });
     setDialogOpen(true);
   };
 
@@ -178,10 +198,8 @@ export default function CustomersPage() {
     setEditingCustomer(customer);
     form.reset({
       name: customer.name,
-      phone: customer.phone,
+      phone: customer.phone ?? "",
       city: customer.city ?? "",
-      idProofType: customer.idProofType ?? "",
-      idProofNumber: customer.idProofNumber ?? "",
       address: customer.address ?? "",
     });
     setDialogOpen(true);
@@ -196,8 +214,11 @@ export default function CustomersPage() {
   };
 
   const columns: ColumnDef<CustomerWithDue>[] = [
+    { accessorKey: "customerCode", header: "Customer ID", cell: ({ row }) => row.original.customerCode ?? "—" },
     { accessorKey: "name", header: "Name" },
-    { accessorKey: "phone", header: "Phone" },
+    { accessorKey: "phone", header: "Phone", cell: ({ row }) => row.original.phone
+        ? row.original.phone
+        : <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span> },
     { accessorKey: "city", header: "City", cell: ({ row }) => row.original.city ?? "—" },
     {
       accessorKey: "totalDue",
@@ -219,6 +240,20 @@ export default function CustomersPage() {
           }}>
             {text}
           </span>
+        );
+      },
+    },
+    {
+      id: "lastAlert",
+      header: "Last Alert",
+      cell: ({ row }) => {
+        const at = row.original.lastWhatsAppAlertAt;
+        return at ? (
+          <span style={{ fontSize: "11px", color: isRecent(at) ? "#d97706" : "#94a3b8", display: "inline-flex", alignItems: "center", gap: "4px", whiteSpace: "nowrap" }}>
+            <MessageSquare size={12} /> Alerted {formatRelativeTime(at)}
+          </span>
+        ) : (
+          <span style={{ fontSize: "11px", color: "#cbd5e1" }}>No alerts sent</span>
         );
       },
     },
@@ -325,8 +360,11 @@ export default function CustomersPage() {
                   name="phone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Phone *</FormLabel>
+                      <FormLabel>Phone</FormLabel>
                       <FormControl><Input {...field} type="tel" /></FormControl>
+                      <p style={{ color: "#94a3b8", fontSize: "11px", margin: "4px 0 0 0" }}>
+                        Optional — required for WhatsApp notifications
+                      </p>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -337,28 +375,6 @@ export default function CustomersPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>City</FormLabel>
-                      <FormControl><Input {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="idProofType"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>ID Proof Type</FormLabel>
-                      <FormControl><Input placeholder="Aadhar/PAN/Passport" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="idProofNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>ID Proof Number</FormLabel>
                       <FormControl><Input {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>

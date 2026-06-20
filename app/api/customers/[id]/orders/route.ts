@@ -20,7 +20,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       include: {
         model: { select: { name: true } },
         employee: { select: { name: true } },
-        customer: { select: { name: true, phone: true, city: true } },
+        customer: { select: { name: true, phone: true, city: true, customerCode: true, totalDue: true } },
+        // FIX 22: any payments linked to this order, for the bill's due history
+        duePayments: { select: { amountPaid: true, balanceDue: true, paidAt: true, notes: true }, orderBy: { paidAt: "asc" } },
       },
       orderBy: { createdAt: "desc" },
     });

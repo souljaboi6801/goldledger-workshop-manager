@@ -4,16 +4,37 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Loader2, Truck, Package, Search } from "lucide-react";
+import { Loader2, Truck, Package, Search, Printer, MessageSquare } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PrintList } from "@/components/print-area";
 
 interface Order {
-  id: string; tokenNo: number; recDate: string; contactNo: string;
+  id: string; tokenNo: number; billNo: string; recDate: string; contactNo: string;
   weight: number; finalWeight: number; finishedWeight: number | null;
   wastage: number; totalWeight: number | null; givenWeight: number | null;
-  orderBalance: number;
-  customer: { name: string; phone: string; city: string | null; };
+  orderBalance: number; expectedDelivery: string | null;
+  customer: { name: string; phone: string | null; city: string | null; };
   model: { name: string } | null;
+}
+
+/* Expected-delivery cell: red+Overdue if past, amber+Today if today, else grey */
+function ExpectedCell({ value }: { value: string | null }) {
+  if (!value) return <span style={{ color: "#94a3b8" }}>—</span>;
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return <span style={{ color: "#94a3b8" }}>—</span>;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const overdue = day.getTime() < today.getTime();
+  const isToday = day.getTime() === today.getTime();
+  const color = overdue ? "#dc2626" : isToday ? "#d97706" : "#64748b";
+  const text = d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  return (
+    <span style={{ color, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+      {text}
+      {overdue && <span style={{ background: "#fee2e2", color: "#dc2626", fontSize: "9px", fontWeight: 700, padding: "1px 6px", borderRadius: "10px" }}>Overdue</span>}
+      {isToday && <span style={{ background: "#fef3c7", color: "#92400e", fontSize: "9px", fontWeight: 700, padding: "1px 6px", borderRadius: "10px" }}>Today</span>}
+    </span>
+  );
 }
 
 const TH: React.CSSProperties = {
@@ -27,7 +48,7 @@ export function DeliveryTab() {
   const qc = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [givenWeights, setGivenWeights] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
 
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["orders", "completed"],
@@ -63,14 +84,49 @@ export function DeliveryTab() {
   const handleDeliver = async () => {
     const toDeliver = filteredOrders.filter(o => selected.has(o.id));
     if (!toDeliver.length) return;
+    setBusy(true);
     try {
+      // Given weight = original receiving weight (read-only, FIX 11)
       await Promise.all(toDeliver.map(o =>
-        deliverMutation.mutateAsync({ id: o.id, givenWeight: givenWeights[o.id] ? parseFloat(givenWeights[o.id]) : undefined })
+        deliverMutation.mutateAsync({ id: o.id, givenWeight: o.weight })
       ));
       qc.invalidateQueries({ queryKey: ["orders"] });
       toast.success(`${toDeliver.length} order(s) marked as Delivered`);
-      setSelected(new Set()); setGivenWeights({});
+      setSelected(new Set());
     } catch { toast.error("Some deliveries failed"); }
+    finally { setBusy(false); }
+  };
+
+  // FIX 16: deliver AND send a Tamil WhatsApp notification per order
+  const handleDeliverWithMessage = async () => {
+    const toDeliver = filteredOrders.filter(o => selected.has(o.id));
+    if (!toDeliver.length) return;
+    setBusy(true);
+    let delivered = 0, sent = 0;
+    const skipped: string[] = [];
+    try {
+      for (const o of toDeliver) {
+        await deliverMutation.mutateAsync({ id: o.id, givenWeight: o.weight });
+        delivered++;
+        toast.message(`Delivering and sending messages… ${delivered}/${toDeliver.length}`);
+        try {
+          const res = await fetch("/api/whatsapp/send-delivery", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ orderId: o.id }),
+          });
+          const data = await res.json();
+          if (data.skipped) skipped.push(o.customer.name);
+          else if (data.success) sent++;
+        } catch { /* WhatsApp failure must not block delivery */ }
+      }
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      let msg = `${delivered} order(s) delivered, ${sent} WhatsApp message(s) sent`;
+      if (skipped.length) msg += ` · Skipped (no phone): ${skipped.join(", ")}`;
+      toast.success(msg);
+      setSelected(new Set());
+    } catch { toast.error("Some deliveries failed"); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -140,7 +196,7 @@ export function DeliveryTab() {
                   <th style={{ ...TH, width: "40px", textAlign: "center" as const }}>
                     <Checkbox checked={selected.size === filteredOrders.length && filteredOrders.length > 0} onCheckedChange={toggleAll} />
                   </th>
-                  {["Order No", "Date", "Time", "Customer", "Mobile", "Area", "Model", "Finished Wg", "Wastage", "Total Wg", "Given Wg", "Balance"].map(h => (
+                  {["Bill No", "Token", "Date", "Time", "Customer", "Mobile", "Area", "Model", "Expected", "Finished Wg", "Wastage", "Total Wg", "Given Wg", "Balance"].map(h => (
                     <th key={h} style={TH}>{h}</th>
                   ))}
                 </tr>
@@ -165,26 +221,23 @@ export function DeliveryTab() {
                       <td style={{ padding: "0 12px", height: "42px", textAlign: "center" }}>
                         <Checkbox checked={isSel} onCheckedChange={() => toggle(order.id)} />
                       </td>
-                      <td style={{ padding: "0 12px", color: "#c8960c", fontWeight: 700 }}>{order.tokenNo}</td>
+                      <td style={{ padding: "0 12px", color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{order.billNo}</td>
+                      <td style={{ padding: "0 12px", color: "#B8860B", fontWeight: 700 }}>{order.tokenNo}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "HH:mm")}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.customer.phone}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>
+                        {order.customer.phone || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span>}
+                      </td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
+                      <td style={{ padding: "0 12px" }}><ExpectedCell value={order.expectedDelivery} /></td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.finishedWeight?.toFixed(3) ?? "—"}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.wastage.toFixed(3)}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.totalWeight?.toFixed(3) ?? "—"}</td>
-                      <td style={{ padding: "0 12px", width: "110px" }}>
-                        <input type="text" inputMode="decimal" placeholder="0.000"
-                          value={givenWeights[order.id] ?? ""}
-                          onChange={e => setGivenWeights(prev => ({ ...prev, [order.id]: e.target.value.replace(/[^0-9.]/g, "") }))}
-                          style={{
-                            height: "28px", width: "100%",
-                            border: "1px solid var(--ord-border)", borderRadius: "4px",
-                            background: "var(--ord-input-bg)", color: "var(--ord-text)",
-                            fontSize: "12px", padding: "0 6px", outline: "none",
-                          }} />
+                      {/* FIX 11: Given Weight is read-only = original weight from receiving */}
+                      <td style={{ padding: "0 12px", color: "#0f172a", fontWeight: 600 }}>
+                        {order.weight?.toFixed(3) ?? "0.000"}
                       </td>
                       <td style={{ padding: "0 12px", fontWeight: 600, color: balPos ? "#dc2626" : "#16a34a" }}>
                         {order.orderBalance.toFixed(3)}
@@ -199,27 +252,73 @@ export function DeliveryTab() {
 
         <div style={{
           background: "var(--ord-bg)", borderTop: "1px solid var(--ord-border)",
-          padding: "12px 20px", display: "flex", justifyContent: "flex-end",
+          padding: "12px 20px", display: "flex", justifyContent: "space-between",
         }}>
           <button
-            onClick={handleDeliver}
-            disabled={selected.size === 0 || deliverMutation.isPending}
+            onClick={() => setTimeout(() => window.print(), 100)}
             className="btn-lift"
             style={{
-              background: selected.size === 0 ? "#94a3b8" : "#2d6a9f",
-              color: "white", border: "none", height: "36px", padding: "0 24px",
-              borderRadius: "6px", fontSize: "13px", fontWeight: 600,
-              cursor: selected.size === 0 ? "not-allowed" : "pointer",
-              display: "flex", alignItems: "center", gap: "6px",
+              background: "var(--ord-card)", color: "#2d6a9f",
+              border: "1px solid #2d6a9f", height: "36px", padding: "0 16px",
+              borderRadius: "6px", fontSize: "13px", fontWeight: 500,
+              cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
             }}
-            onMouseOver={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#1e4f7a"; }}
-            onMouseOut={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#2d6a9f"; }}
+            onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
+            onMouseOut={(e) => (e.currentTarget.style.background = "var(--ord-card)")}
           >
-            {deliverMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Truck size={14} />}
-            DELIVER ({selected.size})
+            <Printer size={13} /> PRINT
           </button>
+          <div style={{ display: "flex", gap: "8px" }}>
+            {/* Plain deliver — no WhatsApp */}
+            <button
+              onClick={handleDeliver}
+              disabled={selected.size === 0 || busy}
+              className="btn-lift"
+              style={{
+                background: "white",
+                color: selected.size === 0 ? "#94a3b8" : "#2d6a9f",
+                border: `1px solid ${selected.size === 0 ? "#cbd5e1" : "#2d6a9f"}`,
+                height: "36px", padding: "0 18px",
+                borderRadius: "6px", fontSize: "13px", fontWeight: 600,
+                cursor: selected.size === 0 || busy ? "not-allowed" : "pointer",
+                display: "flex", alignItems: "center", gap: "6px",
+              }}
+            >
+              <Truck size={14} />
+              DELIVER ({selected.size})
+            </button>
+            {/* Deliver + Tamil WhatsApp notification */}
+            <button
+              onClick={handleDeliverWithMessage}
+              disabled={selected.size === 0 || busy}
+              className="btn-lift"
+              style={{
+                background: selected.size === 0 ? "#94a3b8" : "#2d6a9f",
+                color: "white", border: "none", height: "36px", padding: "0 20px",
+                borderRadius: "6px", fontSize: "13px", fontWeight: 600,
+                cursor: selected.size === 0 || busy ? "not-allowed" : "pointer",
+                display: "flex", alignItems: "center", gap: "6px",
+              }}
+              onMouseOver={(e) => { if (selected.size > 0 && !busy) e.currentTarget.style.background = "#1e4f7a"; }}
+              onMouseOut={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#2d6a9f"; }}
+            >
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <MessageSquare size={14} />}
+              SEND MESSAGE &amp; DELIVER ({selected.size})
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* FIX 8: printable delivery list */}
+      <PrintList
+        title="Orders Ready for Delivery"
+        headers={["Token", "Customer", "Model", "Finished Wt", "Total Wt", "Given Wt", "Balance"]}
+        rows={filteredOrders.map(o => [
+          o.tokenNo, o.customer.name, o.model?.name ?? "-",
+          o.finishedWeight?.toFixed(3) ?? "-", o.totalWeight?.toFixed(3) ?? "-",
+          `${o.weight.toFixed(3)}g`, o.orderBalance.toFixed(3),
+        ])}
+      />
     </div>
   );
 }

@@ -8,13 +8,15 @@ datasource db {
 
 model Customer {
   id            String       @id @default(cuid())
+  customerCode  String?      @unique @map("customer_code")
   name          String
-  phone         String       @unique
+  phone         String?      @unique
   city          String?
   idProofType   String?      @map("id_proof_type")
   idProofNumber String?      @map("id_proof_number")
   address       String?
   totalDue      Float        @default(0) @map("total_due")
+  lastWhatsAppAlertAt DateTime? @map("last_whatsapp_alert_at")
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @updatedAt @map("updated_at")
   orders        Order[]
@@ -25,10 +27,10 @@ model Customer {
 
 model Model {
   id                  String   @id @default(cuid())
-  code                String   @unique
+  code                String?  @unique
   name                String
-  karat               String
-  makingChargePercent Float    @map("making_charge_percent")
+  karat               String?
+  makingChargePercent Float    @default(0) @map("making_charge_percent")
   weightRange         String?  @map("weight_range")
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")
@@ -74,6 +76,9 @@ model Order {
   fullTouch        Float     @default(0) @map("full_touch")
   halfTouch        Float     @default(0) @map("half_touch")
   touchMode        String?   @default("half") @map("touch_mode")
+  touchValue       Float?    @default(0) @map("touch_value")
+  touchType        String?   @default("half") @map("touch_type")
+  customPurity     Float?    @map("custom_purity")
   length           Float     @default(0)
   lengthUnit       String    @default("INCH") @map("length_unit")
   clip             String?
@@ -89,28 +94,34 @@ model Order {
   givenWeight      Float?    @map("given_weight")
   orderBalance     Float     @default(0) @map("order_balance")
   status           String    @default("receiving")
+  processingConfirmed   Boolean   @default(false) @map("processing_confirmed")
+  processingConfirmedAt DateTime? @map("processing_confirmed_at")
+  goldReturnedImmediately Boolean @default(false) @map("gold_returned_immediately")
   isRework         Boolean   @default(false) @map("is_rework")
   remarks          String?
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  customer Customer  @relation(fields: [customerId], references: [id])
-  model    Model?    @relation(fields: [modelId], references: [id])
-  employee Employee? @relation(fields: [employeeId], references: [id])
+  customer    Customer     @relation(fields: [customerId], references: [id])
+  model       Model?       @relation(fields: [modelId], references: [id])
+  employee    Employee?    @relation(fields: [employeeId], references: [id])
+  duePayments DuePayment[] @relation("OrderDuePayments")
 
   @@map("orders")
 }
 
 model DuePayment {
-  id          String   @id @default(cuid())
-  customerId  String   @map("customer_id")
-  previousDue Float    @map("previous_due")
-  amountPaid  Float    @map("amount_paid")
-  balanceDue  Float    @map("balance_due")
-  notes       String?
-  paidAt      DateTime @default(now()) @map("paid_at")
+  id             String   @id @default(cuid())
+  customerId     String   @map("customer_id")
+  relatedOrderId String?  @map("related_order_id")
+  previousDue    Float    @map("previous_due")
+  amountPaid     Float    @map("amount_paid")
+  balanceDue     Float    @map("balance_due")
+  notes          String?
+  paidAt         DateTime @default(now()) @map("paid_at")
 
-  customer Customer @relation(fields: [customerId], references: [id])
+  customer     Customer @relation(fields: [customerId], references: [id])
+  relatedOrder Order?   @relation("OrderDuePayments", fields: [relatedOrderId], references: [id])
 
   @@map("due_payments")
 }

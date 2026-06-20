@@ -2,12 +2,12 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Receipt, Loader2 } from "lucide-react";
+import { Plus, Receipt, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
@@ -16,18 +16,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input, inputClassName } from "@/components/ui/input";
 import { DecimalInput } from "@/components/ui/decimal-input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PrintArea } from "@/components/print-area";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { EXPENSE_CATEGORIES } from "@/types";
 import type { Expense } from "@/types";
+import { format } from "date-fns";
 import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
 
 const expenseSchema = z.object({
@@ -36,14 +34,27 @@ const expenseSchema = z.object({
   note: z.string().optional(),
   date: z.string().optional(),
 });
-
 type ExpenseForm = z.infer<typeof expenseSchema>;
 
-const PIE_COLORS = ["#B8860B", "#DAA520", "#CD853F", "#D2691E", "#8B6914", "#F0A500"];
+interface ExpenseType { id: string; name: string; }
+
+const PIE_COLORS = ["#2d6a9f", "#B8860B", "#DAA520", "#CD853F", "#D2691E", "#8B6914", "#F0A500", "#4f93c4"];
+const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Perumal Jewellery";
+type View = "daily" | "monthly" | "yearly";
 
 export default function ExpensePage() {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [view, setView] = useState<View>("monthly");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [printing, setPrinting] = useState(false);
+
+  useEffect(() => {
+    const after = () => setPrinting(false);
+    window.addEventListener("afterprint", after);
+    return () => window.removeEventListener("afterprint", after);
+  }, []);
 
   const form = useForm<ExpenseForm>({
     resolver: zodResolver(expenseSchema),
@@ -58,6 +69,20 @@ export default function ExpensePage() {
     },
   });
 
+  const { data: expenseTypes = [] } = useQuery({
+    queryKey: ["expense-types"],
+    queryFn: async () => {
+      const res = await fetch("/api/expense-types");
+      return ((await res.json()).data ?? []) as ExpenseType[];
+    },
+  });
+
+  // Merge the built-in categories with any saved expense types for the combobox.
+  const categoryOptions = useMemo(() => {
+    const names = Array.from(new Set([...EXPENSE_CATEGORIES, ...expenseTypes.map((t) => t.name)]));
+    return names.map((n) => ({ value: n, label: n }));
+  }, [expenseTypes]);
+
   const createMutation = useMutation({
     mutationFn: async (data: ExpenseForm) => {
       const res = await fetch("/api/expenses", {
@@ -71,25 +96,115 @@ export default function ExpensePage() {
       queryClient.invalidateQueries({ queryKey: ["expenses"] });
       toast.success("Expense recorded");
       setDialogOpen(false);
-      form.reset();
+      form.reset({ category: "", amount: 0, note: "", date: new Date().toISOString().split("T")[0] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const categoryTotals = EXPENSE_CATEGORIES.map((cat) => ({
-    name: cat,
-    value: (expenses ?? []).filter((e) => e.category === cat).reduce((s, e) => s + e.amount, 0),
-  })).filter((c) => c.value > 0);
+  // PART 1: inline-create a new expense category from the entry form.
+  const handleCreateExpenseType = async (name: string, onChange: (v: string) => void) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    try {
+      const res = await fetch("/api/expense-types", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to create type");
+      onChange(trimmed);
+      queryClient.invalidateQueries({ queryKey: ["expense-types"] });
+      toast.success(`Category "${trimmed}" added`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to create type");
+    }
+  };
 
-  const totalExpenses = (expenses ?? []).reduce((s, e) => s + e.amount, 0);
+  /* ── Filtering (drives table, charts, and print together) ── */
+  const expensesAll = useMemo(() => expenses ?? [], [expenses]);
+  const filterActive = !!(fromDate || toDate);
+  const dateFiltered = useMemo(() => expensesAll.filter((e) => {
+    const d = new Date(e.date);
+    if (fromDate && d < new Date(fromDate)) return false;
+    if (toDate && d > new Date(`${toDate}T23:59:59.999`)) return false;
+    return true;
+  }), [expensesAll, fromDate, toDate]);
+  const chartSource = filterActive ? dateFiltered : expensesAll;
+
+  /* ── Chart aggregations (client-side) ── */
+  const dailyChart = useMemo(() => {
+    const map = new Map<string, number>();
+    chartSource.forEach((e) => {
+      const d = new Date(e.date);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      map.set(key, (map.get(key) ?? 0) + e.amount);
+    });
+    let entries = [...map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    if (!filterActive) entries = entries.slice(-30);
+    return entries.map(([k, v]) => ({ label: format(new Date(k), "dd MMM"), amount: v }));
+  }, [chartSource, filterActive]);
+
+  const monthlyChart = useMemo(() => {
+    if (!filterActive) {
+      const year = new Date().getFullYear();
+      const arr = Array.from({ length: 12 }, (_, i) => ({ label: format(new Date(year, i, 1), "MMM"), amount: 0 }));
+      chartSource.forEach((e) => { const d = new Date(e.date); if (d.getFullYear() === year) arr[d.getMonth()].amount += e.amount; });
+      return arr;
+    }
+    const map = new Map<string, number>();
+    chartSource.forEach((e) => {
+      const d = new Date(e.date);
+      map.set(`${d.getFullYear()}-${String(d.getMonth()).padStart(2, "0")}`, (map.get(`${d.getFullYear()}-${String(d.getMonth()).padStart(2, "0")}`) ?? 0) + e.amount);
+    });
+    return [...map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => {
+      const [y, m] = k.split("-");
+      return { label: format(new Date(+y, +m, 1), "MMM yy"), amount: v };
+    });
+  }, [chartSource, filterActive]);
+
+  const yearlyChart = useMemo(() => {
+    const map = new Map<number, number>();
+    chartSource.forEach((e) => { const y = new Date(e.date).getFullYear(); map.set(y, (map.get(y) ?? 0) + e.amount); });
+    let entries = [...map.entries()].sort((a, b) => a[0] - b[0]);
+    if (!filterActive) entries = entries.slice(-5);
+    return entries.map(([y, v]) => ({ label: String(y), amount: v }));
+  }, [chartSource, filterActive]);
+
+  const chartData = view === "daily" ? dailyChart : view === "monthly" ? monthlyChart : yearlyChart;
+  const chartTotal = chartData.reduce((s, d) => s + d.amount, 0);
+  const periodWord = view === "daily" ? "days" : view === "monthly" ? "months" : "years";
+  const nonEmptyPeriods = chartData.filter((d) => d.amount > 0).length || chartData.length;
+  const avg = nonEmptyPeriods ? chartTotal / nonEmptyPeriods : 0;
+
+  const categoryTotals = useMemo(() => {
+    const map = new Map<string, number>();
+    chartSource.forEach((e) => map.set(e.category, (map.get(e.category) ?? 0) + e.amount));
+    return [...map.entries()].map(([name, value]) => ({ name, value })).filter((c) => c.value > 0).sort((a, b) => b.value - a.value);
+  }, [chartSource]);
+
+  const printTotal = dateFiltered.reduce((s, e) => s + e.amount, 0);
+  const handlePrint = () => { setPrinting(true); setTimeout(() => window.print(), 120); };
 
   const columns: ColumnDef<Expense>[] = [
+    { accessorKey: "date", header: "Date", cell: ({ row }) => formatDate(row.original.date) },
     { accessorKey: "category", header: "Category" },
     { accessorKey: "amount", header: "Amount", cell: ({ row }) => formatCurrency(row.original.amount) },
     { accessorKey: "note", header: "Note", cell: ({ row }) => row.original.note ?? "—" },
-    { accessorKey: "date", header: "Date", cell: ({ row }) => formatDate(row.original.date) },
     { accessorKey: "createdBy", header: "By", cell: ({ row }) => row.original.createdBy ?? "—" },
   ];
+
+  const toggleBtn = (v: View, label: string) => (
+    <button key={v} type="button" onClick={() => setView(v)}
+      style={{
+        padding: "6px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer",
+        background: view === v ? "#2d6a9f" : "white",
+        color: view === v ? "white" : "#64748b",
+        border: "1px solid #e2e8f0", borderLeft: v === "daily" ? "1px solid #e2e8f0" : "none",
+        borderRadius: v === "daily" ? "6px 0 0 6px" : v === "yearly" ? "0 6px 6px 0" : "0",
+      }}>
+      {label}
+    </button>
+  );
 
   return (
     <div className="space-y-6">
@@ -108,36 +223,80 @@ export default function ExpensePage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader><CardTitle className="text-base">Total This Month</CardTitle></CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold text-[#2d6a9f]">{formatCurrency(totalExpenses)}</p>
-          </CardContent>
-        </Card>
+      {/* Spending chart with Daily / Monthly / Yearly toggle */}
+      <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "24px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
+          <h3 style={{ color: "#0f172a", fontSize: "15px", fontWeight: 600, margin: 0 }}>
+            Expense Spending{filterActive ? " (filtered range)" : ""}
+          </h3>
+          <div style={{ display: "flex" }}>
+            {toggleBtn("daily", "Daily")}
+            {toggleBtn("monthly", "Monthly")}
+            {toggleBtn("yearly", "Yearly")}
+          </div>
+        </div>
 
-        {categoryTotals.length > 0 && (
-          <Card>
-            <CardHeader><CardTitle className="text-base">Breakdown by Category</CardTitle></CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={200}>
-                <PieChart>
-                  <Pie data={categoryTotals} cx="50%" cy="50%" outerRadius={70} dataKey="value">
-                    {categoryTotals.map((_, i) => (
-                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(v) => formatCurrency(Number(v))} />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
+        {isLoading ? (
+          <div className="h-[280px] w-full animate-pulse bg-slate-100 rounded" />
+        ) : chartData.length === 0 ? (
+          <div style={{ height: "200px", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: "14px" }}>No expense data for this period</div>
+        ) : (
+          <>
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart data={chartData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} interval="preserveStartEnd" />
+                <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v) => `₹${Number(v).toLocaleString("en-IN")}`} />
+                <Tooltip formatter={(value) => [formatCurrency(Number(value)), "Spent"]} contentStyle={{ fontSize: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }} />
+                <Bar dataKey="amount" name="Spent" fill="#2d6a9f" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+            <p style={{ color: "#475569", fontSize: "13px", marginTop: "12px", textAlign: "center" }}>
+              <strong>Total:</strong> {formatCurrency(chartTotal)} across {chartData.length} {periodWord}
+              &nbsp;·&nbsp; <strong>Average:</strong> {formatCurrency(avg)} per {periodWord.slice(0, -1)}
+            </p>
+          </>
         )}
       </div>
 
-      <DataTable columns={columns} data={expenses ?? []} searchKey="category" isLoading={isLoading} />
+      {/* Category breakdown for the selected period */}
+      {categoryTotals.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Breakdown by Category{filterActive ? " (filtered range)" : ""}</CardTitle></CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={220}>
+              <PieChart>
+                <Pie data={categoryTotals} cx="50%" cy="50%" outerRadius={75} dataKey="value" nameKey="name">
+                  {categoryTotals.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
+                </Pie>
+                <Tooltip formatter={(v) => formatCurrency(Number(v))} />
+                <Legend wrapperStyle={{ fontSize: "12px" }} />
+              </PieChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
 
+      {/* Date range filter + print (drives table + charts) */}
+      <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+        <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="w-40" title="From date" />
+        <span style={{ color: "#94a3b8" }}>–</span>
+        <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="w-40" title="To date" />
+        {filterActive && (
+          <button type="button" onClick={() => { setFromDate(""); setToDate(""); }}
+            style={{ fontSize: "12px", color: "#2d6a9f", background: "none", border: "none", textDecoration: "underline", cursor: "pointer" }}>
+            Clear Filter
+          </button>
+        )}
+        <button type="button" onClick={handlePrint} disabled={dateFiltered.length === 0}
+          style={{ marginLeft: "auto", background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: dateFiltered.length === 0 ? "not-allowed" : "pointer", opacity: dateFiltered.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          <Printer size={15} /> Print All Expenses
+        </button>
+      </div>
+
+      <DataTable columns={columns} data={dateFiltered} searchKey="category" searchPlaceholder="Search by category..." isLoading={isLoading} />
+
+      {/* Add Expense dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>Add Expense</DialogTitle></DialogHeader>
@@ -146,12 +305,17 @@ export default function ExpensePage() {
               <FormField control={form.control} name="category" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Category *</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl><SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger></FormControl>
-                    <SelectContent>
-                      {EXPENSE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <FormControl>
+                    <Combobox
+                      options={categoryOptions}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      placeholder="Select or type a category..."
+                      searchPlaceholder="Search or type new..."
+                      emptyMessage="Type a name to create it"
+                      onCreateNew={(name) => handleCreateExpenseType(name, field.onChange)}
+                    />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
@@ -159,12 +323,7 @@ export default function ExpensePage() {
                 <FormItem>
                   <FormLabel>Amount (₹) *</FormLabel>
                   <FormControl>
-                    <DecimalInput
-                      className={inputClassName}
-                      placeholder="0"
-                      value={field.value}
-                      onChange={(n) => field.onChange(n)}
-                    />
+                    <DecimalInput className={inputClassName} placeholder="0" value={field.value} onChange={(n) => field.onChange(n)} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -194,6 +353,40 @@ export default function ExpensePage() {
           </Form>
         </DialogContent>
       </Dialog>
+
+      {/* Print source */}
+      <PrintArea active={printing}>
+        {printing && (
+          <div style={{ color: "#000" }}>
+            <h2 style={{ textAlign: "center", margin: 0, fontSize: "18px" }}>{SHOP_NAME} — Expense Report</h2>
+            <p style={{ textAlign: "center", fontSize: "12px", color: "#666", margin: "4px 0 16px" }}>
+              Period: {fromDate || "start"} to {toDate || "today"} · Generated on {new Date().toLocaleDateString("en-IN")}
+            </p>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ borderBottom: "2px solid #000" }}>
+                  <th style={{ textAlign: "left", padding: "6px", fontSize: "12px" }}>Date</th>
+                  <th style={{ textAlign: "left", padding: "6px", fontSize: "12px" }}>Category</th>
+                  <th style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>Amount</th>
+                  <th style={{ textAlign: "left", padding: "6px", fontSize: "12px" }}>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dateFiltered.map((e) => (
+                  <tr key={e.id} style={{ borderBottom: "1px solid #ccc" }}>
+                    <td style={{ padding: "6px", fontSize: "12px" }}>{formatDate(e.date)}</td>
+                    <td style={{ padding: "6px", fontSize: "12px" }}>{e.category}</td>
+                    <td style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>{formatCurrency(e.amount)}</td>
+                    <td style={{ padding: "6px", fontSize: "12px" }}>{e.note ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p style={{ marginTop: "14px", fontSize: "13px", fontWeight: 700 }}>Total: {formatCurrency(printTotal)}</p>
+            <p style={{ marginTop: "2px", fontSize: "11px", textAlign: "right" }}>{dateFiltered.length} record(s)</p>
+          </div>
+        )}
+      </PrintArea>
     </div>
   );
 }

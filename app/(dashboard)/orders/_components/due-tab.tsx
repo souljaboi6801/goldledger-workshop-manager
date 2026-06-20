@@ -1,20 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Loader2, RotateCcw, ArrowUp, ArrowDown, MessageSquare } from "lucide-react";
+import { Loader2, RotateCcw, ArrowUp, MessageSquare } from "lucide-react";
 import { Combobox } from "@/components/ui/combobox";
 import { DecimalInput } from "@/components/ui/decimal-input";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 import { WhatsAppPreviewDialog } from "@/components/whatsapp-preview-dialog";
+import { useDueFormStore } from "@/lib/stores/due-form-store";
 
-interface Customer { id: string; name: string; phone: string; city: string | null; totalDue: number; }
+interface Customer { id: string; name: string; phone: string; city: string | null; totalDue: number; lastWhatsAppAlertAt?: string | null; }
+
+function relTime(date: string): string {
+  const minutes = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.floor(hours / 24)}d`;
+}
+function alertedRecently(date?: string | null): boolean {
+  return !!date && (Date.now() - new Date(date).getTime()) / 3600000 < 24;
+}
 interface DuePayment { id: string; paidAt: string; previousDue: number; amountPaid: number; balanceDue: number; notes: string | null; }
+interface CustDueOrder { id: string; tokenNo: number; billNo: string; status: string; orderBalance: number; duePayments?: { amountPaid: number }[]; }
 
 const lbl: React.CSSProperties = {
   display: "block", fontSize: "12px", fontWeight: 500,
@@ -103,18 +117,23 @@ export function DueTab() {
     },
   });
 
-  // FIX 5: include both positive (customer owes) and negative (shop owes) dues
+  // FIX 2: dropdown manages BOTH directions (customer owes shop, or shop owes customer);
+  // the red summary card still reflects only customers who owe the shop.
   const dueCustomers = allCustomers.filter(c => c.totalDue !== 0);
-  // FIX 2: split totals
-  const oweCustomers     = allCustomers.filter(c => c.totalDue > 0);
-  const shopOwesCustomers = allCustomers.filter(c => c.totalDue < 0);
+  const oweCustomers = allCustomers.filter(c => c.totalDue > 0);
   const oweTotal  = oweCustomers.reduce((s, c) => s + c.totalDue, 0);
-  const shopTotal = shopOwesCustomers.reduce((s, c) => s + Math.abs(c.totalDue), 0);
 
+  /* FIX 10: restore in-progress payment form across tab switches (session-only) */
+  const persistedRef = useRef(useDueFormStore.getState());
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { customerId: "", amountPaid: 0, notes: "" },
+    defaultValues: (persistedRef.current.values as FormValues) ?? { customerId: "", amountPaid: 0, notes: "" },
   });
+
+  useEffect(() => {
+    const sub = form.watch((v) => useDueFormStore.getState().setValues(v as Record<string, unknown>));
+    return () => sub.unsubscribe();
+  }, [form]);
 
   const customerId = useWatch({ control: form.control, name: "customerId" });
   const amountPaid = useWatch({ control: form.control, name: "amountPaid" });
@@ -123,6 +142,37 @@ export function DueTab() {
   const currentDue  = selectedCustomer?.totalDue ?? 0;
   // Negative balance means the shop owes the customer.
   const balanceDue  = currentDue - (amountPaid || 0);
+
+  // BUG 1: which specific order this payment is applied to — now MANDATORY.
+  const [applyToOrderId, setApplyToOrderId] = useState("");
+  const [orderError, setOrderError] = useState(false);
+  const { data: custOrders = [] } = useQuery({
+    queryKey: ["customer-due-orders", customerId],
+    queryFn: async () => {
+      if (!customerId) return [] as CustDueOrder[];
+      const res = await fetch(`/api/customers/${customerId}/orders`);
+      const json = await res.json();
+      return (Array.isArray(json) ? json : json.data ?? []) as CustDueOrder[];
+    },
+    enabled: !!customerId,
+  });
+  const outstandingOrders = custOrders
+    .filter((o) => ["completed", "delivered"].includes(o.status) && o.orderBalance !== 0)
+    .map((o) => ({
+      id: o.id, tokenNo: o.tokenNo, billNo: o.billNo,
+      remaining: o.orderBalance - (o.duePayments ?? []).reduce((s, p) => s + p.amountPaid, 0),
+    }))
+    .filter((o) => Math.abs(o.remaining) > 0.0005);
+
+  // BUG 1: auto-select when exactly one outstanding order; force a choice otherwise.
+  useEffect(() => {
+    setOrderError(false);
+    if (outstandingOrders.length === 1) setApplyToOrderId(outstandingOrders[0].id);
+    else setApplyToOrderId("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customerId, custOrders]);
+
+  const canSubmit = !!customerId && !!applyToOrderId && !!amountPaid;
 
   const { data: paymentHistory = [], isLoading: histLoading } = useQuery({
     queryKey: ["due-payments", customerId],
@@ -139,7 +189,7 @@ export function DueTab() {
       const res = await fetch("/api/due/payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, relatedOrderId: applyToOrderId || null }),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
       return (await res.json()) as { newTotalDue: number };
@@ -160,6 +210,8 @@ export function DueTab() {
       // show the refreshed totalDue from the customers query.
       form.setValue("amountPaid", 0);
       form.setValue("notes", "");
+      setApplyToOrderId("");
+      qc.invalidateQueries({ queryKey: ["customer-due-orders", customerId] });
       toast.success(`Payment recorded. New balance: ${(res?.newTotalDue ?? 0).toFixed(3)}`);
     },
     onError: (e: Error) => toast.error(e.message),
@@ -171,6 +223,13 @@ export function DueTab() {
   const [previewLoading, setPreviewLoading] = useState(false);
 
   const openPreview = async () => {
+    // Soft warning to avoid duplicate reminders within 24h (admin can still proceed).
+    if (alertedRecently(selectedCustomer?.lastWhatsAppAlertAt)) {
+      const ok = window.confirm(
+        `This customer was already alerted ${relTime(selectedCustomer!.lastWhatsAppAlertAt!)} ago. Send another reminder anyway?`
+      );
+      if (!ok) return;
+    }
     setPreviewMsg("");
     setPreviewLoading(true);
     setPreviewOpen(true);
@@ -202,6 +261,7 @@ export function DueTab() {
     },
     onSuccess: () => {
       setPreviewOpen(false);
+      qc.invalidateQueries({ queryKey: ["customers"] });
       toast.success(`WhatsApp alert sent to ${selectedCustomer?.name ?? "customer"}`);
     },
     onError: (e: Error) => toast.error(e.message),
@@ -213,43 +273,22 @@ export function DueTab() {
       display: "flex", flexDirection: "column", gap: "16px",
     }}>
 
-      {/* ── FIX 2: Split Outstanding Banner ── */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-        {/* Customers owe shop */}
-        <div className="anim-slide-left" style={{
-          background: "#dc2626", borderRadius: "10px", padding: "20px 24px",
-          position: "relative", opacity: oweTotal > 0 ? 1 : 0.6,
-        }}>
-          <ArrowUp size={24} style={{ position: "absolute", top: "16px", right: "20px", color: "#ffffff" }} />
-          <p style={{
-            color: "rgba(255,255,255,0.75)", fontSize: "11px", fontWeight: 700,
-            letterSpacing: "0.1em", margin: 0,
-          }}>CUSTOMERS OWE SHOP</p>
-          <p style={{ color: "#ffffff", fontSize: "32px", fontWeight: 800, lineHeight: 1.1, margin: "8px 0 4px 0" }}>
-            {oweTotal.toFixed(3)}
-          </p>
-          <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "12px", margin: 0 }}>
-            {oweTotal > 0 ? `across ${oweCustomers.length} customer${oweCustomers.length !== 1 ? "s" : ""}` : "All clear"}
-          </p>
-        </div>
-
-        {/* Shop owes customers */}
-        <div className="anim-slide-right" style={{
-          background: "#2563aa", borderRadius: "10px", padding: "20px 24px",
-          position: "relative", opacity: shopTotal > 0 ? 1 : 0.6,
-        }}>
-          <ArrowDown size={24} style={{ position: "absolute", top: "16px", right: "20px", color: "#ffffff" }} />
-          <p style={{
-            color: "rgba(255,255,255,0.75)", fontSize: "11px", fontWeight: 700,
-            letterSpacing: "0.1em", margin: 0,
-          }}>SHOP OWES CUSTOMERS</p>
-          <p style={{ color: "#ffffff", fontSize: "32px", fontWeight: 800, lineHeight: 1.1, margin: "8px 0 4px 0" }}>
-            {shopTotal.toFixed(3)}
-          </p>
-          <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "12px", margin: 0 }}>
-            {shopTotal > 0 ? `across ${shopOwesCustomers.length} customer${shopOwesCustomers.length !== 1 ? "s" : ""}` : "All clear"}
-          </p>
-        </div>
+      {/* ── FIX 12: Outstanding banner — customers owe shop (full width) ── */}
+      <div className="anim-slide-left" style={{
+        background: "#dc2626", borderRadius: "10px", padding: "20px 24px",
+        position: "relative", opacity: oweTotal > 0 ? 1 : 0.6,
+      }}>
+        <ArrowUp size={24} style={{ position: "absolute", top: "16px", right: "20px", color: "#ffffff" }} />
+        <p style={{
+          color: "rgba(255,255,255,0.75)", fontSize: "11px", fontWeight: 700,
+          letterSpacing: "0.1em", margin: 0,
+        }}>CUSTOMERS OWE SHOP</p>
+        <p style={{ color: "#ffffff", fontSize: "32px", fontWeight: 800, lineHeight: 1.1, margin: "8px 0 4px 0" }}>
+          {oweTotal.toFixed(3)}
+        </p>
+        <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "12px", margin: 0 }}>
+          {oweTotal > 0 ? `across ${oweCustomers.length} customer${oweCustomers.length !== 1 ? "s" : ""}` : "All clear"}
+        </p>
       </div>
 
       {/* Two-column: form + history */}
@@ -282,7 +321,9 @@ export function DueTab() {
                         options={dueCustomers.map(c => ({
                           value: c.id,
                           label: `${c.name}${c.city ? ` — ${c.city}` : ""}`,
-                          rightLabel: `${c.totalDue > 0 ? "↑" : "↓"} ${Math.abs(c.totalDue).toFixed(3)}g`,
+                          rightLabel: c.totalDue > 0
+                            ? `↑ ${c.totalDue.toFixed(3)}g owed to shop`
+                            : `↓ ${Math.abs(c.totalDue).toFixed(3)}g due from shop`,
                           rightColor: c.totalDue > 0 ? "#dc2626" : "#2563aa",
                         }))}
                         value={field.value}
@@ -340,6 +381,37 @@ export function DueTab() {
                   </FormItem>
                 )} />
 
+                {/* BUG 1: apply payment to a specific order — now REQUIRED (no general payment) */}
+                {customerId && (
+                  <div>
+                    <label style={lbl}>Apply payment to order *</label>
+                    {outstandingOrders.length === 0 ? (
+                      <p style={{ fontSize: "12px", color: "#94a3b8", margin: "2px 0 0" }}>
+                        No outstanding orders to apply this payment to.
+                      </p>
+                    ) : (
+                      <select
+                        required
+                        value={applyToOrderId}
+                        onChange={(e) => { setApplyToOrderId(e.target.value); setOrderError(false); }}
+                        style={{ ...inp, cursor: "pointer", appearance: "auto", transition: "none" }}
+                      >
+                        <option value="">— Select an order —</option>
+                        {outstandingOrders.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            Token #{o.tokenNo} — Bill {o.billNo} (Balance: {o.remaining.toFixed(3)}g)
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {orderError && (
+                      <p style={{ color: "#dc2626", fontSize: "12px", margin: "4px 0 0" }}>
+                        Please select which order this payment applies to
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <label style={lbl}>Balance Due</label>
                   <DueBox value={balanceDue} selected={!!customerId} />
@@ -357,25 +429,28 @@ export function DueTab() {
 
                 <div style={{ display: "flex", gap: "8px", paddingTop: "12px", borderTop: "1px solid var(--ord-border)" }}>
                   <button
-                    disabled={!customerId || paymentMutation.isPending}
-                    onClick={form.handleSubmit(v => paymentMutation.mutate(v))}
+                    disabled={!canSubmit || paymentMutation.isPending}
+                    onClick={form.handleSubmit(v => {
+                      if (!applyToOrderId) { setOrderError(true); return; }
+                      paymentMutation.mutate(v);
+                    })}
                     className="btn-lift"
                     style={{
                       flex: 1,
-                      background: !customerId ? "#94a3b8" : "#2d6a9f",
+                      background: !canSubmit ? "#94a3b8" : "#2d6a9f",
                       color: "white", border: "none", height: "36px",
                       borderRadius: "6px", fontSize: "13px", fontWeight: 600,
-                      cursor: !customerId ? "not-allowed" : "pointer",
+                      cursor: !canSubmit ? "not-allowed" : "pointer",
                       display: "flex", alignItems: "center", justifyContent: "center", gap: "6px",
                     }}
-                    onMouseOver={(e) => { if (customerId) e.currentTarget.style.background = "#1e4f7a"; }}
-                    onMouseOut={(e) => { if (customerId) e.currentTarget.style.background = "#2d6a9f"; }}
+                    onMouseOver={(e) => { if (canSubmit) e.currentTarget.style.background = "#1e4f7a"; }}
+                    onMouseOut={(e) => { if (canSubmit) e.currentTarget.style.background = "#2d6a9f"; }}
                   >
                     {paymentMutation.isPending && <Loader2 size={14} className="animate-spin" />}
                     UPDATE
                   </button>
                   <button
-                    onClick={() => form.reset({ customerId: "", amountPaid: 0, notes: "" })}
+                    onClick={() => { form.reset({ customerId: "", amountPaid: 0, notes: "" }); setApplyToOrderId(""); setOrderError(false); }}
                     className="btn-lift"
                     style={{
                       background: "var(--ord-card)", color: "var(--ord-text-secondary)",

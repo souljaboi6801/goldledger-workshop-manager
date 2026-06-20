@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { sendReceivingConfirmation, type ReceivingItem } from "@/lib/whatsapp";
 
 const itemSchema = z.object({
   modelId: z.string().optional().nullable(),
@@ -9,6 +10,9 @@ const itemSchema = z.object({
   fineness: z.number().min(0).default(0),
   halfTouch: z.number().min(0).default(0),
   fullTouch: z.number().min(0).default(0),
+  touchValue: z.number().min(0).default(0),
+  touchType: z.string().default("half"),
+  customPurity: z.number().nullable().default(null),
   length: z.number().min(0).default(0),
   lengthUnit: z.string().default("INCH"),
   clip: z.string().optional().default(""),
@@ -17,13 +21,15 @@ const itemSchema = z.object({
   wastage: z.number().min(0).default(0),
   makingCharges: z.number().min(0).default(0),
   phoneOrder: z.boolean().default(false),
+  remarks: z.string().optional().default(""),
 });
 
 const bulkSchema = z.object({
   customerId: z.string().min(1),
   tokenNo: z.number().int().positive(),
   billNo: z.string().min(1),
-  contactNo: z.string().min(1),
+  // Optional — customers may have no phone (phone field is nullable). Empty → "".
+  contactNo: z.string().optional().default(""),
   recDate: z.string().optional().nullable(),
   expectedDelivery: z.string().optional().nullable(),
   items: z.array(itemSchema).min(1, "At least one item is required"),
@@ -61,7 +67,10 @@ export async function POST(req: NextRequest) {
             fineness: item.fineness,
             halfTouch: item.halfTouch,
             fullTouch: item.fullTouch,
-            touchMode: item.halfTouch > 0 ? "half" : item.fullTouch > 0 ? "full" : null,
+            touchMode: item.touchType === "full" ? "full" : item.touchType === "half" ? "half" : null,
+            touchValue: item.touchValue,
+            touchType: item.touchType,
+            customPurity: item.customPurity,
             length: item.length,
             lengthUnit: item.lengthUnit,
             clip: item.clip,
@@ -70,6 +79,7 @@ export async function POST(req: NextRequest) {
             wastage: item.wastage,
             makingCharges: item.makingCharges,
             phoneOrder: item.phoneOrder,
+            remarks: item.remarks || null,
             expectedDelivery: exp,
             status: "pending",
           },
@@ -77,7 +87,35 @@ export async function POST(req: NextRequest) {
       )
     );
 
-    return NextResponse.json({ success: true, count: createdOrders.length, orders: createdOrders });
+    // FIX 17: auto WhatsApp receiving confirmation (non-blocking — order is saved regardless)
+    let whatsapp: "sent" | "skipped" | "failed" = "skipped";
+    try {
+      const customer = await prisma.customer.findUnique({ where: { id: customerId } });
+      if (customer?.phone) {
+        const modelIds = items.map((i) => i.modelId).filter(Boolean) as string[];
+        const models = modelIds.length
+          ? await prisma.model.findMany({ where: { id: { in: modelIds } }, select: { id: true, name: true } })
+          : [];
+        const nameOf = (id: string | null | undefined) => models.find((m) => m.id === id)?.name ?? "—";
+        const waItems: ReceivingItem[] = items.map((i) => ({
+          modelName: nameOf(i.modelId),
+          fineness: i.fineness, touchType: i.touchType, touchValue: i.touchValue,
+          weight: i.weight, length: i.length, lengthUnit: i.lengthUnit,
+          clip: i.clip ?? "", seal: i.seal ?? "",
+          finalWeight: i.finalWeight, wastage: i.wastage, makingCharges: i.makingCharges,
+        }));
+        const res = await sendReceivingConfirmation(
+          customer.phone, customer.name, billNo, tokenNo, waItems,
+          expectedDelivery ?? null,
+        );
+        whatsapp = res.success ? "sent" : "failed";
+      }
+    } catch (e) {
+      console.error("Receiving confirmation send failed:", e);
+      whatsapp = "failed";
+    }
+
+    return NextResponse.json({ success: true, count: createdOrders.length, orders: createdOrders, whatsapp });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ success: false, error: error.issues }, { status: 400 });

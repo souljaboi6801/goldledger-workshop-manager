@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,9 +11,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
 import { DecimalInput } from "@/components/ui/decimal-input";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
+import { useCompletedFormStore } from "@/lib/stores/completed-form-store";
 
 interface Order {
-  id: string; tokenNo: number; weight: number; finalWeight: number; contactNo: string;
+  id: string; tokenNo: number; billNo: string; weight: number; finalWeight: number; wastage: number; contactNo: string;
+  finishedWeight: number | null; totalWeight: number | null; orderBalance: number;
   customerId: string;
   customer: { id: string; name: string; phone: string; city: string | null; totalDue: number; };
   model: { name: string } | null;
@@ -53,66 +56,97 @@ type FormValues = z.infer<typeof schema>;
 export function CompletedTab() {
   const qc = useQueryClient();
 
+  /* FIX 10: only orders confirmed in the Processing tab reach the Completed queue */
   const { data: processingOrders = [], isLoading } = useQuery({
-    queryKey: ["orders", "processing"],
+    queryKey: ["orders", "processing", "confirmed"],
     queryFn: async () => {
-      const res = await fetch("/api/orders/processing");
+      const res = await fetch("/api/orders/processing?confirmed=true");
       if (!res.ok) throw new Error("Failed to fetch processing orders");
       return ((await res.json()).data ?? []) as Order[];
     },
   });
 
+  /* FIX 10: restore in-progress form across tab switches (session-only) */
+  const persistedRef = useRef(useCompletedFormStore.getState());
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { orderId: "", finishedWeight: 0, wastage: 0, isRework: false },
+    defaultValues: (persistedRef.current.values as FormValues) ?? { orderId: "", finishedWeight: 0, wastage: 0, isRework: false },
   });
 
-  const orderId        = useWatch({ control: form.control, name: "orderId" });
+  useEffect(() => {
+    const sub = form.watch((v) => useCompletedFormStore.getState().setValues(v as Record<string, unknown>));
+    return () => sub.unsubscribe();
+  }, [form]);
+
+  const groupKey       = useWatch({ control: form.control, name: "orderId" });
   const finishedWeight = useWatch({ control: form.control, name: "finishedWeight" });
   const wastage        = useWatch({ control: form.control, name: "wastage" });
 
-  const selected    = processingOrders.find(o => o.id === orderId);
-  const totalWeight = finishedWeight + wastage;
-  // Balance is measured against the original (touch-derived) Weight, NOT the
-  // Final Weight received. Final Weight stays visible as reference only.
-  const balance     = totalWeight - (selected?.weight ?? 0);
-  const customerDue = selected?.customer.totalDue ?? 0;   // + customer owes, - shop owes
+  // PART 4: consolidate multi-item bills — group processing orders by billNo + tokenNo
+  // so the dropdown and form show ONE consolidated entry per bill (one gold batch).
+  const groups = useMemo(() => {
+    const map = new Map<string, { key: string; billNo: string; tokenNo: number; customer: Order["customer"]; items: Order[] }>();
+    for (const o of processingOrders) {
+      const key = `${o.billNo}-${o.tokenNo}`;
+      if (!map.has(key)) map.set(key, { key, billNo: o.billNo, tokenNo: o.tokenNo, customer: o.customer, items: [] });
+      map.get(key)!.items.push(o);
+    }
+    return [...map.values()];
+  }, [processingOrders]);
 
+  const selectedGroup    = groups.find(g => g.key === groupKey);
+  // Weight (Original) is identical across items (locked at receiving), so take the first.
+  const weightOriginal   = selectedGroup?.items[0]?.weight ?? 0;
+  const totalFinalWeight = selectedGroup?.items.reduce((s, it) => s + it.finalWeight, 0) ?? 0;
+  const totalWeight = finishedWeight + wastage;
+  // Balance is measured against the original (touch-derived) Weight.
+  const balance     = totalWeight - weightOriginal;
+  const customerDue = selectedGroup?.customer.totalDue ?? 0;   // + customer owes, - shop owes
+
+  // FIX 2: shop-owes-customer gold returned on the spot at delivery
+  const [goldReturnedAtDelivery, setGoldReturnedAtDelivery] = useState(false);
+
+  type BatchPayload = { billNo: string; tokenNo: number; finishedWeight: number; wastage: number; isRework: boolean; goldReturnedImmediately: boolean };
   const completeMutation = useMutation({
-    mutationFn: async (data: FormValues) => {
-      const res = await fetch(`/api/orders/${data.orderId}/complete`, {
+    mutationFn: async (data: BatchPayload) => {
+      const res = await fetch(`/api/orders/complete-batch`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          finishedWeight: data.finishedWeight,
-          wastage: data.wastage,
-          isRework: data.isRework,
-        }),
+        body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
-      return (await res.json()) as { newTotalDue?: number };
+      return (await res.json()) as { newTotalDue?: number; count?: number };
     },
     onSuccess: (res, vars) => {
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["customers"] });
       const newDue = res?.newTotalDue ?? 0;
+      const n = res?.count ?? 1;
+      const itemLabel = `${n} item${n === 1 ? "" : "s"}`;
       if (vars.isRework) {
-        toast.success("Sent back to Pending (Rework)");
+        toast.success(`Sent back to Pending (Rework) — ${itemLabel}`);
+      } else if (vars.goldReturnedImmediately) {
+        toast.success(`Completed ${itemLabel}. Excess gold returned at delivery — no due added`);
       } else if (newDue < 0) {
-        toast.success(`Order completed. Shop owes ${Math.abs(newDue).toFixed(3)}g`);
+        toast.success(`Completed ${itemLabel}. Shop owes ${Math.abs(newDue).toFixed(3)}g`);
       } else {
-        toast.success(`Order completed. Customer due: ${newDue.toFixed(3)}g`);
+        toast.success(`Completed ${itemLabel}. Customer due: ${newDue.toFixed(3)}g`);
       }
       form.reset({ orderId: "", finishedWeight: 0, wastage: 0, isRework: false });
+      setGoldReturnedAtDelivery(false);
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  // Reset weights when a different token is picked.
+  // When a token is picked, pre-fill from the batch's SAVED data (first item carries
+  // the consolidated completion figures). Both stay editable.
   const handleTokenChange = (v: string) => {
+    const grp = groups.find(g => g.key === v);
+    const first = grp?.items[0];
     form.setValue("orderId", v);
-    form.setValue("finishedWeight", 0);
-    form.setValue("wastage", 0);
+    form.setValue("finishedWeight", first?.finishedWeight ?? 0);
+    form.setValue("wastage", first?.wastage ?? 0);
+    setGoldReturnedAtDelivery(false);
   };
 
   return (
@@ -142,15 +176,15 @@ export function CompletedTab() {
             <Form {...form}>
               <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
 
-                {/* Token selector */}
+                {/* Token selector — one consolidated entry per bill/token (multi-item) */}
                 <FormField control={form.control} name="orderId" render={({ field }) => (
                   <FormItem>
                     <label style={lbl}>Token No *</label>
                     <FormControl>
                       <Combobox
-                        options={processingOrders.map(o => ({
-                          value: o.id,
-                          label: `${o.tokenNo} — ${o.customer.name}${o.customer.city ? ` — ${o.customer.city}` : ""}`,
+                        options={groups.map(g => ({
+                          value: g.key,
+                          label: `Bill ${g.billNo} - Token ${g.tokenNo} — ${g.customer.name}${g.customer.city ? ` — ${g.customer.city}` : ""} (${g.items.length} item${g.items.length === 1 ? "" : "s"})`,
                         }))}
                         value={field.value}
                         onValueChange={handleTokenChange}
@@ -165,18 +199,40 @@ export function CompletedTab() {
                 {/* Auto-filled */}
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                   <div><label style={lbl}>Name</label>
-                    <input readOnly style={inpRo} value={selected?.customer.name ?? ""} /></div>
+                    <input readOnly style={inpRo} value={selectedGroup?.customer.name ?? ""} /></div>
                   <div><label style={lbl}>Contact No</label>
-                    <input readOnly style={inpRo} value={selected?.customer.phone ?? ""} /></div>
+                    <input readOnly style={inpRo} value={selectedGroup?.customer.phone ?? ""} /></div>
                   <div><label style={lbl}>Area</label>
-                    <input readOnly style={inpRo} value={selected?.customer.city ?? ""} /></div>
-                  <div><label style={lbl}>Model</label>
-                    <input readOnly style={inpRo} value={selected?.model?.name ?? ""} /></div>
+                    <input readOnly style={inpRo} value={selectedGroup?.customer.city ?? ""} /></div>
+                  <div><label style={lbl}>Items</label>
+                    <input readOnly style={inpRo} value={selectedGroup ? `${selectedGroup.items.length} item${selectedGroup.items.length === 1 ? "" : "s"}` : ""} /></div>
                   <div><label style={lbl}>Weight (Original)</label>
-                    <input readOnly style={inpRo} value={selected?.weight.toFixed(3) ?? "0.000"} /></div>
+                    <input readOnly style={inpRo} value={selectedGroup ? weightOriginal.toFixed(3) : "0.000"} /></div>
                   <div><label style={lbl}>Final Weight (Recv)</label>
-                    <input readOnly style={inpRo} value={selected?.finalWeight.toFixed(3) ?? "0.000"} /></div>
+                    <input readOnly style={inpRo} value={selectedGroup ? totalFinalWeight.toFixed(3) : "0.000"} /></div>
                 </div>
+
+                {/* PART 4: breakdown of items included in this consolidated order */}
+                {selectedGroup && selectedGroup.items.length > 0 && (
+                  <div style={{
+                    background: "var(--ord-bg)", border: "1px solid var(--ord-border)",
+                    borderRadius: "8px", padding: "12px 14px",
+                  }}>
+                    <p style={{ fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", color: "#2d6a9f", margin: "0 0 8px 0" }}>
+                      ITEMS IN THIS ORDER
+                    </p>
+                    {selectedGroup.items.map((it, i) => (
+                      <div key={it.id} style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--ord-text-secondary)", padding: "2px 0" }}>
+                        <span>{i + 1}. {it.model?.name ?? "—"}</span>
+                        <span>Final Wt: {it.finalWeight.toFixed(3)}g</span>
+                      </div>
+                    ))}
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", fontWeight: 700, color: "var(--ord-text)", borderTop: "1px solid var(--ord-border)", marginTop: "6px", paddingTop: "6px" }}>
+                      <span>Combined Final Weight:</span>
+                      <span>{totalFinalWeight.toFixed(3)}g</span>
+                    </div>
+                  </div>
+                )}
 
                 {/* Manual inputs */}
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
@@ -200,6 +256,11 @@ export function CompletedTab() {
                           value={field.value}
                           onChange={(n) => field.onChange(n)} />
                       </FormControl>
+                      {selectedGroup && (
+                        <p style={{ color: "#94a3b8", fontSize: "11px", margin: "4px 0 0 0" }}>
+                          Pre-filled from receiving: {(selectedGroup.items[0]?.wastage ?? 0).toFixed(3)}g (editable)
+                        </p>
+                      )}
                     </FormItem>
                   )} />
 
@@ -238,8 +299,30 @@ export function CompletedTab() {
                   </div>
                 </div>
 
+                {/* FIX 2: shop owes customer — option to clear on the spot at delivery */}
+                {selectedGroup && balance < 0 && (
+                  <div style={{
+                    background: "#eff6ff", border: "1px solid #bfdbfe",
+                    borderLeft: "4px solid #2563aa", borderRadius: "6px",
+                    padding: "12px 16px", marginTop: "10px",
+                  }}>
+                    <p style={{ color: "#1e40af", fontSize: "13px", fontWeight: 600, margin: "0 0 8px 0" }}>
+                      Shop owes customer: {Math.abs(balance).toFixed(3)}g
+                    </p>
+                    <label style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: "pointer" }}>
+                      <Checkbox checked={goldReturnedAtDelivery} onCheckedChange={(c) => setGoldReturnedAtDelivery(!!c)} />
+                      <span style={{ color: "#1e40af", fontSize: "13px" }}>
+                        Returned to customer at delivery
+                        <span style={{ display: "block", color: "#3b6fb0", fontSize: "11px" }}>
+                          (this clears the due automatically)
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                )}
+
                 {/* SCENARIO A — customer owes the shop: warn only, no input */}
-                {selected && customerDue > 0 && (
+                {selectedGroup && customerDue > 0 && (
                   <div style={{
                     background: "#fef9c3", border: "1px solid #fde047",
                     borderLeft: "4px solid #d97706", borderRadius: "6px",
@@ -286,25 +369,35 @@ export function CompletedTab() {
                   borderTop: "1px solid var(--ord-border)",
                 }}>
                   <button
-                    disabled={!orderId || completeMutation.isPending}
-                    onClick={form.handleSubmit(v => completeMutation.mutate(v))}
+                    disabled={!groupKey || completeMutation.isPending}
+                    onClick={form.handleSubmit(v => {
+                      if (!selectedGroup) return;
+                      completeMutation.mutate({
+                        billNo: selectedGroup.billNo,
+                        tokenNo: selectedGroup.tokenNo,
+                        finishedWeight: v.finishedWeight,
+                        wastage: v.wastage,
+                        isRework: v.isRework,
+                        goldReturnedImmediately: goldReturnedAtDelivery && balance < 0,
+                      });
+                    })}
                     className="btn-lift"
                     style={{
-                      background: !orderId ? "#94a3b8" : "#2d6a9f",
+                      background: !groupKey ? "#94a3b8" : "#2d6a9f",
                       color: "white", border: "none", height: "36px",
                       padding: "0 18px", borderRadius: "6px",
                       fontSize: "13px", fontWeight: 600,
-                      cursor: !orderId ? "not-allowed" : "pointer",
+                      cursor: !groupKey ? "not-allowed" : "pointer",
                       display: "flex", alignItems: "center", gap: "6px",
                     }}
-                    onMouseOver={(e) => { if (orderId) e.currentTarget.style.background = "#1e4f7a"; }}
-                    onMouseOut={(e) => { if (orderId) e.currentTarget.style.background = "#2d6a9f"; }}
+                    onMouseOver={(e) => { if (groupKey) e.currentTarget.style.background = "#1e4f7a"; }}
+                    onMouseOut={(e) => { if (groupKey) e.currentTarget.style.background = "#2d6a9f"; }}
                   >
                     {completeMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                     SAVE
                   </button>
                   <button
-                    onClick={() => form.reset({ orderId: "", finishedWeight: 0, wastage: 0, isRework: false })}
+                    onClick={() => { form.reset({ orderId: "", finishedWeight: 0, wastage: 0, isRework: false }); setGoldReturnedAtDelivery(false); }}
                     className="btn-lift"
                     style={{
                       background: "var(--ord-card)", color: "var(--ord-text-secondary)",

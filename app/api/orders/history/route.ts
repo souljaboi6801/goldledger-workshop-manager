@@ -38,9 +38,11 @@ export async function GET(req: NextRequest) {
     const orders = await prisma.order.findMany({
       where,
       include: {
-        customer: { select: { id: true, name: true, city: true, phone: true } },
+        customer: { select: { id: true, name: true, city: true, phone: true, customerCode: true, totalDue: true } },
         model: { select: { id: true, name: true } },
         employee: { select: { id: true, name: true } },
+        // FIX 22: payments linked to this order for the bill's due history
+        duePayments: { select: { amountPaid: true, balanceDue: true, paidAt: true, notes: true }, orderBy: { paidAt: "asc" } },
       },
       orderBy: { createdAt: "desc" },
     });

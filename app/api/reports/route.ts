@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
                 updatedAt: { gte: start, lte: end },
                 status: { in: ["completed", "delivered"] },
               },
-              _sum: { makingCharges: true },
+              _sum: { makingCharges: true, orderBalance: true },
             }),
             prisma.expense.aggregate({
               where: { date: { gte: start, lte: end } },
@@ -42,6 +42,8 @@ export async function GET(req: NextRequest) {
             month: new Date(year, m).toLocaleString("en-IN", { month: "short" }),
             revenue: orders._sum?.makingCharges ?? 0,
             expense: expenses._sum?.amount ?? 0,
+            // FIX 20: net due (grams) created from completed orders this month
+            due: orders._sum?.orderBalance ?? 0,
           };
         })
       );
@@ -101,7 +103,10 @@ export async function GET(req: NextRequest) {
 
     const orders = await prisma.order.findMany({
       where,
-      include: { customer: true, model: true, employee: true },
+      include: {
+        customer: true, model: true, employee: true,
+        duePayments: { select: { amountPaid: true, balanceDue: true, paidAt: true, notes: true }, orderBy: { paidAt: "asc" } },
+      },
       orderBy: { recDate: "desc" },
     });
 

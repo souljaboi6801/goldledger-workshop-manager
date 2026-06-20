@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Eye, Printer, Search, Download, Package } from "lucide-react";
+import { Eye, Printer, Search, Download, Package, ChevronRight, ChevronDown } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-
-const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Gold Jewellery";
+import { OrderBill, type BillOrder } from "@/components/order-bill";
+import { PrintArea } from "@/components/print-area";
+import { PrintOrderTable, PRINT_COLUMNS } from "@/components/print-order-table";
+import { groupOrdersByBill } from "@/lib/group-orders-by-bill";
 
 interface HistoryOrder {
   id: string; tokenNo: number; billNo: string; recDate: string; createdAt: string;
@@ -16,9 +18,11 @@ interface HistoryOrder {
   finishedWeight: number | null; wastage: number; totalWeight: number | null;
   orderBalance: number; makingCharges: number; length: number; lengthUnit: string;
   seal: string | null; expectedDelivery: string | null; status: string;
-  customer: { id: string; name: string; city: string | null; phone: string };
+  fineness: number; touchType: string | null; touchValue: number | null; customPurity: number | null;
+  customer: { id: string; name: string; city: string | null; phone: string | null };
   model: { id: string; name: string } | null;
   employee: { id: string; name: string } | null;
+  duePayments?: { amountPaid: number; balanceDue: number; paidAt: string; notes: string | null }[];
 }
 
 const TH: React.CSSProperties = {
@@ -45,29 +49,19 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-/* ── Bill receipt rows ── */
-const billLabel: React.CSSProperties = { color: "#64748b", fontSize: "13px" };
-const billValue: React.CSSProperties = { color: "#0f172a", fontSize: "13px", fontWeight: 500 };
-const sectionLabel: React.CSSProperties = {
-  fontSize: "10px", fontWeight: 700, color: "#94a3b8",
-  letterSpacing: "0.1em", textTransform: "uppercase", margin: "0 0 8px 0",
-};
-const divider: React.CSSProperties = { borderTop: "1px dashed #e2e8f0", margin: "14px 0" };
-
-function BillRow({ label, value, valueStyle }: { label: string; value: React.ReactNode; valueStyle?: React.CSSProperties }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-      <span style={billLabel}>{label}</span>
-      <span style={{ ...billValue, ...valueStyle }}>{value}</span>
-    </div>
-  );
-}
-
 export function HistoryTab() {
   const [search, setSearch] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [detail, setDetail] = useState<HistoryOrder | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [printingAll, setPrintingAll] = useState(false);
+  useEffect(() => {
+    const after = () => setPrintingAll(false);
+    window.addEventListener("afterprint", after);
+    return () => window.removeEventListener("afterprint", after);
+  }, []);
+  const handlePrintAll = () => { setPrintingAll(true); setTimeout(() => window.print(), 120); };
 
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["orders", "history", search, from, to],
@@ -81,6 +75,15 @@ export function HistoryTab() {
       return ((await res.json()).data ?? []) as HistoryOrder[];
     },
   });
+
+  // One row per bill (multi-item orders collapse into a single group).
+  const groups = useMemo(() => groupOrdersByBill(orders), [orders]);
+  const toggle = (key: string) =>
+    setExpanded((prev) => {
+      const n = new Set(prev);
+      if (n.has(key)) n.delete(key); else n.add(key);
+      return n;
+    });
 
   const exportCSV = () => {
     const headers = [
@@ -146,6 +149,16 @@ export function HistoryTab() {
               }}>
               <Download size={14} /> Export CSV
             </button>
+            <button onClick={handlePrintAll} disabled={orders.length === 0}
+              style={{
+                display: "inline-flex", alignItems: "center", gap: "6px", height: "32px",
+                padding: "0 12px", borderRadius: "6px", border: "1px solid #2d6a9f",
+                background: "var(--ord-card)", color: "#2d6a9f", fontSize: "12px",
+                fontWeight: 600, cursor: orders.length === 0 ? "not-allowed" : "pointer",
+                opacity: orders.length === 0 ? 0.6 : 1,
+              }}>
+              <Printer size={14} /> Print All History
+            </button>
           </div>
         </div>
 
@@ -172,46 +185,82 @@ export function HistoryTab() {
                 </tr>
               </thead>
               <tbody>
-                {orders.map((o, i) => (
-                  <tr key={o.id}
-                    onClick={() => setDetail(o)}
-                    className="anim-row"
-                    style={{
-                      ["--row-index" as string]: i,
-                      background: i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)",
-                      borderBottom: "1px solid var(--ord-divider)", cursor: "pointer",
-                    } as React.CSSProperties}
-                    onMouseOver={(e) => { e.currentTarget.style.background = "var(--ord-row-hover)"; }}
-                    onMouseOut={(e) => { e.currentTarget.style.background = i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)"; }}
-                  >
-                    <td style={{ ...td, height: "42px", color: "#c8960c", fontWeight: 700 }}>{o.tokenNo}</td>
-                    <td style={td}>{o.billNo}</td>
-                    <td style={td}>{format(new Date(o.recDate), "dd/MM/yy")}</td>
-                    <td style={{ ...td, color: "var(--ord-text)", fontWeight: 500 }}>{o.customer.name}</td>
-                    <td style={{ ...td, color: "var(--ord-text-muted)" }}>{o.customer.city ?? "—"}</td>
-                    <td style={td}>{o.model?.name ?? "—"}</td>
-                    <td style={td}>{o.weight.toFixed(3)}</td>
-                    <td style={td}>{o.finalWeight.toFixed(3)}</td>
-                    <td style={td}>{o.finishedWeight?.toFixed(3) ?? "—"}</td>
-                    <td style={td}>{o.wastage.toFixed(3)}</td>
-                    <td style={td}>{o.totalWeight?.toFixed(3) ?? "—"}</td>
-                    <td style={{ ...td, color: balColor(o.orderBalance), fontWeight: 700 }}>{o.orderBalance.toFixed(3)}</td>
-                    <td style={td}><StatusBadge status={o.status} /></td>
-                    <td style={td}>{o.employee?.name ?? "—"}</td>
-                    <td style={{ ...td, textAlign: "center" }}>
-                      <div style={{ display: "inline-flex", gap: "4px" }}>
-                        <button onClick={(e) => { e.stopPropagation(); setDetail(o); }} title="View bill"
-                          style={{ width: "28px", height: "28px", borderRadius: "4px", border: "none", background: "transparent", color: "#2d6a9f", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-                          <Eye size={15} />
-                        </button>
-                        <button onClick={(e) => { e.stopPropagation(); setDetail(o); setTimeout(() => window.print(), 150); }} title="Print bill"
-                          style={{ width: "28px", height: "28px", borderRadius: "4px", border: "none", background: "transparent", color: "#64748b", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-                          <Printer size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {groups.map((grp, i) => {
+                  const p = grp.primary;
+                  const multi = grp.items.length > 1;
+                  const finalSum = grp.items.reduce((s, it) => s + it.finalWeight, 0);
+                  const isOpen = expanded.has(grp.key);
+                  return (
+                    <Fragment key={grp.key}>
+                      <tr
+                        onClick={() => setDetail(p)}
+                        className="anim-row"
+                        style={{
+                          ["--row-index" as string]: i,
+                          background: i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)",
+                          borderBottom: "1px solid var(--ord-divider)", cursor: "pointer",
+                        } as React.CSSProperties}
+                        onMouseOver={(e) => { e.currentTarget.style.background = "var(--ord-row-hover)"; }}
+                        onMouseOut={(e) => { e.currentTarget.style.background = i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)"; }}
+                      >
+                        <td style={{ ...td, height: "42px", color: "#c8960c", fontWeight: 700 }}>{grp.tokenNo}</td>
+                        <td style={td}>{grp.billNo}</td>
+                        <td style={td}>{format(new Date(p.recDate), "dd/MM/yy")}</td>
+                        <td style={{ ...td, color: "var(--ord-text)", fontWeight: 500 }}>{p.customer.name}</td>
+                        <td style={{ ...td, color: "var(--ord-text-muted)" }}>{p.customer.city ?? "—"}</td>
+                        <td style={td}>
+                          {p.model?.name ?? "—"}{multi ? ` +${grp.items.length - 1} more` : ""}
+                          {multi && (
+                            <span style={{
+                              marginLeft: "6px", background: "#e8f4fd", color: "#2d6a9f",
+                              fontSize: "10px", fontWeight: 700, padding: "1px 7px", borderRadius: "10px",
+                            }}>
+                              {grp.items.length} items
+                            </span>
+                          )}
+                        </td>
+                        <td style={td}>{p.weight.toFixed(3)}</td>
+                        <td style={td}>{finalSum.toFixed(3)}</td>
+                        <td style={td}>{p.finishedWeight?.toFixed(3) ?? "—"}</td>
+                        <td style={td}>{p.wastage.toFixed(3)}</td>
+                        <td style={td}>{p.totalWeight?.toFixed(3) ?? "—"}</td>
+                        <td style={{ ...td, color: balColor(p.orderBalance), fontWeight: 700 }}>{p.orderBalance.toFixed(3)}</td>
+                        <td style={td}><StatusBadge status={p.status} /></td>
+                        <td style={td}>{p.employee?.name ?? "—"}</td>
+                        <td style={{ ...td, textAlign: "center" }}>
+                          <div style={{ display: "inline-flex", gap: "4px" }}>
+                            {multi && (
+                              <button onClick={(e) => { e.stopPropagation(); toggle(grp.key); }} title={isOpen ? "Collapse items" : "Expand items"}
+                                style={{ width: "28px", height: "28px", borderRadius: "4px", border: "none", background: "transparent", color: "#64748b", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                                {isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                              </button>
+                            )}
+                            <button onClick={(e) => { e.stopPropagation(); setDetail(p); }} title="View bill"
+                              style={{ width: "28px", height: "28px", borderRadius: "4px", border: "none", background: "transparent", color: "#2d6a9f", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                              <Eye size={15} />
+                            </button>
+                            <button onClick={(e) => { e.stopPropagation(); setDetail(p); setTimeout(() => window.print(), 150); }} title="Print bill"
+                              style={{ width: "28px", height: "28px", borderRadius: "4px", border: "none", background: "transparent", color: "#64748b", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                              <Printer size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                      {multi && isOpen && grp.items.map((it) => (
+                        <tr key={it.id} style={{ background: "var(--ord-bg)", borderBottom: "1px solid var(--ord-divider)" }}>
+                          <td style={td} />
+                          <td style={td} />
+                          <td style={td} colSpan={4}>
+                            <span style={{ color: "#94a3b8", marginRight: "6px" }}>↳</span>{it.model?.name ?? "—"}
+                          </td>
+                          <td style={td}>{it.weight.toFixed(3)}</td>
+                          <td style={td}>{it.finalWeight.toFixed(3)}</td>
+                          <td style={td} colSpan={7} />
+                        </tr>
+                      ))}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -226,55 +275,10 @@ export function HistoryTab() {
           </DialogHeader>
 
           {detail && (
-            <div id="print-bill" style={{ background: "white", padding: "8px 4px" }}>
-              <p style={{ fontSize: "18px", fontWeight: 700, textAlign: "center", color: "#1e3a5f", margin: 0 }}>
-                {SHOP_NAME}
-              </p>
-              <p style={{ fontSize: "12px", textAlign: "center", color: "#64748b", margin: "2px 0 0 0" }}>
-                Gold Jewellery Shop
-              </p>
-
-              <div style={divider} />
-              <div style={{ display: "flex", justifyContent: "space-between" }}>
-                <BillRow label="Token:" value={String(detail.tokenNo).padStart(3, "0")} />
-                <BillRow label="Bill:" value={detail.billNo} />
+            <div style={{ maxHeight: "70vh", overflowY: "auto" }}>
+              <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px" }}>
+                <OrderBill items={orders.filter((o) => o.billNo === detail.billNo && o.tokenNo === detail.tokenNo) as unknown as BillOrder[]} />
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between" }}>
-                <BillRow label="Date:" value={format(new Date(detail.recDate), "dd MMM yyyy")} />
-                <BillRow label="Time:" value={format(new Date(detail.recDate), "HH:mm:ss")} />
-              </div>
-
-              <div style={divider} />
-              <p style={sectionLabel}>Customer Details</p>
-              <BillRow label="Name:" value={detail.customer.name} />
-              <BillRow label="Contact:" value={detail.customer.phone} />
-              <BillRow label="Area:" value={detail.customer.city ?? "—"} />
-
-              <div style={divider} />
-              <p style={sectionLabel}>Order Details</p>
-              <BillRow label="Model:" value={detail.model?.name ?? "—"} />
-              <BillRow label="Karat/Seal:" value={detail.seal ?? "—"} />
-              <BillRow label="Length:" value={`${detail.length.toFixed(2)} ${detail.lengthUnit}`} />
-
-              <div style={divider} />
-              <p style={sectionLabel}>Weight Details</p>
-              <BillRow label="Weight Given:" value={`${detail.weight.toFixed(3)} g`} />
-              <BillRow label="Final Weight:" value={`${detail.finalWeight.toFixed(3)} g`} />
-              <BillRow label="Finished Weight:" value={`${(detail.finishedWeight ?? 0).toFixed(3)} g`} />
-              <BillRow label="Wastage:" value={`${detail.wastage.toFixed(3)} g`} />
-              <BillRow label="Total Weight:" value={`${(detail.totalWeight ?? 0).toFixed(3)} g`} />
-              <BillRow label="Balance:" value={`${detail.orderBalance.toFixed(3)} g`}
-                valueStyle={{ color: balColor(detail.orderBalance), fontWeight: 700 }} />
-
-              <div style={divider} />
-              <BillRow label="Making Charges:" value={`₹${detail.makingCharges.toLocaleString("en-IN")}`} />
-              <BillRow label="Employee:" value={detail.employee?.name ?? "—"} />
-
-              <div style={divider} />
-              <BillRow label="Status:" value={`${detail.status === "completed" ? "✓ Completed" : "✓ Delivered"}`} />
-              {detail.expectedDelivery && (
-                <BillRow label="Expected Delivery:" value={format(new Date(detail.expectedDelivery), "dd MMM yyyy")} />
-              )}
             </div>
           )}
 
@@ -290,6 +294,20 @@ export function HistoryTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Print source for the bill (revealed by @media print) */}
+      {detail && <PrintArea active={!printingAll}><OrderBill items={orders.filter((o) => o.billNo === detail.billNo && o.tokenNo === detail.tokenNo) as unknown as BillOrder[]} /></PrintArea>}
+
+      {/* Print All History — same consolidated multi-item table format as Reports tabs */}
+      <PrintArea active={printingAll}>
+        {printingAll && (
+          <PrintOrderTable
+            title="Order History"
+            orders={orders as unknown as (BillOrder & { id: string })[]}
+            columns={PRINT_COLUMNS.history}
+          />
+        )}
+      </PrintArea>
     </div>
   );
 }

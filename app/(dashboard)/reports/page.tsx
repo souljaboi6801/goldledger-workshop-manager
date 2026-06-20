@@ -2,101 +2,25 @@
 
 export const dynamic = "force-dynamic";
 
-import React, { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { FileText, Download, TrendingUp, Users, Package, Truck, ChevronDown, Search, Eye, Printer, Pencil, Loader2 } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import {
+  FileText, Users, Package, Truck, ChevronDown, ChevronRight, Search, Eye, Printer,
+  IndianRupee, Inbox, Clock, Cog, CheckCircle,
+} from "lucide-react";
+import { groupOrdersByBill } from "@/lib/group-orders-by-bill";
+import { getOrderCurrentDue } from "@/lib/order-due";
+import { CustomerOrdersPrintSection, EmployeeOrdersPrintSection } from "@/components/customer-orders-print";
+import { PrintOrderTable, PRINT_COLUMNS, type PrintCol } from "@/components/print-order-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DataTable } from "@/components/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatCurrency, formatDate } from "@/lib/utils";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, Legend,
-} from "recharts";
-import { ColumnDef } from "@tanstack/react-table";
+import { formatDate } from "@/lib/utils";
+import { OrderBill, type BillOrder } from "@/components/order-bill";
+import { PrintArea } from "@/components/print-area";
 
-/* Order report row mirrors the real Prisma Order fields (FIX 2). */
-interface ReportOrder {
-  id: string;
-  tokenNo: number;
-  customer?: { name: string; phone: string } | null;
-  model?: { name: string } | null;
-  employee?: { name: string } | null;
-  fineness: number;
-  weight: number;
-  makingCharges: number;
-  orderBalance: number;
-  wastage: number;
-  status: string;
-  recDate: string | null;
-  createdAt: string | null;
-}
-
-/* Soft due badge: red = customer owes, blue = shop owes, green = clear. */
-function DueBadge({ value }: { value: number }) {
-  if (value > 0) return <span style={{ color: "#dc2626", fontWeight: 600 }}>↑ {value.toFixed(3)}g</span>;
-  if (value < 0) return <span style={{ color: "#2563aa", fontWeight: 600 }}>↓ {Math.abs(value).toFixed(3)}g</span>;
-  return <span style={{ color: "#16a34a", fontWeight: 600 }}>✓ Clear</span>;
-}
-
-function exportToCSV(data: Record<string, unknown>[], filename: string) {
-  if (!data.length) return;
-  const headers = Object.keys(data[0]);
-  const csv = [
-    headers.join(","),
-    ...data.map((row) =>
-      headers.map((h) => JSON.stringify(row[h] ?? "")).join(",")
-    ),
-  ].join("\n");
-  const blob = new Blob([csv], { type: "text/csv" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${filename}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-/* ─── Customers report row + expandable order history (FIX 4) ─────── */
-interface CustomerRow {
-  customerId: string;
-  _count?: { id: number };
-  customer?: { id: string; name: string; phone: string; totalDue: number };
-}
-
-interface CustomerOrder {
-  id: string;
-  tokenNo: number;
-  billNo: string;
-  recDate: string | null;
-  weight: number;
-  finalWeight: number;
-  finishedWeight: number | null;
-  totalWeight: number | null;
-  wastage: number;
-  makingCharges: number;
-  balance: number;
-  seal: string | null;
-  length: number;
-  lengthUnit: string | null;
-  status: string;
-  model: { name: string } | null;
-  employee: { name: string } | null;
-  customer: { name: string; phone: string; city: string | null } | null;
-}
-
-function billTime(d: string | null): string {
-  if (!d) return "—";
-  const dt = new Date(d);
-  if (isNaN(dt.getTime())) return "—";
-  return dt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
-}
+type ReportRow = BillOrder & { id: string };
 
 const orderBadge: Record<string, { bg: string; color: string; label: string }> = {
   receiving:  { bg: "#dbeafe", color: "#1e40af", label: "Receiving" },
@@ -104,376 +28,115 @@ const orderBadge: Record<string, { bg: string; color: string; label: string }> =
   processing: { bg: "#ede9fe", color: "#5b21b6", label: "Processing" },
   completed:  { bg: "#dcfce7", color: "#14532d", label: "Completed" },
   delivered:  { bg: "#f1f5f9", color: "#475569", label: "Delivered" },
-  delivery:   { bg: "#fef9c3", color: "#854d0e", label: "Delivery" },
-  due:        { bg: "#fee2e2", color: "#991b1b", label: "Due" },
   rework:     { bg: "#fee2e2", color: "#991b1b", label: "Rework" },
 };
 
 function MiniStatus({ status }: { status: string }) {
   const s = orderBadge[status] ?? { bg: "#f1f5f9", color: "#475569", label: status };
   return (
-    <span style={{
-      background: s.bg, color: s.color, fontSize: "10px", fontWeight: 700,
-      padding: "2px 8px", borderRadius: "20px", whiteSpace: "nowrap",
-    }}>{s.label}</span>
+    <span style={{ background: s.bg, color: s.color, fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "20px", whiteSpace: "nowrap" }}>
+      {s.label}
+    </span>
   );
 }
 
-/* ─── Bill (View / Print / PDF) ──────────────────────────────────── */
-function BillRow({ label, value, valueColor, valueWeight = 600 }: {
-  label: string; value: string; valueColor?: string; valueWeight?: number;
+/* ─── Shared search + date-range filter bar ──────────────────────── */
+function filterByDateAndName(o: ReportRow, search: string, from: string, to: string): boolean {
+  if (search.trim() && !(o.customer?.name ?? "").toLowerCase().includes(search.trim().toLowerCase())) return false;
+  const d = o.recDate ? new Date(o.recDate) : null;
+  if (from && d && d < new Date(from)) return false;
+  if (to && d && d > new Date(`${to}T23:59:59.999`)) return false;
+  return true;
+}
+
+function FilterBar({ search, setSearch, from, setFrom, to, setTo, rightSlot }: {
+  search: string; setSearch: (v: string) => void;
+  from: string; setFrom: (v: string) => void;
+  to: string; setTo: (v: string) => void;
+  rightSlot?: React.ReactNode;
 }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "2px 0" }}>
-      <span style={{ color: "#64748b", fontSize: "12px" }}>{label}</span>
-      <span style={{ color: valueColor ?? "#0f172a", fontSize: "12px", fontWeight: valueWeight, textAlign: "right" }}>{value}</span>
-    </div>
-  );
-}
-
-function BillContent({ order }: { order: CustomerOrder }) {
-  const bal = order.balance ?? 0;
-  const balColor = bal > 0 ? "#dc2626" : bal < 0 ? "#2563aa" : "#16a34a";
-  const finished = order.finishedWeight ?? 0;
-  const wastage = order.wastage ?? 0;
-  const total = order.totalWeight ?? finished + wastage;
-  const statusLabel = orderBadge[order.status]?.label ?? order.status;
-  const divider = <div style={{ borderTop: "1px dashed #e2e8f0", margin: "12px 0" }} />;
-  const section = (t: string) => (
-    <p style={{
-      margin: "0 0 6px 0", fontSize: "11px", fontWeight: 700,
-      letterSpacing: "0.08em", color: "#1e3a5f", textTransform: "uppercase",
-    }}>{t}</p>
-  );
-
-  return (
-    <div style={{
-      fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace",
-      background: "#ffffff", padding: "20px", color: "#0f172a",
-    }}>
-      <div style={{ textAlign: "center" }}>
-        <div style={{ fontSize: "18px", fontWeight: 700, color: "#1e3a5f", letterSpacing: "0.04em" }}>
-          PERUMAL JEWELLERY
-        </div>
-        <div style={{ fontSize: "12px", color: "#64748b" }}>Gold &amp; Diamond Jewellers</div>
+    <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ position: "relative", width: "280px", maxWidth: "100%" }}>
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by customer name..." className="pl-9" />
       </div>
-      {divider}
-      <BillRow label="Token No" value={String(order.tokenNo).padStart(3, "0")} />
-      <BillRow label="Bill" value={order.billNo} />
-      <BillRow label="Date" value={formatDate(order.recDate)} />
-      <BillRow label="Time" value={billTime(order.recDate)} />
-      {divider}
-      {section("Customer")}
-      <BillRow label="Name" value={order.customer?.name ?? "—"} />
-      <BillRow label="Phone" value={order.customer?.phone ?? "—"} />
-      <BillRow label="Area" value={order.customer?.city ?? "—"} />
-      {divider}
-      {section("Order Details")}
-      <BillRow label="Model" value={order.model?.name ?? "—"} />
-      <BillRow label="Seal" value={order.seal ?? "—"} />
-      <BillRow label="Length" value={order.length ? `${order.length} ${order.lengthUnit ?? ""}`.trim() : "—"} />
-      <BillRow label="Employee" value={order.employee?.name ?? "—"} />
-      {divider}
-      {section("Weight Details")}
-      <BillRow label="Weight Given" value={`${(order.weight ?? 0).toFixed(3)} g`} />
-      <BillRow label="Final Weight" value={`${(order.finalWeight ?? 0).toFixed(3)} g`} />
-      <BillRow label="Finished Weight" value={`${finished.toFixed(3)} g`} />
-      <BillRow label="Wastage" value={`${wastage.toFixed(3)} g`} />
-      <BillRow label="Total Weight" value={`${total.toFixed(3)} g`} />
-      {divider}
-      <BillRow
-        label="Balance"
-        value={`${Math.abs(bal).toFixed(3)} g`}
-        valueColor={balColor}
-        valueWeight={700}
-      />
-      <BillRow label="Making Charges" value={formatCurrency(order.makingCharges ?? 0)} />
-      <BillRow label="Status" value={`${order.status === "completed" ? "✓ " : ""}${statusLabel}`} />
-      {divider}
-      <p style={{ textAlign: "center", color: "#94a3b8", fontSize: "11px", marginTop: "16px", marginBottom: 0 }}>
-        Thank you for choosing<br />Perumal Jewellery!
-      </p>
+      <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" title="From date" />
+      <span style={{ color: "#94a3b8" }}>–</span>
+      <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" title="To date" />
+      {rightSlot}
     </div>
   );
 }
 
-async function generateBillPDF(order: CustomerOrder) {
-  const billElement = document.getElementById("bill-content");
-  if (!billElement) return;
+/* ─── Reusable bill list: View + Print only, whole row clickable ──── */
+const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Perumal Jewellery";
 
-  try {
-    // jspdf v4 exposes the constructor as a *named* export (its default export
-    // is a namespace object), so destructure { jsPDF } not { default }.
-    const [{ jsPDF }, { default: html2canvas }] = await Promise.all([
-      import("jspdf"),
-      import("html2canvas"),
-    ]);
+function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tabName = "Orders", showStatus = true, printColumns, showPrintAll = true, givenFinished = false }: {
+  orders: ReportRow[]; isLoading: boolean; emptyText?: string; tabName?: string; showStatus?: boolean;
+  printColumns?: PrintCol[]; showPrintAll?: boolean;
+  /* Delivery tab: split the single "Weight" column into "Given Weight" + "Finished Weight". */
+  givenFinished?: boolean;
+}) {
+  const [selected, setSelected] = useState<ReportRow | null>(null);
+  const [viewOpen, setViewOpen] = useState(false);
+  // What the hidden #print-area should render for the next window.print():
+  // 'bill' = full OrderBill (View modal), 'row' = a single table row, 'all' = whole table.
+  const [printMode, setPrintMode] = useState<"bill" | "row" | "all" | null>(null);
+  const [printRow, setPrintRow] = useState<ReportRow | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-    const canvas = await html2canvas(billElement, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: "#ffffff",
+  // One row per bill (multi-item orders collapse into a single group, id-asc sorted).
+  const groups = useMemo(() => groupOrdersByBill(orders), [orders]);
+  const toggle = (key: string) =>
+    setExpanded((prev) => {
+      const n = new Set(prev);
+      if (n.has(key)) n.delete(key); else n.add(key);
+      return n;
     });
 
-    const imgData = canvas.toDataURL("image/png");
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a5" });
+  // Clear our print-area after printing so it never collides with the other
+  // print-areas mounted in the same view (customer-summary / all-customers).
+  useEffect(() => {
+    const after = () => setPrintMode(null);
+    window.addEventListener("afterprint", after);
+    return () => window.removeEventListener("afterprint", after);
+  }, []);
 
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-
-    pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-
-    const safeName = (order.customer?.name ?? "customer").replace(/\s+/g, "_");
-    pdf.save(`Bill_Token${order.tokenNo}_${safeName}.pdf`);
-  } catch (error) {
-    console.error("PDF generation error:", error);
-    // Fallback to print
-    window.print();
-  }
-}
-
-function CustomerOrdersTable({ customerId }: { customerId: string }) {
-  const { data: orders = [], isLoading } = useQuery({
-    queryKey: ["customer-orders", customerId],
-    queryFn: async () => {
-      const res = await fetch(`/api/customers/${customerId}/orders`);
-      if (!res.ok) throw new Error("Failed to load orders");
-      const json = await res.json();
-      return (Array.isArray(json) ? json : json.data ?? []) as CustomerOrder[];
-    },
-  });
-
-  const [billModalOpen, setBillModalOpen] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<CustomerOrder | null>(null);
-
-  const handleViewBill = (order: CustomerOrder) => {
-    setSelectedOrder(order);
-    setBillModalOpen(true);
-  };
-
-  const handleDownload = (order: CustomerOrder) => {
-    // Set the order so the hidden #bill-content renders it, then snapshot to PDF.
-    setSelectedOrder(order);
-    setTimeout(() => generateBillPDF(order), 100);
-  };
-
-  if (isLoading) {
-    return (
-      <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} className="h-8 w-full" />
-        ))}
-      </div>
-    );
-  }
-
-  if (!orders.length) {
-    return (
-      <p style={{ textAlign: "center", color: "#94a3b8", fontSize: "12px", padding: "12px 0", margin: 0 }}>
-        No orders found
-      </p>
-    );
-  }
+  const openView = (o: ReportRow) => { setSelected(o); setViewOpen(true); };
+  // FIX 2: per-row Print prints the relevant table columns (not the full bill)
+  const printRowOnly = (o: ReportRow) => { setPrintRow(o); setPrintMode("row"); setTimeout(() => window.print(), 120); };
+  const printBill = () => { setPrintMode("bill"); setTimeout(() => window.print(), 120); };
+  const printAll = () => { setPrintMode("all"); setTimeout(() => window.print(), 120); };
 
   const th: React.CSSProperties = {
-    background: "#e8f4fd", color: "#2d6a9f", fontSize: "10px", fontWeight: 700,
+    background: "#f8fafc", color: "#64748b", fontSize: "11px", fontWeight: 700,
     letterSpacing: "0.05em", textTransform: "uppercase", textAlign: "left",
-    padding: "6px 10px", whiteSpace: "nowrap", position: "sticky", top: 0,
+    padding: "10px 14px", whiteSpace: "nowrap",
   };
-  const td: React.CSSProperties = {
-    padding: "6px 10px", fontSize: "12px", color: "#334155",
-    borderBottom: "1px solid #eef2f7", whiteSpace: "nowrap",
-  };
-  const viewBtn: React.CSSProperties = {
+  const td: React.CSSProperties = { padding: "10px 14px", fontSize: "12px", color: "#334155", whiteSpace: "nowrap" };
+  const actBtn: React.CSSProperties = {
     background: "white", border: "1px solid #e2e8f0", color: "#2d6a9f",
     borderRadius: "4px", padding: "4px 10px", fontSize: "11px", fontWeight: 500,
     cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px",
   };
-  const dlBtn: React.CSSProperties = {
-    background: "#2d6a9f", border: "none", color: "white",
-    borderRadius: "4px", padding: "4px 10px", fontSize: "11px", fontWeight: 500,
-    cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px",
-  };
-
-  return (
-    <>
-      <div style={{ maxHeight: "200px", overflowY: "auto", borderRadius: "6px", border: "1px solid #e2e8f0", background: "white" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              {["Token", "Date", "Model", "Weight", "Status", "Actions"].map((h) => (
-                <th key={h} style={h === "Actions" ? { ...th, minWidth: "140px" } : th}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {orders.map((o) => (
-              <tr key={o.id}>
-                <td style={{ ...td, color: "#c8960c", fontWeight: 700 }}>{o.tokenNo}</td>
-                <td style={td}>{formatDate(o.recDate)}</td>
-                <td style={td}>{o.model?.name ?? "—"}</td>
-                <td style={td}>{o.weight?.toFixed(3) ?? "0.000"}</td>
-                <td style={td}><MiniStatus status={o.status} /></td>
-                <td style={{ ...td, minWidth: "140px" }}>
-                  <div style={{ display: "flex", gap: "6px" }}>
-                    <button
-                      type="button"
-                      onClick={() => handleViewBill(o)}
-                      style={viewBtn}
-                      onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
-                      onMouseOut={(e) => (e.currentTarget.style.background = "white")}
-                    >
-                      <Eye size={14} /> View
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDownload(o)}
-                      style={dlBtn}
-                      onMouseOver={(e) => (e.currentTarget.style.background = "#1e4f7a")}
-                      onMouseOut={(e) => (e.currentTarget.style.background = "#2d6a9f")}
-                    >
-                      <Download size={14} /> Download
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Off-screen source used by html2canvas (PDF) and the print stylesheet */}
-      {selectedOrder && (
-        <div aria-hidden style={{ position: "fixed", left: "-9999px", top: 0 }}>
-          <div id="bill-content" style={{ width: "440px", background: "#ffffff" }}>
-            <BillContent order={selectedOrder} />
-          </div>
-        </div>
-      )}
-
-      {/* View Bill modal */}
-      <Dialog open={billModalOpen} onOpenChange={setBillModalOpen}>
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle>Order Bill</DialogTitle>
-          </DialogHeader>
-          <div style={{ maxHeight: "70vh", overflowY: "auto" }}>
-            {selectedOrder && (
-              <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px" }}>
-                <BillContent order={selectedOrder} />
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <div style={{ display: "flex", gap: "8px", width: "100%", alignItems: "center" }}>
-              <button
-                type="button"
-                onClick={() => setBillModalOpen(false)}
-                style={{
-                  background: "white", color: "#475569", border: "1px solid #e2e8f0",
-                  height: "36px", padding: "0 16px", borderRadius: "6px",
-                  fontSize: "13px", fontWeight: 500, cursor: "pointer",
-                }}
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                style={{
-                  marginLeft: "auto",
-                  background: "white", color: "#2d6a9f", border: "1px solid #2d6a9f",
-                  height: "36px", padding: "0 16px", borderRadius: "6px",
-                  fontSize: "13px", fontWeight: 500, cursor: "pointer",
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                }}
-              >
-                <Printer size={14} /> Print
-              </button>
-              <button
-                type="button"
-                onClick={() => selectedOrder && generateBillPDF(selectedOrder)}
-                style={{
-                  background: "#2d6a9f", color: "white", border: "none",
-                  height: "36px", padding: "0 18px", borderRadius: "6px",
-                  fontSize: "13px", fontWeight: 600, cursor: "pointer",
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                }}
-                onMouseOver={(e) => (e.currentTarget.style.background = "#1e4f7a")}
-                onMouseOut={(e) => (e.currentTarget.style.background = "#2d6a9f")}
-              >
-                <Download size={14} /> Download PDF
-              </button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-/* ─── Orders report table with inline Edit dialog (FIX 8) ─────────── */
-const EDIT_STATUSES = ["receiving", "pending", "processing", "completed", "delivered"];
-
-function OrdersReportTable({ orders, isLoading }: { orders: ReportOrder[]; isLoading: boolean }) {
-  const qc = useQueryClient();
-  const [editOrder, setEditOrder] = useState<ReportOrder | null>(null);
-  const [status, setStatus] = useState("pending");
-  const [weight, setWeight] = useState("0");
-  const [wastage, setWastage] = useState("0");
-  const [makingCharges, setMakingCharges] = useState("0");
-
-  const openEdit = (o: ReportOrder) => {
-    setEditOrder(o);
-    setStatus(o.status);
-    setWeight(String(o.weight ?? 0));
-    setWastage(String(o.wastage ?? 0));
-    setMakingCharges(String(o.makingCharges ?? 0));
-  };
-
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      if (!editOrder) return;
-      const res = await fetch(`/api/orders/${editOrder.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status,
-          weight: parseFloat(weight) || 0,
-          wastage: parseFloat(wastage) || 0,
-          makingCharges: parseFloat(makingCharges) || 0,
-        }),
-      });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to update order");
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["reports-orders"] });
-      qc.invalidateQueries({ queryKey: ["orders"] });
-      toast.success("Order updated successfully");
-      setEditOrder(null);
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const th: React.CSSProperties = {
-    textAlign: "left", padding: "10px 16px", fontSize: "11px", fontWeight: 700,
-    color: "#64748b", letterSpacing: "0.05em", textTransform: "uppercase", whiteSpace: "nowrap",
-  };
-  const td: React.CSSProperties = {
-    padding: "10px 16px", fontSize: "13px", color: "#334155", whiteSpace: "nowrap",
-  };
-  const editFieldStyle: React.CSSProperties = {
-    height: "36px", width: "100%", borderRadius: "6px", border: "1px solid #e2e8f0",
-    padding: "0 12px", fontSize: "13px", color: "#0f172a", outline: "none",
-  };
+  // Resolve a row to its full bill GROUP (all items sharing billNo+tokenNo) so the
+  // bill is always consolidated — never a confusing per-item view with 0.000g fields.
+  const billGroup = (row: ReportRow): ReportRow[] =>
+    orders.filter((o) => o.billNo === row.billNo && o.tokenNo === row.tokenNo);
+  const printCols = printColumns ?? PRINT_COLUMNS.delivery;
+  const colCount = givenFinished ? 13 : 10;
+  const headers = givenFinished
+    ? ["Bill No", "Token", "Date", "Customer", "Phone", "Model", "Given Weight", "Finished Weight", "Wastage", "Total Weight", "Status", "Due", "Actions"]
+    : ["Bill No", "Token", "Date", "Customer", "Phone", "Model", "Weight", "Status", "Due", "Actions"];
 
   return (
     <>
       <div className="rounded-md border overflow-x-auto">
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
-            <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
-              {["Customer", "Karat", "Weight", "Total", "Due", "Status", "Date", "Employee", "Actions"].map((h) => (
+            <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+              {headers.map((h) => (
                 <th key={h} style={th}>{h}</th>
               ))}
             </tr>
@@ -481,96 +144,128 @@ function OrdersReportTable({ orders, isLoading }: { orders: ReportOrder[]; isLoa
           <tbody>
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i}>
-                  {Array.from({ length: 9 }).map((_, j) => (
-                    <td key={j} style={{ padding: "10px 16px" }}><Skeleton className="h-5 w-full" /></td>
-                  ))}
-                </tr>
+                <tr key={i}>{Array.from({ length: colCount }).map((_, j) => <td key={j} style={{ padding: "10px 14px" }}><Skeleton className="h-5 w-full" /></td>)}</tr>
               ))
-            ) : orders.length === 0 ? (
-              <tr>
-                <td colSpan={9} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>
-                  No orders found
-                </td>
-              </tr>
+            ) : groups.length === 0 ? (
+              <tr><td colSpan={colCount} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>{emptyText}</td></tr>
             ) : (
-              orders.map((o) => (
-                <tr
-                  key={o.id}
-                  style={{ borderBottom: "1px solid #eef2f7" }}
-                  onMouseOver={(e) => (e.currentTarget.style.background = "#f0f7ff")}
-                  onMouseOut={(e) => (e.currentTarget.style.background = "transparent")}
-                >
-                  <td style={{ ...td, fontWeight: 500, color: "#0f172a" }}>{o.customer?.name ?? "Unknown"}</td>
-                  <td style={td}>{o.fineness ? `${o.fineness}` : "—"}</td>
-                  <td style={td}>{(o.weight ?? 0).toFixed(3)}g</td>
-                  <td style={td}>₹{(o.makingCharges ?? 0).toLocaleString("en-IN")}</td>
-                  <td style={td}><DueBadge value={o.orderBalance ?? 0} /></td>
-                  <td style={td}><MiniStatus status={o.status} /></td>
-                  <td style={td}>{formatDate(o.recDate ?? o.createdAt)}</td>
-                  <td style={td}>{o.employee?.name ?? "—"}</td>
-                  <td style={td}>
-                    <button
-                      type="button"
-                      onClick={() => openEdit(o)}
-                      style={{
-                        background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f",
-                        borderRadius: "4px", padding: "4px 10px", fontSize: "11px", fontWeight: 500,
-                        cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px",
-                      }}
-                      onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
-                      onMouseOut={(e) => (e.currentTarget.style.background = "white")}
+              groups.map((grp) => {
+                const p = grp.primary;
+                const multi = grp.items.length > 1;
+                const isOpen = expanded.has(grp.key);
+                const dueInfo = getOrderCurrentDue(grp.items);
+                const dueColor = dueInfo.settled ? "#16a34a" : dueInfo.remaining > 0 ? "#dc2626" : "#2563aa";
+                const dueLabel = dueInfo.settled ? "✓ Clear" : dueInfo.remaining > 0 ? `${dueInfo.remaining.toFixed(3)}g` : `-${Math.abs(dueInfo.remaining).toFixed(3)}g`;
+                const baseBg = multi ? "#f7faff" : "transparent";
+                return (
+                  <React.Fragment key={grp.key}>
+                    <tr
+                      onClick={() => openView(p)}
+                      style={{ borderBottom: "1px solid #eef2f7", cursor: "pointer", background: baseBg }}
+                      onMouseOver={(e) => (e.currentTarget.style.background = "#f0f7ff")}
+                      onMouseOut={(e) => (e.currentTarget.style.background = baseBg)}
                     >
-                      <Pencil size={14} /> Edit
-                    </button>
-                  </td>
-                </tr>
-              ))
+                      <td style={{ ...td, color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{grp.billNo}</td>
+                      <td style={{ ...td, color: "#B8860B", fontWeight: 700 }}>{grp.tokenNo}</td>
+                      <td style={td}>{formatDate(p.recDate)}</td>
+                      <td style={{ ...td, color: "#0f172a", fontWeight: 500 }}>{p.customer?.name ?? "—"}</td>
+                      <td style={td}>{p.customer?.phone || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span>}</td>
+                      <td style={td}>
+                        {p.model?.name ?? "—"}{multi ? ` +${grp.items.length - 1} more` : ""}
+                        {multi && (
+                          <span style={{ marginLeft: "6px", background: "#e8f4fd", color: "#2d6a9f", fontSize: "10px", fontWeight: 700, padding: "1px 7px", borderRadius: "10px" }}>
+                            {grp.items.length} items
+                          </span>
+                        )}
+                      </td>
+                      {givenFinished ? (
+                        <>
+                          <td style={td}>{p.phoneOrder || !p.weight ? "—" : `${p.weight.toFixed(3)}g`}</td>
+                          <td style={td}>{(p.finishedWeight ?? 0) > 0 ? `${(p.finishedWeight ?? 0).toFixed(3)}g` : "—"}</td>
+                          <td style={td}>{p.finishedWeight != null ? `${(p.wastage ?? 0).toFixed(3)}g` : "—"}</td>
+                          <td style={td}>{(p.totalWeight ?? 0) > 0 ? `${(p.totalWeight ?? 0).toFixed(3)}g` : "—"}</td>
+                        </>
+                      ) : (
+                        <td style={td}>{p.phoneOrder ? "—" : `${(p.weight ?? 0).toFixed(3)}g`}</td>
+                      )}
+                      <td style={td}>{showStatus ? <MiniStatus status={p.status} /> : "—"}</td>
+                      <td style={{ ...td, color: dueColor, fontWeight: 600 }}>{dueLabel}</td>
+                      <td style={td}>
+                        <div style={{ display: "flex", gap: "6px" }} onClick={(e) => e.stopPropagation()}>
+                          {multi && (
+                            <button type="button" style={actBtn} onClick={() => toggle(grp.key)} title={isOpen ? "Collapse" : "Expand items"}>
+                              {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            </button>
+                          )}
+                          <button type="button" style={actBtn} onClick={() => openView(p)}
+                            onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
+                            onMouseOut={(e) => (e.currentTarget.style.background = "white")}>
+                            <Eye size={14} /> View
+                          </button>
+                          <button type="button" style={actBtn} onClick={() => printRowOnly(p)}
+                            onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
+                            onMouseOut={(e) => (e.currentTarget.style.background = "white")}>
+                            <Printer size={14} /> Print
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {multi && isOpen && grp.items.map((it) => (
+                      <tr key={it.id} style={{ background: "#f8fafc", borderBottom: "1px solid #eef2f7" }}>
+                        <td style={td} />
+                        <td style={td} />
+                        <td style={td} colSpan={colCount - 3}>
+                          <span style={{ color: "#94a3b8", marginRight: "6px" }}>↳</span>{it.model?.name ?? "—"}
+                          {(it.finalWeight ?? 0) > 0 ? <span style={{ color: "#94a3b8" }}> — Final: {(it.finalWeight ?? 0).toFixed(3)}g</span> : null}
+                        </td>
+                        <td style={td} />
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
 
-      <Dialog open={!!editOrder} onOpenChange={(open) => !open && setEditOrder(null)}>
-        <DialogContent className="sm:max-w-[420px]">
-          <DialogHeader>
-            <DialogTitle>Edit Order {editOrder ? `· Token ${editOrder.tokenNo}` : ""}</DialogTitle>
-          </DialogHeader>
-          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-            <div>
-              <label style={{ fontSize: "12px", fontWeight: 500, color: "#475569", display: "block", marginBottom: "4px" }}>Status</label>
-              <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {EDIT_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label style={{ fontSize: "12px", fontWeight: 500, color: "#475569", display: "block", marginBottom: "4px" }}>Weight (g)</label>
-              <input type="number" step="0.001" value={weight} onChange={(e) => setWeight(e.target.value)} style={editFieldStyle} />
-            </div>
-            <div>
-              <label style={{ fontSize: "12px", fontWeight: 500, color: "#475569", display: "block", marginBottom: "4px" }}>Wastage (g)</label>
-              <input type="number" step="0.001" value={wastage} onChange={(e) => setWastage(e.target.value)} style={editFieldStyle} />
-            </div>
-            <div>
-              <label style={{ fontSize: "12px", fontWeight: 500, color: "#475569", display: "block", marginBottom: "4px" }}>Making Charges (₹)</label>
-              <input type="number" step="1" value={makingCharges} onChange={(e) => setMakingCharges(e.target.value)} style={editFieldStyle} />
-            </div>
+      {/* Print All — same consolidated multi-item format as the Customer report */}
+      {showPrintAll && !isLoading && orders.length > 0 && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <button type="button" onClick={printAll}
+            style={{ background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
+            onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
+            onMouseOut={(e) => (e.currentTarget.style.background = "white")}>
+            <Printer size={15} /> Print All {tabName}
+          </button>
+        </div>
+      )}
+
+      {/* Hidden print source (revealed by the @media print rules) */}
+      <PrintArea active={printMode !== null}>
+        {printMode === "bill" && selected && <OrderBill items={billGroup(selected)} />}
+        {printMode === "all" && <PrintOrderTable title={`${tabName} Report`} orders={orders} columns={printCols} />}
+        {printMode === "row" && printRow && <PrintOrderTable title={`${tabName} Report`} orders={billGroup(printRow)} columns={printCols} />}
+      </PrintArea>
+
+      {/* View modal */}
+      <Dialog open={viewOpen} onOpenChange={setViewOpen}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader><DialogTitle>Order Bill</DialogTitle></DialogHeader>
+          <div style={{ maxHeight: "70vh", overflowY: "auto" }}>
+            {selected && <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px" }}><OrderBill items={billGroup(selected)} /></div>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditOrder(null)}>Cancel</Button>
-            <Button
-              onClick={() => saveMutation.mutate()}
-              disabled={saveMutation.isPending}
-              style={{ background: "#2d6a9f", color: "white" }}
-            >
-              {saveMutation.isPending ? <Loader2 size={14} className="mr-2 animate-spin" /> : null}
-              Save
-            </Button>
+            <div style={{ display: "flex", gap: "8px", width: "100%" }}>
+              <button type="button" onClick={() => setViewOpen(false)}
+                style={{ background: "white", color: "#475569", border: "1px solid #e2e8f0", height: "36px", padding: "0 16px", borderRadius: "6px", fontSize: "13px", fontWeight: 500, cursor: "pointer" }}>
+                Close
+              </button>
+              <button type="button" onClick={printBill}
+                style={{ marginLeft: "auto", background: "#2d6a9f", color: "white", border: "none", height: "36px", padding: "0 18px", borderRadius: "6px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                <Printer size={14} /> Print Bill
+              </button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -578,308 +273,819 @@ function OrdersReportTable({ orders, isLoading }: { orders: ReportOrder[]; isLoa
   );
 }
 
-export default function ReportsPage() {
-  const [year, setYear] = useState(new Date().getFullYear());
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [customerSearch, setCustomerSearch] = useState("");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-
-  const { data: monthlyData, isLoading: monthlyLoading } = useQuery({
-    queryKey: ["reports-monthly", year],
+/* ─── A status report tab (mirrors an Orders Management tab) ──────── */
+function StatusReportTab({ status, emptyText, tabName }: { status: string; emptyText: string; tabName: string }) {
+  const [search, setSearch] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const { data = [], isLoading } = useQuery({
+    queryKey: ["reports-status", status],
     queryFn: async () => {
-      const res = await fetch(`/api/reports?type=monthly&year=${year}`);
-      if (!res.ok) return [];
-      return (await res.json()).data ?? [];
+      const res = await fetch(`/api/reports?status=${status}`);
+      if (!res.ok) return [] as ReportRow[];
+      return ((await res.json()).data ?? []) as ReportRow[];
+    },
+  });
+  const rows = data.filter((o) => filterByDateAndName(o, search, from, to));
+  // delivered status uses the "delivery" column preset key
+  const isDelivery = status === "delivered";
+  const colKey = isDelivery ? "delivery" : status;
+  return (
+    <div className="space-y-3">
+      <FilterBar search={search} setSearch={setSearch} from={from} setFrom={setFrom} to={to} setTo={setTo} />
+      <BillOrdersTable orders={rows} isLoading={isLoading} emptyText={emptyText} tabName={tabName} printColumns={PRINT_COLUMNS[colKey]} givenFinished={isDelivery} />
+    </div>
+  );
+}
+
+/* ─── FIX 4: merged Receiving & Pending tab ──────────────────────── */
+function ReceivingPendingReport() {
+  const [search, setSearch] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const { data = [], isLoading } = useQuery({
+    queryKey: ["reports-receiving-pending"],
+    queryFn: async () => {
+      const res = await fetch("/api/reports/receiving-pending");
+      if (!res.ok) return [] as ReportRow[];
+      return ((await res.json()).data ?? []) as ReportRow[];
+    },
+  });
+  const rows = data.filter((o) => filterByDateAndName(o, search, from, to));
+  return (
+    <div className="space-y-3">
+      <FilterBar search={search} setSearch={setSearch} from={from} setFrom={setFrom} to={to} setTo={setTo} />
+      <BillOrdersTable orders={rows} isLoading={isLoading} emptyText="No receiving or pending orders" tabName="Receiving & Pending" printColumns={PRINT_COLUMNS.receiving} />
+    </div>
+  );
+}
+
+/* ─── Orders drill-down table (Customers / Employees) ────────────── */
+function OrdersDrillTable({ url, customer }: {
+  url: string;
+  customer?: { name: string; customerCode?: string | null; phone?: string | null; totalDue?: number | null };
+}) {
+  const { data = [], isLoading } = useQuery({
+    queryKey: ["drill-orders", url],
+    queryFn: async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Failed to load orders");
+      const json = await res.json();
+      return (Array.isArray(json) ? json : json.data ?? []) as ReportRow[];
     },
   });
 
-  const { data: topCustomers, isLoading: customersLoading } = useQuery({
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    const after = () => setPrinting(false);
+    window.addEventListener("afterprint", after);
+    return () => window.removeEventListener("afterprint", after);
+  }, []);
+  const handlePrint = () => { setPrinting(true); setTimeout(() => window.print(), 120); };
+
+  return (
+    <div className="space-y-2">
+      <BillOrdersTable orders={data} isLoading={isLoading} tabName="Orders" showPrintAll={false} />
+      {customer && !isLoading && data.length > 0 && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <button type="button" onClick={handlePrint}
+            style={{ background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f", borderRadius: "6px", padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <Printer size={14} /> Print All Orders
+          </button>
+        </div>
+      )}
+      {customer && (
+        <PrintArea active={printing}>
+          {printing && (
+            <>
+              <h2 style={{ textAlign: "center", margin: 0, fontSize: "18px", color: "#000" }}>{SHOP_NAME}</h2>
+              <h3 style={{ textAlign: "center", margin: "2px 0 14px", fontSize: "13px", color: "#000" }}>Customer Order Summary</h3>
+              <CustomerOrdersPrintSection
+                name={customer.name} code={customer.customerCode} phone={customer.phone} totalDue={customer.totalDue} orders={data}
+              />
+              <p style={{ marginTop: "10px", fontSize: "11px", textAlign: "right", color: "#000" }}>
+                Generated on {new Date().toLocaleDateString("en-IN")}
+              </p>
+            </>
+          )}
+        </PrintArea>
+      )}
+    </div>
+  );
+}
+
+/* ─── Employee drill-down: grouped orders an employee worked on ──── */
+function EmployeeOrdersTable({ url, employeeName }: { url: string; employeeName?: string }) {
+  const { data = [], isLoading } = useQuery({
+    queryKey: ["emp-drill-orders", url],
+    queryFn: async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Failed to load orders");
+      const json = await res.json();
+      return (Array.isArray(json) ? json : json.data ?? []) as ReportRow[];
+    },
+  });
+  const groups = useMemo(() => groupOrdersByBill(data), [data]);
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    const after = () => setPrinting(false);
+    window.addEventListener("afterprint", after);
+    return () => window.removeEventListener("afterprint", after);
+  }, []);
+  const handlePrint = () => { setPrinting(true); setTimeout(() => window.print(), 120); };
+  const eth: React.CSSProperties = { background: "#f8fafc", color: "#64748b", fontSize: "11px", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", textAlign: "left", padding: "8px 12px", whiteSpace: "nowrap" };
+  const etd: React.CSSProperties = { padding: "8px 12px", fontSize: "12px", color: "#334155", whiteSpace: "nowrap", verticalAlign: "top" };
+  const fmtTime = (d?: string | null) => {
+    if (!d) return "—";
+    const dt = new Date(d);
+    return isNaN(dt.getTime()) ? "—" : dt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  };
+  const wt = (v?: number | null, phone?: boolean) => (phone || !v ? "—" : `${v.toFixed(3)}g`);
+
+  if (isLoading) return <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>;
+  if (groups.length === 0) return <p style={{ color: "#94a3b8", fontSize: "13px", padding: "8px" }}>No orders found</p>;
+
+  return (
+    <div className="space-y-2">
+    <div className="rounded-md border overflow-x-auto" style={{ background: "white" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+            {["Bill No", "Token", "Date", "Order Time", "Customer Name", "Mobile No", "Model Name", "Weight", "Final Weight"].map((h) => <th key={h} style={eth}>{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {groups.map((grp) => {
+            const p = grp.primary;
+            return grp.items.map((it, idx) => {
+              const first = idx === 0;
+              const last = idx === grp.items.length - 1;
+              const rowStyle: React.CSSProperties = {
+                background: first ? "#f1f5f9" : "#ffffff",
+                borderBottom: last ? "2px solid #cbd5e1" : "1px solid #eef2f7",
+              };
+              return (
+                <tr key={it.id} style={rowStyle}>
+                  {first && (
+                    <>
+                      <td style={{ ...etd, color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace" }} rowSpan={grp.items.length}>{grp.billNo}</td>
+                      <td style={{ ...etd, color: "#B8860B", fontWeight: 700 }} rowSpan={grp.items.length}>{grp.tokenNo}</td>
+                      <td style={etd} rowSpan={grp.items.length}>{formatDate(p.recDate)}</td>
+                      <td style={etd} rowSpan={grp.items.length}>{fmtTime(p.recDate)}</td>
+                      <td style={{ ...etd, color: "#0f172a", fontWeight: 500 }} rowSpan={grp.items.length}>{p.customer?.name ?? "—"}</td>
+                      <td style={etd} rowSpan={grp.items.length}>{p.customer?.phone || "—"}</td>
+                    </>
+                  )}
+                  <td style={etd}>{it.model?.name ?? "—"}{grp.items.length > 1 && first ? <span style={{ marginLeft: "6px", background: "#e8f4fd", color: "#2d6a9f", fontSize: "10px", fontWeight: 700, padding: "1px 6px", borderRadius: "10px" }}>{grp.items.length} items</span> : null}</td>
+                  {first && <td style={etd} rowSpan={grp.items.length}>{wt(p.weight, p.phoneOrder)}</td>}
+                  <td style={etd}>{(it.finalWeight ?? 0) > 0 ? `${(it.finalWeight ?? 0).toFixed(3)}g` : "—"}</td>
+                </tr>
+              );
+            });
+          })}
+        </tbody>
+      </table>
+    </div>
+      {employeeName && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <button type="button" onClick={handlePrint}
+            style={{ background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f", borderRadius: "6px", padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <Printer size={14} /> Print All Orders
+          </button>
+        </div>
+      )}
+      {employeeName && (
+        <PrintArea active={printing}>
+          {printing && (
+            <>
+              <h2 style={{ textAlign: "center", margin: 0, fontSize: "18px", color: "#000" }}>{SHOP_NAME}</h2>
+              <h3 style={{ textAlign: "center", margin: "2px 0 14px", fontSize: "13px", color: "#000" }}>Employee Order Summary</h3>
+              <EmployeeOrdersPrintSection name={employeeName} orders={data} />
+              <p style={{ marginTop: "10px", fontSize: "11px", textAlign: "right", color: "#000" }}>
+                Generated on {new Date().toLocaleDateString("en-IN")}
+              </p>
+            </>
+          )}
+        </PrintArea>
+      )}
+    </div>
+  );
+}
+
+/* ─── Customers report (expandable + search) ─────────────────────── */
+interface CustomerRow {
+  customerId: string;
+  _count?: { id: number };
+  customer?: { id: string; name: string; phone: string | null; totalDue: number; customerCode?: string | null };
+}
+
+function CustomersReport() {
+  const [search, setSearch] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const { data = [], isLoading } = useQuery({
     queryKey: ["reports-top-customers"],
     queryFn: async () => {
       const res = await fetch("/api/reports?type=top-customers");
       if (!res.ok) return [];
-      return (await res.json()).data ?? [];
+      return ((await res.json()).data ?? []) as CustomerRow[];
     },
   });
+  const rows = data.filter((c) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (c.customer?.name?.toLowerCase() ?? "").includes(q)
+      || (c.customer?.phone ?? "").includes(q)
+      || (c.customer?.customerCode ?? "").toLowerCase().includes(q);
+  });
 
-  const { data: employeeData, isLoading: employeeLoading } = useQuery({
+  // "Print All Customers": fetch every (filtered) customer's orders, then print.
+  const [printAllData, setPrintAllData] = useState<{ customer: CustomerRow["customer"]; orders: ReportRow[] }[] | null>(null);
+  const [printingAll, setPrintingAll] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  useEffect(() => {
+    const after = () => setPrintingAll(false);
+    window.addEventListener("afterprint", after);
+    return () => window.removeEventListener("afterprint", after);
+  }, []);
+  const handlePrintAllCustomers = async () => {
+    setPreparing(true);
+    try {
+      const results = await Promise.all(rows.map(async (c) => {
+        const cid = c.customer?.id ?? c.customerId;
+        const res = await fetch(`/api/customers/${cid}/orders`);
+        const json = await res.json();
+        const orders = (Array.isArray(json) ? json : json.data ?? []) as ReportRow[];
+        return { customer: c.customer, orders };
+      }));
+      setPrintAllData(results);
+      setPrintingAll(true);
+      setTimeout(() => window.print(), 200);
+    } finally {
+      setPreparing(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div style={{ display: "flex", gap: "10px", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
+        <div style={{ position: "relative", width: "320px", maxWidth: "100%" }}>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, phone or customer ID..." className="pl-9" />
+        </div>
+        <button type="button" onClick={handlePrintAllCustomers} disabled={preparing || rows.length === 0}
+          style={{ background: "#2d6a9f", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: preparing || rows.length === 0 ? "not-allowed" : "pointer", opacity: preparing || rows.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          <Printer size={15} /> {preparing ? "Preparing…" : "Print All Customers"}
+        </button>
+      </div>
+      <div className="rounded-md border overflow-hidden">
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+          <thead>
+            <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
+              {["Customer", "Phone", "Orders", "Due"].map((h, i) => (
+                <th key={h} style={{ textAlign: i === 2 ? "center" : "left", padding: "10px 16px", fontSize: "11px", fontWeight: 700, color: "#64748b", letterSpacing: "0.05em", textTransform: "uppercase" }}>{h}</th>
+              ))}
+              <th aria-label="Expand" style={{ width: "44px" }} />
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              Array.from({ length: 5 }).map((_, i) => (
+                <tr key={i}>{Array.from({ length: 5 }).map((_, j) => <td key={j} style={{ padding: "10px 16px" }}><Skeleton className="h-5 w-full" /></td>)}</tr>
+              ))
+            ) : rows.length === 0 ? (
+              <tr><td colSpan={5} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>No customers found</td></tr>
+            ) : (
+              rows.map((c) => {
+                const cid = c.customer?.id ?? c.customerId;
+                const isExpanded = expandedId === cid;
+                const due = c.customer?.totalDue ?? 0;
+                const dueNode = due > 0
+                  ? <span style={{ color: "#dc2626", fontWeight: 600 }}>↑ {due.toFixed(3)}g</span>
+                  : due < 0 ? <span style={{ color: "#2563aa", fontWeight: 600 }}>↓ {Math.abs(due).toFixed(3)}g</span>
+                  : <span style={{ color: "#16a34a", fontWeight: 600 }}>✓ Clear</span>;
+                return (
+                  <React.Fragment key={cid}>
+                    <tr
+                      onClick={() => setExpandedId(isExpanded ? null : cid)}
+                      style={{ cursor: "pointer", background: isExpanded ? "#f0f7ff" : "transparent", borderBottom: isExpanded ? "none" : "1px solid #eef2f7", borderLeft: isExpanded ? "3px solid #2d6a9f" : "3px solid transparent" }}
+                      onMouseOver={(e) => { if (!isExpanded) e.currentTarget.style.background = "#f0f7ff"; }}
+                      onMouseOut={(e) => { if (!isExpanded) e.currentTarget.style.background = "transparent"; }}
+                    >
+                      <td style={{ padding: "10px 16px", fontWeight: 500, color: "#0f172a" }}>
+                        {c.customer?.name ?? "—"}{c.customer?.customerCode ? <span style={{ color: "#94a3b8", fontWeight: 400 }}> · ID {c.customer.customerCode}</span> : null}
+                      </td>
+                      <td style={{ padding: "10px 16px", color: "#475569" }}>
+                        {c.customer?.phone || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span>}
+                      </td>
+                      <td style={{ padding: "10px 16px", textAlign: "center", color: "#475569" }}>{c._count?.id ?? 0}</td>
+                      <td style={{ padding: "10px 16px" }}>{dueNode}</td>
+                      <td style={{ padding: "10px 16px", textAlign: "center" }}>
+                        <ChevronDown size={16} style={{ color: "#94a3b8", transition: "transform 0.2s ease", transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)" }} />
+                      </td>
+                    </tr>
+                    {isExpanded && (
+                      <tr>
+                        <td colSpan={5} style={{ padding: 0 }}>
+                          <div style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", borderLeft: "3px solid #2d6a9f", padding: "12px 24px" }}>
+                            <OrdersDrillTable url={`/api/customers/${cid}/orders`}
+                              customer={{ name: c.customer?.name ?? "—", customerCode: c.customer?.customerCode, phone: c.customer?.phone, totalDue: c.customer?.totalDue }} />
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ color: "#94a3b8", fontSize: "12px", textAlign: "center" }}>Click a customer to view their order history</p>
+
+      <PrintArea active={printingAll}>
+        {printingAll && printAllData && (
+          <>
+            <h2 style={{ textAlign: "center", margin: 0, fontSize: "18px", color: "#000" }}>{SHOP_NAME}</h2>
+            <h3 style={{ textAlign: "center", margin: "2px 0 16px", fontSize: "13px", color: "#000" }}>Full Customer &amp; Orders Report</h3>
+            {printAllData.map((row, i) => (
+              <CustomerOrdersPrintSection key={i}
+                name={row.customer?.name ?? "—"} code={row.customer?.customerCode}
+                phone={row.customer?.phone} totalDue={row.customer?.totalDue} orders={row.orders} />
+            ))}
+            <hr style={{ border: "none", borderTop: "1px solid #000", margin: "12px 0" }} />
+            <p style={{ fontSize: "12px", color: "#000", margin: 0 }}>Total Customers: {printAllData.length}</p>
+            <p style={{ marginTop: "4px", fontSize: "11px", textAlign: "right", color: "#000" }}>
+              Generated on {new Date().toLocaleDateString("en-IN")}
+            </p>
+          </>
+        )}
+      </PrintArea>
+    </div>
+  );
+}
+
+/* ─── Employees report (expandable drill-down) ───────────────────── */
+interface EmployeeRow {
+  employeeId: string | null;
+  _count?: { id: number };
+  employee?: { id: string; name: string; phone: string | null; role: string };
+}
+
+function EmployeesReport() {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const { data = [], isLoading } = useQuery({
     queryKey: ["reports-employees"],
     queryFn: async () => {
       const res = await fetch("/api/reports?type=employee");
       if (!res.ok) return [];
-      return (await res.json()).data ?? [];
+      return ((await res.json()).data ?? []) as EmployeeRow[];
     },
   });
+  const rows = data.filter((r) => r.employee);
 
-  const orderParams = new URLSearchParams();
-  if (startDate) orderParams.set("startDate", startDate);
-  if (endDate) orderParams.set("endDate", endDate);
-  if (statusFilter && statusFilter !== "all") orderParams.set("status", statusFilter);
+  // "Print All Employees": fetch every employee's orders, then print.
+  const [printAllData, setPrintAllData] = useState<{ name: string; orders: ReportRow[] }[] | null>(null);
+  const [printingAll, setPrintingAll] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  useEffect(() => {
+    const after = () => setPrintingAll(false);
+    window.addEventListener("afterprint", after);
+    return () => window.removeEventListener("afterprint", after);
+  }, []);
+  const handlePrintAllEmployees = async () => {
+    setPreparing(true);
+    try {
+      const results = await Promise.all(rows.map(async (r) => {
+        const res = await fetch(`/api/employees/${r.employee!.id}/orders`);
+        const json = await res.json();
+        const orders = (Array.isArray(json) ? json : json.data ?? []) as ReportRow[];
+        return { name: r.employee!.name, orders };
+      }));
+      setPrintAllData(results);
+      setPrintingAll(true);
+      setTimeout(() => window.print(), 200);
+    } finally {
+      setPreparing(false);
+    }
+  };
 
-  const { data: orderReports, isLoading: ordersLoading } = useQuery({
-    queryKey: ["reports-orders", startDate, endDate, statusFilter],
+  return (
+    <div className="space-y-3">
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button type="button" onClick={handlePrintAllEmployees} disabled={preparing || rows.length === 0}
+          style={{ background: "#2d6a9f", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: preparing || rows.length === 0 ? "not-allowed" : "pointer", opacity: preparing || rows.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          <Printer size={15} /> {preparing ? "Preparing…" : "Print All Employees"}
+        </button>
+      </div>
+      <div className="rounded-md border overflow-hidden">
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+        <thead>
+          <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
+            {["Employee Name", "Phone", "Orders Handled", "Status"].map((h, i) => (
+              <th key={h} style={{ textAlign: i === 2 ? "center" : "left", padding: "10px 16px", fontSize: "11px", fontWeight: 700, color: "#64748b", letterSpacing: "0.05em", textTransform: "uppercase" }}>{h}</th>
+            ))}
+            <th aria-label="Expand" style={{ width: "44px" }} />
+          </tr>
+        </thead>
+        <tbody>
+          {isLoading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <tr key={i}>{Array.from({ length: 5 }).map((_, j) => <td key={j} style={{ padding: "10px 16px" }}><Skeleton className="h-5 w-full" /></td>)}</tr>
+            ))
+          ) : rows.length === 0 ? (
+            <tr><td colSpan={5} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>No employees found</td></tr>
+          ) : (
+            rows.map((r) => {
+              const eid = r.employee!.id;
+              const isExpanded = expandedId === eid;
+              return (
+                <React.Fragment key={eid}>
+                  <tr
+                    onClick={() => setExpandedId(isExpanded ? null : eid)}
+                    style={{ cursor: "pointer", background: isExpanded ? "#f0f7ff" : "transparent", borderBottom: isExpanded ? "none" : "1px solid #eef2f7", borderLeft: isExpanded ? "3px solid #2d6a9f" : "3px solid transparent" }}
+                    onMouseOver={(e) => { if (!isExpanded) e.currentTarget.style.background = "#f0f7ff"; }}
+                    onMouseOut={(e) => { if (!isExpanded) e.currentTarget.style.background = "transparent"; }}
+                  >
+                    <td style={{ padding: "10px 16px", fontWeight: 500, color: "#0f172a" }}>{r.employee!.name}</td>
+                    <td style={{ padding: "10px 16px", color: "#475569" }}>
+                      {r.employee!.phone || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span>}
+                    </td>
+                    <td style={{ padding: "10px 16px", textAlign: "center", color: "#475569" }}>{r._count?.id ?? 0}</td>
+                    <td style={{ padding: "10px 16px", color: "#475569", textTransform: "capitalize" }}>{r.employee!.role ?? "—"}</td>
+                    <td style={{ padding: "10px 16px", textAlign: "center" }}>
+                      <ChevronDown size={16} style={{ color: "#94a3b8", transition: "transform 0.2s ease", transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)" }} />
+                    </td>
+                  </tr>
+                  {isExpanded && (
+                    <tr>
+                      <td colSpan={5} style={{ padding: 0 }}>
+                        <div style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", borderLeft: "3px solid #2d6a9f", padding: "12px 24px" }}>
+                          <EmployeeOrdersTable url={`/api/employees/${eid}/orders`} employeeName={r.employee!.name} />
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              );
+            })
+          )}
+        </tbody>
+      </table>
+      </div>
+
+      <PrintArea active={printingAll}>
+        {printingAll && printAllData && (
+          <>
+            <h2 style={{ textAlign: "center", margin: 0, fontSize: "18px", color: "#000" }}>{SHOP_NAME}</h2>
+            <h3 style={{ textAlign: "center", margin: "2px 0 16px", fontSize: "13px", color: "#000" }}>Full Employee &amp; Orders Report</h3>
+            {printAllData.map((e, i) => (
+              <EmployeeOrdersPrintSection key={i} name={e.name} orders={e.orders} />
+            ))}
+            <hr style={{ border: "none", borderTop: "1px solid #000", margin: "12px 0" }} />
+            <p style={{ fontSize: "12px", color: "#000", margin: 0 }}>Total Employees: {printAllData.length}</p>
+            <p style={{ marginTop: "4px", fontSize: "11px", textAlign: "right", color: "#000" }}>
+              Generated on {new Date().toLocaleDateString("en-IN")}
+            </p>
+          </>
+        )}
+      </PrintArea>
+    </div>
+  );
+}
+
+/* ─── Due report (payment records + View → DuePaymentBill) ───────── */
+interface DueOrderRow {
+  id: string;
+  tokenNo: number;
+  billNo: string;
+  customerName: string;
+  customerCode: string | null;
+  originalDue: number;
+  totalPaid: number;
+  currentBalance: number;
+  lastPaymentDate: string | null;
+  order: BillOrder;
+}
+
+function DueReport() {
+  const [filter, setFilter] = useState<"all" | "pending" | "cleared">("all");
+  const [search, setSearch] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [selected, setSelected] = useState<DueOrderRow | null>(null);
+  const [timelineOpen, setTimelineOpen] = useState(false);
+  // Drives the hidden #print-area: 'timeline' = single timeline,
+  // 'by-customer' = grouped-by-customer due report (the only Print-All).
+  const [printMode, setPrintMode] = useState<"timeline" | "by-customer" | null>(null);
+
+  const { data: rows = [], isLoading } = useQuery({
+    queryKey: ["reports-due-grouped", filter],
     queryFn: async () => {
-      const res = await fetch(`/api/reports?${orderParams.toString()}`);
-      if (!res.ok) return [] as ReportOrder[];
-      return ((await res.json()).data ?? []) as ReportOrder[];
+      const res = await fetch(`/api/reports/due?filter=${filter}`);
+      return ((await res.json()).data ?? []) as DueOrderRow[];
     },
   });
 
-  const deliveryOrders = (orderReports ?? []).filter((o) => o.status === "delivery" || o.status === "delivered");
-
-  const orderColumns: ColumnDef<ReportOrder>[] = [
-    { id: "customerName", accessorFn: (row) => row.customer?.name ?? "", header: "Customer", cell: ({ row }) => row.original.customer?.name ?? "Unknown" },
-    { id: "karat", header: "Karat", cell: ({ row }) => row.original.fineness ? `${row.original.fineness}` : "—" },
-    { id: "weight", header: "Weight", cell: ({ row }) => `${(row.original.weight ?? 0).toFixed(3)}g` },
-    { id: "total", header: "Total", cell: ({ row }) => `₹${(row.original.makingCharges ?? 0).toLocaleString("en-IN")}` },
-    { id: "due", header: "Due", cell: ({ row }) => <DueBadge value={row.original.orderBalance ?? 0} /> },
-    { id: "status", header: "Status", cell: ({ row }) => <MiniStatus status={row.original.status} /> },
-    { id: "date", header: "Date", cell: ({ row }) => <span>{formatDate(row.original.recDate ?? row.original.createdAt)}</span> },
-    { id: "employeeName", accessorFn: (row) => row.employee?.name ?? "", header: "Employee", cell: ({ row }) => row.original.employee?.name ?? "—" },
-  ];
-
-  const customerRows = (topCustomers ?? []) as CustomerRow[];
-  const filteredCustomerRows = customerRows.filter((c) => {
-    const q = customerSearch.trim().toLowerCase();
-    if (!q) return true;
-    const name = c.customer?.name?.toLowerCase() ?? "";
-    const phone = c.customer?.phone ?? "";
-    const id = (c.customer?.id ?? c.customerId).toLowerCase();
-    return name.includes(q) || phone.includes(q) || id.includes(q);
+  const filtered = rows.filter((r) => {
+    if (search.trim() && !r.customerName.toLowerCase().includes(search.trim().toLowerCase())) return false;
+    const d = r.order.recDate ? new Date(r.order.recDate) : null;
+    if (from && d && d < new Date(from)) return false;
+    if (to && d && d > new Date(`${to}T23:59:59.999`)) return false;
+    return true;
   });
 
-  const employeeColumns: ColumnDef<Record<string, unknown>>[] = [
-    { accessorKey: "employee.name", header: "Employee", cell: ({ row }) => (row.original.employee as { name: string })?.name ?? "Unassigned" },
-    { accessorKey: "employee.role", header: "Role", cell: ({ row }) => (row.original.employee as { role: string })?.role ?? "—" },
-    { accessorKey: "_count.id", header: "Orders Handled", cell: ({ row }) => (row.original._count as { id: number })?.id ?? 0 },
-    { accessorKey: "_sum.totalAmount", header: "Revenue", cell: ({ row }) => formatCurrency((row.original._sum as { totalAmount: number })?.totalAmount ?? 0) },
-  ];
+  const th: React.CSSProperties = { background: "#f8fafc", color: "#64748b", fontSize: "11px", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", textAlign: "left", padding: "10px 14px" };
+  const td: React.CSSProperties = { padding: "10px 14px", fontSize: "12px", color: "#334155", whiteSpace: "nowrap" };
 
+  const openTimeline = (r: DueOrderRow) => { setSelected(r); setTimelineOpen(true); };
+
+  const filterLabel = filter === "pending" ? "Due Pending" : filter === "cleared" ? "Due Cleared" : "All Orders";
+  const handlePrintTimeline = () => { setPrintMode("timeline"); setTimeout(() => window.print(), 120); };
+  const handlePrintByCustomer = () => { setPrintMode("by-customer"); setTimeout(() => window.print(), 120); };
+
+  // Group the filtered due rows by customer for the grouped print-out.
+  const dueByCustomer = (() => {
+    const map = new Map<string, { name: string; code: string | null; rows: DueOrderRow[] }>();
+    for (const r of filtered) {
+      const key = `${r.customerName}|${r.customerCode ?? ""}`;
+      if (!map.has(key)) map.set(key, { name: r.customerName, code: r.customerCode, rows: [] });
+      map.get(key)!.rows.push(r);
+    }
+    return [...map.values()];
+  })();
+  const totalOutstanding = filtered.reduce((s, r) => s + r.currentBalance, 0);
+
+  // Clear print-area after printing (avoids collision with other print-areas).
+  useEffect(() => {
+    const after = () => setPrintMode(null);
+    window.addEventListener("afterprint", after);
+    return () => window.removeEventListener("afterprint", after);
+  }, []);
+
+  return (
+    <div className="space-y-4">
+      {/* Filter bar */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <span style={{ fontSize: "13px", color: "#475569", fontWeight: 500 }}>Show:</span>
+          <select value={filter} onChange={(e) => setFilter(e.target.value as "all" | "pending" | "cleared")}
+            style={{ height: "36px", borderRadius: "6px", border: "1px solid #e2e8f0", padding: "0 12px", fontSize: "13px", color: "#0f172a", background: "white", cursor: "pointer" }}>
+            <option value="all">All Orders</option>
+            <option value="pending">Due Pending</option>
+            <option value="cleared">Due Cleared</option>
+          </select>
+        </div>
+        <div style={{ position: "relative", width: "260px" }}>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by customer name..." className="pl-9" />
+        </div>
+        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" />
+        <span style={{ color: "#94a3b8" }}>–</span>
+        <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
+        <button type="button" onClick={handlePrintByCustomer} disabled={filtered.length === 0}
+          style={{ marginLeft: "auto", background: "#2d6a9f", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: filtered.length === 0 ? "not-allowed" : "pointer", opacity: filtered.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          <Printer size={15} /> Print All Due Records
+        </button>
+      </div>
+
+      <div className="rounded-md border overflow-x-auto">
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+              {["Bill No", "Token", "Customer", "Original Due", "Current Balance", "Status", "Actions"].map((h) => <th key={h} style={th}>{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              Array.from({ length: 5 }).map((_, i) => (
+                <tr key={i}>{Array.from({ length: 7 }).map((_, j) => <td key={j} style={{ padding: "10px 14px" }}><Skeleton className="h-5 w-full" /></td>)}</tr>
+              ))
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={7} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>No orders with due</td></tr>
+            ) : (
+              filtered.map((r) => {
+                const cleared = Math.abs(r.currentBalance) <= 0.0005;
+                return (
+                  <tr key={r.id} onClick={() => openTimeline(r)}
+                    style={{ borderBottom: "1px solid #eef2f7", cursor: "pointer" }}
+                    onMouseOver={(e) => (e.currentTarget.style.background = "#f0f7ff")}
+                    onMouseOut={(e) => (e.currentTarget.style.background = "transparent")}>
+                    <td style={{ ...td, color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{r.billNo}</td>
+                    <td style={{ ...td, color: "#B8860B", fontWeight: 700 }}>{r.tokenNo}</td>
+                    <td style={{ ...td, color: "#0f172a", fontWeight: 500 }}>{r.customerName}{r.customerCode ? ` (ID ${r.customerCode})` : ""}</td>
+                    <td style={td}>{Math.abs(r.originalDue).toFixed(3)}g</td>
+                    <td style={{ ...td, color: cleared ? "#16a34a" : "#dc2626", fontWeight: 700 }}>{Math.abs(r.currentBalance).toFixed(3)}g</td>
+                    <td style={td}>
+                      <span style={{ background: cleared ? "#dcfce7" : "#fef3c7", color: cleared ? "#14532d" : "#92400e", fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "20px" }}>
+                        {cleared ? "Cleared" : "Pending"}
+                      </span>
+                    </td>
+                    <td style={td} onClick={(e) => e.stopPropagation()}>
+                      <button type="button" onClick={() => openTimeline(r)}
+                        style={{ background: "white", border: "1px solid #e2e8f0", color: "#2d6a9f", borderRadius: "4px", padding: "4px 10px", fontSize: "11px", fontWeight: 500, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                        <Eye size={14} /> View Timeline
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Timeline modal */}
+      <Dialog open={timelineOpen} onOpenChange={setTimelineOpen}>
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle>Due Timeline — Bill {selected?.billNo} (Token {selected?.tokenNo})</DialogTitle>
+          </DialogHeader>
+          {selected && (() => {
+            const original = Math.abs(selected.originalDue);
+            const payments = [...(selected.order.duePayments ?? [])].sort((a, b) => new Date(a.paidAt).getTime() - new Date(b.paidAt).getTime());
+            let cumulative = 0;
+            return (
+              <div>
+                <p style={{ fontSize: "13px", color: "#475569", margin: "0 0 4px 0" }}>Customer: <strong>{selected.customerName}</strong></p>
+                <div style={{ borderTop: "1px dashed #e2e8f0", margin: "10px 0" }} />
+                <p style={{ fontSize: "13px", margin: "0 0 16px 0" }}>
+                  <span style={{ color: "#64748b" }}>Original Due: </span>
+                  <strong style={{ color: "#0f172a" }}>{original.toFixed(3)}g</strong>
+                </p>
+                {payments.length === 0 ? (
+                  <p style={{ textAlign: "center", color: "#94a3b8", fontSize: "13px", padding: "12px 0" }}>No payments recorded yet</p>
+                ) : (
+                  <div style={{ position: "relative", paddingLeft: "20px" }}>
+                    {/* vertical line */}
+                    <div style={{ position: "absolute", left: "5px", top: "6px", bottom: "6px", width: "2px", background: "#e2e8f0" }} />
+                    {payments.map((p, i) => {
+                      cumulative += p.amountPaid;
+                      const remaining = original - cumulative;
+                      const cleared = remaining <= 0.0005;
+                      return (
+                        <div key={i} style={{ position: "relative", marginBottom: i < payments.length - 1 ? "16px" : 0 }}>
+                          <div style={{ position: "absolute", left: "-19px", top: "3px", width: "10px", height: "10px", borderRadius: "50%", background: cleared ? "#16a34a" : "#2d6a9f", border: "2px solid #fff", boxShadow: "0 0 0 1px #cbd5e1" }} />
+                          <p style={{ color: "#475569", fontSize: "12px", margin: 0 }}>
+                            {formatDate(p.paidAt)}, {new Date(p.paidAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                          </p>
+                          <p style={{ margin: "2px 0 0 0", fontSize: "13px" }}>
+                            <span style={{ color: "#64748b" }}>Paid: </span>
+                            <span style={{ color: "#16a34a", fontWeight: 600 }}>{p.amountPaid.toFixed(3)}g</span>
+                          </p>
+                          <p style={{ margin: "2px 0 0 0", fontSize: "13px" }}>
+                            <span style={{ color: "#64748b" }}>Remaining: </span>
+                            <span style={{ color: cleared ? "#16a34a" : "#dc2626", fontWeight: 600 }}>
+                              {Math.max(0, remaining).toFixed(3)}g{cleared ? " ✓ Cleared" : ""}
+                            </span>
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+          <div style={{ borderTop: "1px solid #e2e8f0", marginTop: "16px", paddingTop: "12px", display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+            <button type="button" onClick={handlePrintTimeline}
+              style={{ background: "#2d6a9f", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+              <Printer size={15} /> Print
+            </button>
+            <button type="button" onClick={() => setTimelineOpen(false)}
+              style={{ background: "white", color: "#475569", border: "1px solid #e2e8f0", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
+              Close
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Hidden print source — revealed by @media print rules in globals.css */}
+      <PrintArea active={printMode !== null}>
+        {printMode === "timeline" && selected && (() => {
+          const original = Math.abs(selected.originalDue);
+          const payments = [...(selected.order.duePayments ?? [])].sort((a, b) => new Date(a.paidAt).getTime() - new Date(b.paidAt).getTime());
+          let cumulative = 0;
+          return (
+            <div style={{ color: "#000", padding: "20px" }}>
+              <h2 style={{ textAlign: "center", margin: 0, fontSize: "18px" }}>{SHOP_NAME}</h2>
+              <h3 style={{ textAlign: "center", fontSize: "14px", margin: "4px 0 0" }}>
+                Due Timeline — Bill {selected.billNo} (Token {selected.tokenNo})
+              </h3>
+              <p style={{ fontSize: "12px", color: "#666", margin: "8px 0 0" }}>
+                Customer: {selected.customerName}{selected.customerCode ? ` (ID ${selected.customerCode})` : ""}
+              </p>
+              <hr style={{ margin: "12px 0", border: "none", borderTop: "1px solid #999" }} />
+              <p style={{ margin: 0, fontSize: "13px" }}><strong>Original Due:</strong> {original.toFixed(3)}g</p>
+              <table style={{ width: "100%", borderCollapse: "collapse", marginTop: "12px" }}>
+                <thead>
+                  <tr style={{ borderBottom: "2px solid #000" }}>
+                    <th style={{ textAlign: "left", padding: "6px", fontSize: "12px" }}>Date</th>
+                    <th style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>Paid</th>
+                    <th style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>Remaining</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map((p, i) => {
+                    cumulative += p.amountPaid;
+                    const remaining = Math.max(0, original - cumulative);
+                    const cleared = original - cumulative <= 0.0005;
+                    return (
+                      <tr key={i} style={{ borderBottom: "1px solid #ccc" }}>
+                        <td style={{ padding: "6px", fontSize: "12px" }}>
+                          {new Date(p.paidAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                        </td>
+                        <td style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>{p.amountPaid.toFixed(3)}g</td>
+                        <td style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>
+                          {remaining.toFixed(3)}g{cleared ? " ✓ Cleared" : ""}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {payments.length === 0 && (
+                    <tr><td colSpan={3} style={{ padding: "10px 6px", fontSize: "12px", textAlign: "center" }}>No payments recorded yet</td></tr>
+                  )}
+                </tbody>
+              </table>
+              <p style={{ marginTop: "16px", fontSize: "11px", textAlign: "right" }}>
+                Printed on {new Date().toLocaleDateString("en-IN")}
+              </p>
+            </div>
+          );
+        })()}
+
+        {printMode === "by-customer" && (
+          <div style={{ color: "#000", padding: "20px" }}>
+            <h2 style={{ textAlign: "center", margin: 0, fontSize: "18px" }}>{SHOP_NAME} — Due Report</h2>
+            <p style={{ textAlign: "center", fontSize: "12px", color: "#666", margin: "4px 0 16px" }}>
+              Filter: {filterLabel} · Generated on {new Date().toLocaleDateString("en-IN")}
+            </p>
+            {dueByCustomer.map((cust, ci) => (
+              <div key={ci} className="customer-print-section" style={{ marginBottom: "18px" }}>
+                <strong style={{ fontSize: "13px" }}>{cust.name}{cust.code ? ` · ID ${cust.code}` : ""}</strong>
+                <table style={{ width: "100%", borderCollapse: "collapse", marginTop: "4px" }}>
+                  <thead>
+                    <tr style={{ borderBottom: "2px solid #000" }}>
+                      <th style={{ textAlign: "left", padding: "5px 7px", fontSize: "11px" }}>Bill No</th>
+                      <th style={{ textAlign: "left", padding: "5px 7px", fontSize: "11px" }}>Token</th>
+                      <th style={{ textAlign: "right", padding: "5px 7px", fontSize: "11px" }}>Original Due</th>
+                      <th style={{ textAlign: "right", padding: "5px 7px", fontSize: "11px" }}>Current Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cust.rows.map((r) => (
+                      <tr key={r.id} style={{ borderBottom: "1px solid #ccc" }}>
+                        <td style={{ padding: "5px 7px", fontSize: "11px" }}>{r.billNo}</td>
+                        <td style={{ padding: "5px 7px", fontSize: "11px" }}>{r.tokenNo}</td>
+                        <td style={{ textAlign: "right", padding: "5px 7px", fontSize: "11px" }}>{Math.abs(r.originalDue).toFixed(3)}g</td>
+                        <td style={{ textAlign: "right", padding: "5px 7px", fontSize: "11px" }}>{Math.abs(r.currentBalance).toFixed(3)}g</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+            <hr style={{ border: "none", borderTop: "1px solid #000", margin: "12px 0" }} />
+            <p style={{ fontSize: "12px", fontWeight: 700, margin: 0 }}>
+              Total Outstanding: {totalOutstanding.toFixed(3)}g
+            </p>
+            <p style={{ marginTop: "4px", fontSize: "11px", textAlign: "right" }}>
+              Total customers: {dueByCustomer.length} · Generated on {new Date().toLocaleDateString("en-IN")}
+            </p>
+          </div>
+        )}
+      </PrintArea>
+    </div>
+  );
+}
+
+export default function ReportsPage() {
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold flex items-center gap-2">
           <FileText className="h-6 w-6 text-[#2d6a9f]" /> Reports
         </h2>
-        <p className="text-muted-foreground text-sm mt-1">Analytics and business insights</p>
+        <p className="text-muted-foreground text-sm mt-1">Order records by stage — view &amp; print bills</p>
       </div>
 
-      <Tabs defaultValue="monthly">
+      <Tabs defaultValue="receiving-pending">
         <TabsList className="flex flex-wrap h-auto gap-1">
-          <TabsTrigger value="monthly"><TrendingUp className="mr-1 h-3 w-3" />Monthly</TabsTrigger>
-          <TabsTrigger value="orders"><Package className="mr-1 h-3 w-3" />Orders</TabsTrigger>
-          <TabsTrigger value="customers"><Users className="mr-1 h-3 w-3" />Customers</TabsTrigger>
+          <TabsTrigger value="receiving-pending"><Inbox className="mr-1 h-3 w-3" />Receiving &amp; Pending</TabsTrigger>
+          <TabsTrigger value="processing"><Cog className="mr-1 h-3 w-3" />Processing</TabsTrigger>
+          <TabsTrigger value="completed"><CheckCircle className="mr-1 h-3 w-3" />Completed</TabsTrigger>
           <TabsTrigger value="delivery"><Truck className="mr-1 h-3 w-3" />Delivery</TabsTrigger>
-          <TabsTrigger value="employees"><Users className="mr-1 h-3 w-3" />Employees</TabsTrigger>
+          <TabsTrigger value="due"><IndianRupee className="mr-1 h-3 w-3" />Due</TabsTrigger>
+          <TabsTrigger value="customers"><Users className="mr-1 h-3 w-3" />Customers</TabsTrigger>
+          <TabsTrigger value="employees"><Package className="mr-1 h-3 w-3" />Employees</TabsTrigger>
         </TabsList>
 
-        {/* Monthly */}
-        <TabsContent value="monthly" className="space-y-4">
-          <div className="flex items-center gap-4">
-            <Select value={String(year)} onValueChange={(v) => setYear(parseInt(v))}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {[2023, 2024, 2025, 2026].map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <Card>
-            <CardHeader><CardTitle className="text-base">Revenue vs Expense — {year}</CardTitle></CardHeader>
-            <CardContent>
-              {monthlyLoading ? <Skeleton className="h-80 w-full" /> : (
-                <ResponsiveContainer width="100%" height={320}>
-                  <BarChart data={monthlyData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="month" />
-                    <YAxis tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`} />
-                    <Tooltip formatter={(v) => formatCurrency(Number(v))} />
-                    <Legend />
-                    <Bar dataKey="revenue" name="Revenue" fill="#B8860B" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="expense" name="Expense" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* Orders */}
-        <TabsContent value="orders" className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-40" placeholder="From" />
-            <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-40" placeholder="To" />
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-36"><SelectValue placeholder="All statuses" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All</SelectItem>
-                {["receiving","pending","processing","completed","delivery","due"].map((s) => (
-                  <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              variant="outline"
-              onClick={() => exportToCSV(
-                (orderReports ?? []).map((o) => ({
-                  Customer: o.customer?.name ?? "Unknown", Phone: o.customer?.phone ?? "",
-                  Karat: o.fineness ?? "", Weight: (o.weight ?? 0).toFixed(3),
-                  Total: o.makingCharges ?? 0, Due: o.orderBalance ?? 0,
-                  Status: o.status, Date: formatDate(o.recDate ?? o.createdAt),
-                })),
-                "order-report"
-              )}
-            >
-              <Download className="mr-2 h-4 w-4" /> Export CSV
-            </Button>
-          </div>
-          <OrdersReportTable orders={orderReports ?? []} isLoading={ordersLoading} />
-        </TabsContent>
-
-        {/* Customers */}
-        <TabsContent value="customers">
-          <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
-            <div style={{ position: "relative", width: "320px", maxWidth: "100%" }}>
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={customerSearch}
-                onChange={(e) => setCustomerSearch(e.target.value)}
-                placeholder="Search by name, phone or customer ID..."
-                className="pl-9"
-              />
-            </div>
-            <Button
-              variant="outline"
-              onClick={() => exportToCSV(
-                filteredCustomerRows.map((c) => ({
-                  Name: c.customer?.name ?? "—",
-                  CustomerID: c.customer?.id ?? c.customerId,
-                  Phone: c.customer?.phone ?? "—",
-                  Orders: c._count?.id ?? 0,
-                  Due: (c.customer?.totalDue ?? 0).toFixed(3),
-                })),
-                "customers-report"
-              )}
-            >
-              <Download className="mr-2 h-4 w-4" /> Export CSV
-            </Button>
-          </div>
-
-          <div className="rounded-md border overflow-hidden">
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
-              <thead>
-                <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
-                  {["Customer Name", "Phone", "Orders", "Due"].map((h, i) => (
-                    <th key={h} style={{
-                      textAlign: i === 2 ? "center" : "left",
-                      padding: "10px 16px", fontSize: "11px", fontWeight: 700,
-                      color: "#64748b", letterSpacing: "0.05em", textTransform: "uppercase",
-                      whiteSpace: "nowrap",
-                    }}>{h}</th>
-                  ))}
-                  <th aria-label="Expand" style={{ width: "44px", padding: "10px 16px" }} />
-                </tr>
-              </thead>
-              <tbody>
-                {customersLoading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <tr key={i}>
-                      {Array.from({ length: 5 }).map((_, j) => (
-                        <td key={j} style={{ padding: "10px 16px" }}>
-                          <Skeleton className="h-5 w-full" />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
-                ) : filteredCustomerRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>
-                      No customers found
-                    </td>
-                  </tr>
-                ) : (
-                  filteredCustomerRows.map((c) => {
-                    const cid = c.customer?.id ?? c.customerId;
-                    const isExpanded = expandedId === cid;
-                    const due = c.customer?.totalDue ?? 0;
-                    const dueNode =
-                      due > 0 ? <span style={{ color: "#dc2626", fontWeight: 600 }}>↑ {due.toFixed(3)}g</span>
-                      : due < 0 ? <span style={{ color: "#2563aa", fontWeight: 600 }}>↓ {Math.abs(due).toFixed(3)}g</span>
-                      : <span style={{ color: "#16a34a", fontWeight: 600 }}>✓ Clear</span>;
-                    return (
-                      <React.Fragment key={cid}>
-                        <tr
-                          onClick={() => setExpandedId(isExpanded ? null : cid)}
-                          style={{
-                            cursor: "pointer",
-                            background: isExpanded ? "#f0f7ff" : "transparent",
-                            borderBottom: isExpanded ? "none" : "1px solid #eef2f7",
-                            borderLeft: isExpanded ? "3px solid #2d6a9f" : "3px solid transparent",
-                            transition: "background 0.15s ease",
-                          }}
-                          onMouseOver={(e) => { if (!isExpanded) e.currentTarget.style.background = "#f0f7ff"; }}
-                          onMouseOut={(e) => { if (!isExpanded) e.currentTarget.style.background = "transparent"; }}
-                        >
-                          <td style={{ padding: "10px 16px", fontWeight: 500, color: "#0f172a" }}>
-                            {c.customer?.name ?? "—"}
-                          </td>
-                          <td style={{ padding: "10px 16px", color: "#475569" }}>
-                            {c.customer?.phone ?? "—"}
-                          </td>
-                          <td style={{ padding: "10px 16px", textAlign: "center", color: "#475569" }}>
-                            {c._count?.id ?? 0}
-                          </td>
-                          <td style={{ padding: "10px 16px" }}>
-                            {dueNode}
-                          </td>
-                          <td style={{ padding: "10px 16px", textAlign: "center" }}>
-                            <ChevronDown
-                              size={16}
-                              style={{
-                                color: "#94a3b8",
-                                transition: "transform 0.2s ease",
-                                transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)",
-                              }}
-                            />
-                          </td>
-                        </tr>
-                        {isExpanded && (
-                          <tr>
-                            <td colSpan={5} style={{ padding: 0 }}>
-                              <div style={{
-                                background: "#f8fafc",
-                                borderBottom: "1px solid #e2e8f0",
-                                borderLeft: "3px solid #2d6a9f",
-                                padding: "12px 24px",
-                              }}>
-                                <CustomerOrdersTable customerId={cid} />
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </React.Fragment>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <p style={{ color: "#94a3b8", fontSize: "12px", textAlign: "center", marginTop: "8px" }}>
-            Click on a customer row to view their order history
-          </p>
-        </TabsContent>
-
-        {/* Delivery */}
-        <TabsContent value="delivery">
-          <DataTable columns={orderColumns} data={deliveryOrders} isLoading={ordersLoading} />
-        </TabsContent>
-
-        {/* Employees */}
-        <TabsContent value="employees">
-          <DataTable columns={employeeColumns} data={employeeData ?? []} isLoading={employeeLoading} />
-        </TabsContent>
+        <TabsContent value="receiving-pending"><ReceivingPendingReport /></TabsContent>
+        <TabsContent value="processing"><StatusReportTab status="processing" emptyText="No processing orders" tabName="Processing" /></TabsContent>
+        <TabsContent value="completed"><StatusReportTab status="completed" emptyText="No completed orders" tabName="Completed" /></TabsContent>
+        <TabsContent value="delivery"><StatusReportTab status="delivered" emptyText="No delivered orders" tabName="Delivery" /></TabsContent>
+        <TabsContent value="due"><DueReport /></TabsContent>
+        <TabsContent value="customers"><CustomersReport /></TabsContent>
+        <TabsContent value="employees"><EmployeesReport /></TabsContent>
       </Tabs>
     </div>
   );
