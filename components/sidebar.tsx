@@ -16,6 +16,7 @@ import {
   ChevronDown,
   ChevronRight,
   Gem,
+  PencilLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -37,6 +38,11 @@ const navItems: NavItem[] = [
     label: "Orders",
     href: "/orders",
     icon: ShoppingBag,
+  },
+  {
+    label: "Edit Orders",
+    href: "/edit-orders",
+    icon: PencilLine,
   },
   {
     label: "Expense",

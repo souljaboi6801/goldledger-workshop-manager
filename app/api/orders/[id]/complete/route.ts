@@ -32,7 +32,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const order = await prisma.order.update({
       where: { id },
-      data: { finishedWeight, wastage, totalWeight, orderBalance, isRework, status: newStatus, goldReturnedImmediately: returnedNow },
+      // originalBalance is the frozen completion-time anchor for live per-order due
+      // (live due = originalBalance − linked payments); never overwritten afterward.
+      data: { finishedWeight, wastage, totalWeight, orderBalance, originalBalance: orderBalance, isRework, status: newStatus, goldReturnedImmediately: returnedNow },
     });
 
     // Adjust customer due only when completing (not on rework).

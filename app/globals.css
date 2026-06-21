@@ -287,9 +287,28 @@ body {
   /* Keep each customer block together on one page where possible */
   .customer-print-section { page-break-inside: avoid; }
 
+  /* Wide report tables (Order History, status reports) must fit the page — no
+     horizontal clipping. Distribute columns across the full width and let text wrap
+     instead of relying on the on-screen horizontal scroll. */
+  .print-wide-table table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+  }
+  .print-wide-table th,
+  .print-wide-table td {
+    font-size: 9px !important;
+    padding: 4px !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+    vertical-align: top !important;
+  }
+  .print-wide-table thead th { font-size: 10px !important; }
+
   @page {
-    margin: 1cm;
-    size: A4;
+    size: landscape;
+    margin: 12mm;
   }
 }
 

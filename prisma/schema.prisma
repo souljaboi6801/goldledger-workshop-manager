@@ -93,6 +93,7 @@ model Order {
   totalWeight      Float?    @map("total_weight")
   givenWeight      Float?    @map("given_weight")
   orderBalance     Float     @default(0) @map("order_balance")
+  originalBalance  Float?    @map("original_balance")
   status           String    @default("receiving")
   processingConfirmed   Boolean   @default(false) @map("processing_confirmed")
   processingConfirmedAt DateTime? @map("processing_confirmed_at")
@@ -155,4 +156,16 @@ model ExpenseType {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("expense_types")
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String   @map("entity_id")
+  description String?
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("activity_logs")
 }

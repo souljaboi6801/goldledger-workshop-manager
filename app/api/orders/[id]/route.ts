@@ -74,9 +74,48 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   try {
     await requireAuth();
     const { id } = await params;
-    await prisma.order.delete({ where: { id } });
-    return NextResponse.json({ message: "Deleted" });
+
+    const order = await prisma.order.findUnique({ where: { id }, include: { model: true } });
+    if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+
+    // Reverse this order's LIVE remaining contribution to the customer's due (completed/
+    // delivered only) so deleting it leaves no phantom amount. Live = frozen anchor −
+    // linked payments (those payments are deleted below too).
+    const customer = await prisma.customer.findUnique({ where: { id: order.customerId } });
+    const customerDueBefore = customer?.totalDue ?? 0;
+    const paidAgg = await prisma.duePayment.aggregate({ where: { relatedOrderId: id }, _sum: { amountPaid: true } });
+    const totalPaid = paidAgg._sum.amountPaid ?? 0;
+    const anchor = order.originalBalance ?? order.orderBalance ?? 0;
+    const liveDue = order.goldReturnedImmediately ? 0 : anchor - (anchor > 0 ? totalPaid : -totalPaid);
+    const reversal = ["completed", "delivered"].includes(order.status) && Math.abs(liveDue) > 0.0005 ? liveDue : 0;
+    const customerDueAfter = customerDueBefore - reversal;
+
+    const ops = [];
+    if (customer && reversal !== 0) {
+      ops.push(prisma.customer.update({ where: { id: customer.id }, data: { totalDue: customerDueAfter } }));
+    }
+    // Remove this order's linked payment records (they reference the deleted order).
+    ops.push(prisma.duePayment.deleteMany({ where: { relatedOrderId: id } }));
+    // Deletion is destructive — ALWAYS log it (with a full snapshot for recovery).
+    ops.push(prisma.activityLog.create({
+      data: {
+        action: "deleted",
+        entityType: "order",
+        entityId: order.id,
+        description: `Deleted Order Bill ${order.billNo} Token ${order.tokenNo} (${order.model?.name ?? "—"}) via Edit Orders`,
+        metadata: {
+          deletedOrderSnapshot: JSON.parse(JSON.stringify(order)),
+          customerDueBefore,
+          customerDueAfter,
+        },
+      },
+    }));
+    ops.push(prisma.order.delete({ where: { id } }));
+
+    await prisma.$transaction(ops);
+    return NextResponse.json({ message: "Deleted", customerDueBefore, customerDueAfter });
   } catch (error) {
+    console.error("Order delete failed:", error);
     const message = error instanceof Error ? error.message : "Server error";
     return NextResponse.json({ error: message }, { status: message === "Unauthorized" ? 401 : 500 });
   }

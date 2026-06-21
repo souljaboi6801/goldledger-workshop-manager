@@ -40,22 +40,33 @@ export async function fetchDueBreakdown(customerId: string): Promise<OrderBreakd
     where: {
       customerId,
       status: { in: ["completed", "delivered"] },
-      orderBalance: { not: 0 },
     },
-    include: { model: { select: { name: true } } },
+    include: { model: { select: { name: true } }, duePayments: { select: { amountPaid: true } } },
     orderBy: { createdAt: "desc" },
-    take: 10, // limit to recent 10 orders to keep the message readable
+    take: 20,
   });
 
-  return orders.map((o) => ({
-    tokenNo: o.tokenNo,
-    billNo: o.billNo,
-    date: new Date(o.createdAt).toLocaleDateString("en-IN", {
-      day: "2-digit", month: "short", year: "numeric",
-    }),
-    modelName: o.model?.name || "Unknown",
-    balance: o.orderBalance,
-  }));
+  // Live per-order due = frozen completion balance − linked payments (gold returned → 0).
+  // Reading the stored orderBalance alone was the bug: Due-tab payments only adjust
+  // Customer.totalDue, so the raw field is stale.
+  return orders
+    .map((o) => {
+      const anchor = o.originalBalance ?? o.orderBalance ?? 0;
+      const paid = o.duePayments.reduce((s, p) => s + p.amountPaid, 0);
+      const live = o.goldReturnedImmediately ? 0 : anchor - (anchor > 0 ? paid : -paid);
+      return { o, live };
+    })
+    .filter(({ live }) => Math.abs(live) > 0.0005)
+    .slice(0, 10)
+    .map(({ o, live }) => ({
+      tokenNo: o.tokenNo,
+      billNo: o.billNo,
+      date: new Date(o.createdAt).toLocaleDateString("en-IN", {
+        day: "2-digit", month: "short", year: "numeric",
+      }),
+      modelName: o.model?.name || "Unknown",
+      balance: live,
+    }));
 }
 
 /** Build the Tamil due-reminder message (pure — no network). */

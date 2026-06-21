@@ -51,6 +51,7 @@ export async function POST(req: NextRequest) {
             wastage: index === 0 ? wastage : 0,
             totalWeight: index === 0 ? totalWeight : 0,
             orderBalance: index === 0 ? orderBalance : 0,
+            originalBalance: index === 0 ? orderBalance : 0,
             isRework,
             status: newStatus,
             goldReturnedImmediately: index === 0 ? returnedNow : false,

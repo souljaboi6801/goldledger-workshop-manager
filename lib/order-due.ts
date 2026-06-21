@@ -13,7 +13,8 @@ export function getOrderCurrentDue(items: BillOrder[]): { remaining: number; set
     return ai < bi ? -1 : ai > bi ? 1 : 0;
   });
   const p = sorted[0];
-  const raw = p.orderBalance ?? 0;
+  // Frozen completion anchor (falls back to orderBalance for pre-backfill orders).
+  const raw = p.originalBalance ?? p.orderBalance ?? 0;
   const totalPaid = (p.duePayments ?? []).reduce((s, x) => s + x.amountPaid, 0);
   const returned = !!p.goldReturnedImmediately;
   const remaining = returned ? 0 : raw - (raw > 0 ? totalPaid : -totalPaid);

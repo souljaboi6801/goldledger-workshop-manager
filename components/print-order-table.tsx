@@ -64,7 +64,7 @@ const pTd: React.CSSProperties = { padding: "5px 7px", fontSize: "11px", vertica
 export function PrintOrderTable({ title, orders, columns }: { title: string; orders: Row[]; columns: PrintCol[] }) {
   const groups = groupOrdersByBill(orders);
   return (
-    <div style={{ color: "#000" }}>
+    <div className="print-wide-table" style={{ color: "#000" }}>
       <h2 style={{ textAlign: "center", margin: 0, fontSize: "18px" }}>{SHOP_NAME}</h2>
       <h3 style={{ textAlign: "center", margin: "2px 0 14px", fontSize: "13px" }}>{title}</h3>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>

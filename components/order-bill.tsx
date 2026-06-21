@@ -27,6 +27,7 @@ export interface BillOrder {
   finalWeight?: number | null;
   balance?: number | null;
   orderBalance?: number | null;
+  originalBalance?: number | null;
   wastage?: number | null;
   makingCharges?: number | null;
   finishedWeight?: number | null;
