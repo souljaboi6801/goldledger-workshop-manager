@@ -166,7 +166,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
         body: JSON.stringify({ amount: addAmount, note: addNote || undefined }),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed to add weight");
-      return (await res.json()) as { previousWeight: number; newWeight: number; dueChanged: boolean; oldDue: number | null; newDue: number | null };
+      return (await res.json()) as { previousWeight: number; newWeight: number; dueChanged: boolean; oldDue: number | null; newDue: number | null; whatsapp?: "sent" | "failed" | "skipped" | "none"; customerName?: string };
     },
     onSuccess: (r) => {
       if (!r) return;
@@ -181,7 +181,10 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["customers"] });
       qc.invalidateQueries({ queryKey: ["reports-due-grouped"] });
-      toast.success("Weight added");
+      const who = r.customerName ?? "customer";
+      if (r.whatsapp === "sent") toast.success(`Weight added — WhatsApp confirmation sent to ${who}`);
+      else if (r.whatsapp === "failed") toast.success("Weight added — WhatsApp message could not be sent");
+      else toast.success("Weight added");
     },
     onError: (e: Error) => toast.error(e.message),
   });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { sendDueUpdateMessage } from "@/lib/send-due-update";
 
 const paymentSchema = z.object({
   customerId: z.string().min(1),
@@ -41,8 +42,13 @@ export async function POST(req: NextRequest) {
       }),
     ]);
 
+    // Auto WhatsApp confirmation (non-blocking — payment already saved above).
+    const { whatsapp, customerName } = await sendDueUpdateMessage({
+      customerId, amountPaid, balanceDue, relatedOrderId,
+    });
+
     return NextResponse.json(
-      { data: payment, newTotalDue: updatedCustomer.totalDue },
+      { data: payment, newTotalDue: updatedCustomer.totalDue, whatsapp, customerName },
       { status: 201 }
     );
   } catch (error) {

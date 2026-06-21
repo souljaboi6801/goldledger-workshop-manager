@@ -192,7 +192,7 @@ export function DueTab() {
         body: JSON.stringify({ ...data, relatedOrderId: applyToOrderId || null }),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
-      return (await res.json()) as { newTotalDue: number };
+      return (await res.json()) as { newTotalDue: number; whatsapp?: "sent" | "failed" | "skipped"; customerName?: string };
     },
     onSuccess: async (res) => {
       // FIX 3: aggressively refresh so Current Due / Balance Due / history
@@ -212,7 +212,11 @@ export function DueTab() {
       form.setValue("notes", "");
       setApplyToOrderId("");
       qc.invalidateQueries({ queryKey: ["customer-due-orders", customerId] });
-      toast.success(`Payment recorded. New balance: ${(res?.newTotalDue ?? 0).toFixed(3)}`);
+      const who = res?.customerName ?? "customer";
+      if (res?.whatsapp === "sent") toast.success(`✓ Payment recorded — WhatsApp confirmation sent to ${who}`);
+      else if (res?.whatsapp === "failed") toast.success(`Payment recorded — WhatsApp message could not be sent`);
+      else if (res?.whatsapp === "skipped") toast.success(`Payment recorded (no phone on file — no WhatsApp sent)`);
+      else toast.success(`Payment recorded. New balance: ${(res?.newTotalDue ?? 0).toFixed(3)}`);
     },
     onError: (e: Error) => toast.error(e.message),
   });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { sendDueUpdateMessage } from "@/lib/send-due-update";
 
 const schema = z.object({
   amount: z.number().positive("Amount must be positive"),
@@ -78,7 +79,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       },
     });
 
-    return NextResponse.json({ previousWeight, newWeight, dueChanged, oldDue: previousTotalDue, newDue: newTotalDue });
+    // Auto WhatsApp confirmation when the due actually changed (completed/delivered),
+    // non-blocking — the weight/payment is already saved above.
+    let whatsapp: "sent" | "failed" | "skipped" | "none" = "none";
+    let customerName: string | undefined;
+    if (dueChanged && previousTotalDue != null && newTotalDue != null) {
+      const r = await sendDueUpdateMessage({
+        customerId: existing.customerId,
+        amountPaid: amount,
+        balanceDue: newTotalDue,
+        relatedOrderId: existing.id,
+      });
+      whatsapp = r.whatsapp;
+      customerName = r.customerName;
+    }
+
+    return NextResponse.json({ previousWeight, newWeight, dueChanged, oldDue: previousTotalDue, newDue: newTotalDue, whatsapp, customerName });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
