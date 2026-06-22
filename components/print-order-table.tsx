@@ -41,9 +41,10 @@ const COL: Record<string, PrintCol> = {
   weight:     { header: "Weight", shared: true, align: "right", cell: (o: Row) => (o.phoneOrder ? "—" : gZero(o.weight)) },
   givenWeight:{ header: "Given Weight", shared: true, align: "right", cell: (o: Row) => (o.phoneOrder ? "—" : gZero(o.weight)) },
   finalWt:    { header: "Final Wt", align: "right", cell: (o: Row) => gZero(o.finalWeight) },
-  finishedWt: { header: "Finished Wt", shared: true, align: "right", cell: (o: Row) => gZero(o.finishedWeight) },
-  wastage:    { header: "Wastage", shared: true, align: "right", cell: (o: Row) => gNum(o.wastage) },
-  totalWt:    { header: "Total Wt", shared: true, align: "right", cell: (o: Row) => gZero(o.totalWeight) },
+  // Bill-level weights SUM across all items in the group (not just the primary row).
+  finishedWt: { header: "Finished Wt", shared: true, align: "right", cell: (_o: Row, grp: OrderGroup<Row>) => gZero(grp.items.reduce((s, it) => s + (it.finishedWeight ?? 0), 0)) },
+  wastage:    { header: "Wastage", shared: true, align: "right", cell: (_o: Row, grp: OrderGroup<Row>) => gNum(grp.items.reduce((s, it) => s + (it.wastage ?? 0), 0)) },
+  totalWt:    { header: "Total Wt", shared: true, align: "right", cell: (_o: Row, grp: OrderGroup<Row>) => gZero(grp.items.reduce((s, it) => s + (it.finishedWeight ?? 0) + (it.wastage ?? 0), 0)) },
   employee:   { header: "Employee", shared: true, cell: (o: Row) => o.employee?.name ?? "—" },
   currentDue: { header: "Current Due", shared: true, align: "right", cell: (_o: Row, grp: OrderGroup<Row>) => dueText(grp.items) },
   due:        { header: "Due", shared: true, align: "right", cell: (_o: Row, grp: OrderGroup<Row>) => dueText(grp.items) },

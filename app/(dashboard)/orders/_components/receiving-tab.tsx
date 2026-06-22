@@ -40,6 +40,7 @@ interface Order {
   length: number; lengthUnit: string; clip: string | null; phoneOrder: boolean;
   seal: string | null; finalWeight: number; balance: number; wastage: number;
   makingCharges: number; expectedDelivery: string | null; remarks: string | null;
+  weightRemarks: string | null;
   status: string;
   customer: Customer; model: GoldModel | null;
 }
@@ -65,6 +66,7 @@ interface DraftItem {
   makingCharges: number;
   phoneOrder: boolean;
   remarks: string;
+  expectedDelivery: string;
 }
 
 interface NewCustomerForm {
@@ -101,6 +103,7 @@ const schema = z.object({
   makingCharges: z.number().min(0),
   expectedDelivery: z.string().optional(),
   remarks: z.string().optional(),
+  weightRemarks: z.string().optional(),
 });
 type FormValues = z.infer<typeof schema>;
 
@@ -180,12 +183,13 @@ function Section({ label, first = false }: { label: string; first?: boolean }) {
 
 /* ─── Number field ───────────────────────────────────────────────── */
 function NumField({
-  form, name, label, placeholder = "0.000",
+  form, name, label, placeholder = "0.000", decimals,
 }: {
   form: ReturnType<typeof useForm<FormValues>>;
   name: keyof FormValues;
   label: string;
   placeholder?: string;
+  decimals?: number;
 }) {
   return (
     <FormField
@@ -198,6 +202,7 @@ function NumField({
             <DecimalInput
               style={inp}
               placeholder={placeholder}
+              decimals={decimals}
               value={field.value as number}
               onFocus={inputFocus}
               onBlur={inputBlur}
@@ -420,7 +425,7 @@ export function ReceivingTab() {
       modelId: "", weight: 0, fineness: 0, touchValue: 0, touchType: "half", customPurity: 0,
       length: 0, lengthUnit: "INCH", clip: "", phoneOrder: false, seal: "",
       finalWeight: 0, balance: 0, wastage: 0, makingCharges: 0,
-      expectedDelivery: "", remarks: "",
+      expectedDelivery: "", remarks: "", weightRemarks: "",
     },
   });
 
@@ -573,6 +578,7 @@ export function ReceivingTab() {
     form.setValue("makingCharges", 0);
     form.setValue("phoneOrder", false);
     form.setValue("remarks", "");
+    form.setValue("expectedDelivery", "");
     setWeightManuallyEdited(false);
   }, [form]);
 
@@ -739,7 +745,7 @@ export function ReceivingTab() {
           billNo: v.billNo,
           contactNo: v.contactNo,
           recDate: new Date().toISOString(),
-          expectedDelivery: v.expectedDelivery || null,
+          weightRemarks: v.weightRemarks || null,
           items: draftItems.map((d) => ({
             modelId: d.modelId || null,
             weight: d.weight, fineness: d.fineness,
@@ -750,6 +756,8 @@ export function ReceivingTab() {
             finalWeight: d.finalWeight, wastage: d.wastage,
             makingCharges: d.makingCharges, phoneOrder: d.phoneOrder,
             remarks: d.remarks,
+            // PER-ITEM expected delivery (no longer locked to the first item's date).
+            expectedDelivery: d.expectedDelivery || null,
           })),
         }),
       });
@@ -813,6 +821,7 @@ export function ReceivingTab() {
       makingCharges: order.makingCharges,
       expectedDelivery: order.expectedDelivery ? order.expectedDelivery.split("T")[0] : "",
       remarks: order.remarks ?? "",
+      weightRemarks: order.weightRemarks ?? "",
     });
   };
 
@@ -844,6 +853,7 @@ export function ReceivingTab() {
         finalWeight: v.finalWeight, wastage: v.wastage,
         makingCharges: v.makingCharges, phoneOrder: v.phoneOrder,
         remarks: v.remarks ?? "",
+        expectedDelivery: v.expectedDelivery ?? "",
       },
     ]);
     clearItemFields();
@@ -1223,6 +1233,7 @@ export function ReceivingTab() {
                     <DecimalInput
                       placeholder={phoneOrder ? "Disabled for phone order" : "0.000"}
                       disabled={lockMeasure}
+                      decimals={3}
                       style={lockMeasure ? inpDisabled : inp}
                       value={weight}
                       onFocus={lockMeasure ? undefined : inputFocus}
@@ -1257,6 +1268,18 @@ export function ReceivingTab() {
                       : "Auto-calculates from touch values; you can override it"}
                   </p>
                 )}
+              </div>
+
+              {/* Weight Remarks — stays on the bill from Receiving through Delivery */}
+              <div style={{ gridColumn: "1 / -1" }}>
+                <label style={lbl}>Weight Remarks</label>
+                <FormField control={form.control} name="weightRemarks" render={({ field }) => (
+                  <FormControl>
+                    <input style={inp} placeholder="Notes about the gold/weight..."
+                      value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value)}
+                      onFocus={inputFocus} onBlur={inputBlur} />
+                  </FormControl>
+                )} />
               </div>
             </div>
 
@@ -1302,7 +1325,7 @@ export function ReceivingTab() {
                   <FormControl><input style={inp} placeholder="e.g. 916 TR" {...field} onFocus={inputFocus} onBlur={inputBlur} /></FormControl>
                 )} />
               </div>
-              <NumField form={form} name="finalWeight" label="Final Weight" />
+              <NumField form={form} name="finalWeight" label="Final Weight" decimals={3} />
 
               {/* Balance shows the selected customer's current due (read-only, in grams) */}
               {(() => {
@@ -1339,7 +1362,7 @@ export function ReceivingTab() {
                 );
               })()}
 
-              <NumField form={form} name="wastage" label="Wastage" />
+              <NumField form={form} name="wastage" label="Wastage" decimals={3} />
               <NumField form={form} name="makingCharges" label="Making Charges" placeholder="0" />
             </div>
 
@@ -1349,21 +1372,15 @@ export function ReceivingTab() {
                 <label style={lbl}>Expected Delivery</label>
                 <FormField control={form.control} name="expectedDelivery" render={({ field }) => (
                   <FormControl>
-                    <input type="date"
-                      disabled={isCustomerLocked}
-                      style={isCustomerLocked ? inpDisabled : inp}
-                      {...field}
-                      onFocus={isCustomerLocked ? undefined : inputFocus}
-                      onBlur={isCustomerLocked ? undefined : inputBlur} />
+                    <input type="date" style={inp} {...field}
+                      onFocus={inputFocus} onBlur={inputBlur} />
                   </FormControl>
                 )} />
-                {isCustomerLocked && (
-                  <p style={{ color: "#94a3b8", fontSize: "11px", fontStyle: "italic", margin: "4px 0 0 0" }}>
-                    Delivery date locked for this bill (applies to all items)
-                  </p>
-                )}
+                <p style={{ color: "#94a3b8", fontSize: "11px", margin: "4px 0 0 0" }}>
+                  Set per item — each item in this bill can have its own delivery date.
+                </p>
               </div>
-              {/* FIX 7: Remarks as a proper textarea bound to the form value */}
+              {/* General Remarks — editable on Receiving / Pending / Processing */}
               <div>
                 <label style={lbl}>Remarks</label>
                 <FormField control={form.control} name="remarks" render={({ field }) => (
@@ -1897,13 +1914,14 @@ export function ReceivingTab() {
             touchValue: v.touchValue, touchType: v.touchType, customPurity: v.customPurity,
             length: v.length, lengthUnit: v.lengthUnit, clip: v.clip ?? "", seal: v.seal ?? "",
             finalWeight: v.finalWeight, wastage: v.wastage, makingCharges: v.makingCharges, phoneOrder: v.phoneOrder,
+            remarks: v.remarks ?? "", expectedDelivery: v.expectedDelivery ?? "",
           } as DraftItem];
           const bills: BillOrder[] = source.map((d) => ({
             tokenNo: v.tokenNo, billNo: v.billNo, recDate: now.toISOString(), status: "receiving",
             phoneOrder: d.phoneOrder, fineness: d.fineness, touchType: d.touchType, touchValue: d.touchValue, customPurity: d.customPurity,
             weight: d.weight, length: d.length, lengthUnit: d.lengthUnit, clip: d.clip, seal: d.seal,
             finalWeight: d.finalWeight, wastage: d.wastage, makingCharges: d.makingCharges,
-            expectedDelivery: v.expectedDelivery || null, remarks: v.remarks || null,
+            expectedDelivery: d.expectedDelivery || null, remarks: d.remarks || null,
             model: { name: d.modelName }, employee: null, customer: cust,
           }));
           return <OrderBill items={bills} />;

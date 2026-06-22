@@ -306,8 +306,12 @@ body {
   }
   .print-wide-table thead th { font-size: 10px !important; }
 
+  /* Default orientation is PORTRAIT. Wide reports switch to landscape at print time
+     via a dynamically-injected @page rule (see components/print-orientation.tsx) —
+     a named @page with a conflicting size is unreliable in Chrome and was leaking
+     landscape onto narrow prints like the Expense report. */
   @page {
-    size: landscape;
+    size: portrait;
     margin: 12mm;
   }
 }

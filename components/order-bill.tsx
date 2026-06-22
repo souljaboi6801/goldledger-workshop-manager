@@ -37,6 +37,7 @@ export interface BillOrder {
   expectedDelivery?: string | null;
   deliveredAt?: string | null;
   remarks?: string | null;
+  weightRemarks?: string | null;
   model?: { name: string } | null;
   employee?: { name: string } | null;
   customer?: { name: string; phone?: string | null; city?: string | null; customerCode?: string | null; totalDue?: number | null } | null;
@@ -103,8 +104,18 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
   const bal = first.balance ?? first.orderBalance ?? 0;
   const balColor = bal > 0 ? "#dc2626" : bal < 0 ? "#2563aa" : "#16a34a";
   const statusLabel = first.status.charAt(0).toUpperCase() + first.status.slice(1);
-  const isCompletedish = ["completed", "delivered"].includes(first.status) || first.finishedWeight != null;
   const isDelivered = first.status === "delivered" || first.givenWeight != null;
+  // Bill-level completion: the due/balance figures are only meaningful once EVERY item in
+  // the bill is completed/delivered (due is deferred until the last batch). While items
+  // remain, show a progress note instead of a misleading "settled".
+  const DONE = ["completed", "delivered"];
+  const completedItems = sorted.filter((it) => DONE.includes(it.status));
+  const allItemsComplete = sorted.length > 0 && completedItems.length === sorted.length;
+  const pendingItems = sorted.filter((it) => !DONE.includes(it.status));
+  // Per-item employee: only show the single Delivery-area line when all items share one
+  // employee; otherwise the per-item table column below is authoritative.
+  const employeeNames = sorted.map((it) => it.employee?.name ?? null);
+  const allSameEmployee = employeeNames.every((n) => n === employeeNames[0]);
   /* measurement value: dash for phone orders */
   const m = (v: React.ReactNode) => (phone ? "—" : v);
   const itemsTotalFinal = sorted.reduce((s, it) => s + (it.finalWeight ?? 0), 0);
@@ -155,6 +166,7 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
       <Row label="Weight (Original)" value={m(g(first.weight))} />
       <Row label="Phone Order" value={phone ? "Yes" : "No"} />
       <Row label="Previous Due" value={g(bal)} color={balColor} weight={700} />
+      {first.weightRemarks?.trim() && <Row label="Weight Remarks" value={first.weightRemarks} />}
 
       <Divider />
       <p style={sectionStyle}>Items ({items.length})</p>
@@ -168,6 +180,7 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
             <th style={itTh}>Seal</th>
             <th style={{ ...itTh, textAlign: "right" }}>Final Wt</th>
             <th style={{ ...itTh, textAlign: "right" }}>Making</th>
+            <th style={itTh}>Employee</th>
           </tr>
         </thead>
         <tbody>
@@ -180,12 +193,13 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
               <td style={itTd}>{it.seal || "—"}</td>
               <td style={{ ...itTd, textAlign: "right" }}>{g(it.finalWeight)}</td>
               <td style={{ ...itTd, textAlign: "right" }}>{`₹${(it.makingCharges ?? 0).toLocaleString("en-IN")}`}</td>
+              <td style={itTd}>{it.employee?.name ?? "—"}</td>
             </tr>
           ))}
           <tr>
             <td style={{ ...itTd, fontWeight: 700, borderBottom: "none" }} colSpan={5}>Total</td>
             <td style={{ ...itTd, textAlign: "right", fontWeight: 700, borderBottom: "none" }}>{g(itemsTotalFinal)}</td>
-            <td style={{ ...itTd, borderBottom: "none" }} />
+            <td style={{ ...itTd, borderBottom: "none" }} colSpan={2} />
           </tr>
         </tbody>
       </table>
@@ -200,10 +214,33 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
         </div>
       )}
 
-      {isCompletedish && (() => {
-        // Consolidated completion figures live on the first row of the group.
-        const totalW = first.totalWeight ?? (first.finishedWeight ?? 0) + (first.wastage ?? 0);
-        const currentDue = first.orderBalance ?? (totalW - (first.weight ?? 0));
+      {/* Partial bill — items still pending: show progress, NEVER a due/settled figure
+          (due is deferred until the whole bill is finished). */}
+      {!allItemsComplete && completedItems.length > 0 && (
+        <>
+          <Divider />
+          <p style={sectionStyle}>Completion Status</p>
+          <Row label="Progress" value={`${completedItems.length} of ${sorted.length} items completed`} />
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "2px 0" }}>
+            <span style={labelStyle}>Remaining</span>
+            <span style={{ ...valueStyle, color: "#b45309", fontWeight: 600 }}>
+              {pendingItems.map((it) => it.model?.name ?? "Item").join(", ")}
+            </span>
+          </div>
+          <p style={{ ...labelStyle, color: "#94a3b8", fontSize: "11px", textAlign: "right", margin: "2px 0 0 0" }}>
+            Due will be calculated once all items are finished.
+          </p>
+        </>
+      )}
+
+      {allItemsComplete && (() => {
+        // Bill-level completion figures = SUM across every item in the bill (multi-item
+        // bills store per-item finishedWeight/wastage; summing is correct whether the
+        // values sit on the primary only or are spread across items).
+        const sumFinished = sorted.reduce((s, it) => s + (it.finishedWeight ?? 0), 0);
+        const sumWastage = sorted.reduce((s, it) => s + (it.wastage ?? 0), 0);
+        const totalW = sumFinished + sumWastage;
+        const currentDue = totalW - (first.weight ?? 0);
         const rawAbs = Math.abs(currentDue);
         const remAbs = Math.abs(remainingForThisOrder);
         const partiallyPaid = !isSettled && hasOrderPayments && remAbs < rawAbs - 0.0005;
@@ -218,8 +255,8 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
           <>
             <Divider />
             <p style={sectionStyle}>Completion</p>
-            <Row label="Finished Weight" value={g(first.finishedWeight)} />
-            <Row label="Wastage" value={g(first.wastage)} />
+            <Row label="Finished Weight" value={g(sumFinished)} />
+            <Row label="Wastage" value={g(sumWastage)} />
             <Row label="Total Weight" value={g(totalW)} />
 
             {/* Current Due — reflects settlement state, not the frozen raw figure */}
@@ -307,12 +344,14 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
 
       <Divider />
       <Row label="Status" value={`${first.status === "completed" || first.status === "delivered" ? "✓ " : ""}${statusLabel}`} />
-      <Row label="Employee" value={first.employee?.name ?? "—"} />
+      {/* Single employee line only as a fallback when every item shares one employee;
+          otherwise the per-item Employee column in the Items table is authoritative. */}
+      {allSameEmployee && <Row label="Employee" value={first.employee?.name ?? "—"} />}
 
       {/* Settlement status — reflects the LIVE resolution state of this order's balance
           (gold returned at delivery, or payments linked via relatedOrderId), instead of
           freezing the original (possibly negative) figure. */}
-      {isCompletedish && (returned || hasOrderPayments || Math.abs(rawOrderBalance) > 0.0005) && (() => {
+      {allItemsComplete && (returned || hasOrderPayments || Math.abs(rawOrderBalance) > 0.0005) && (() => {
         const settledBox: React.CSSProperties = {
           background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "6px",
           padding: "10px 14px", color: "#16a34a", fontSize: "12px",

@@ -7,6 +7,8 @@ interface DecimalInputProps
   /** Numeric form value (0 is rendered as an empty field so placeholders show). */
   value: number;
   onChange: (value: number) => void;
+  /** When set, reformat the field to this many decimals on blur (e.g. 3 → "7.500"). */
+  decimals?: number;
 }
 
 /**
@@ -18,7 +20,7 @@ interface DecimalInputProps
  * - always reports a number to the form via onChange (parseFloat || 0)
  */
 export const DecimalInput = React.forwardRef<HTMLInputElement, DecimalInputProps>(
-  ({ value, onChange, ...props }, ref) => {
+  ({ value, onChange, decimals, onBlur, ...props }, ref) => {
     const [str, setStr] = React.useState(value ? String(value) : "");
 
     // Sync when the value changes from outside (reset, auto-calc, phone-order zeroing)
@@ -46,6 +48,14 @@ export const DecimalInput = React.forwardRef<HTMLInputElement, DecimalInputProps
       onChange(parseFloat(v) || 0);
     };
 
+    const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+      if (decimals != null && str.trim() !== "") {
+        const n = parseFloat(str);
+        if (!isNaN(n)) setStr(n.toFixed(decimals));
+      }
+      onBlur?.(e);
+    };
+
     return (
       <input
         ref={ref}
@@ -53,6 +63,7 @@ export const DecimalInput = React.forwardRef<HTMLInputElement, DecimalInputProps
         inputMode="decimal"
         value={str}
         onChange={(e) => handleChange(e.target.value)}
+        onBlur={handleBlur}
         {...props}
       />
     );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -15,6 +15,7 @@ interface Order {
   orderBalance: number; expectedDelivery: string | null;
   customer: { name: string; phone: string | null; city: string | null; };
   model: { name: string } | null;
+  employee: { name: string } | null;
 }
 
 /* Expected-delivery cell: red+Overdue if past, amber+Today if today, else grey */
@@ -74,6 +75,25 @@ export function DeliveryTab() {
     o.customer.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  // DISPLAY-ONLY consolidation: the combined finished weight / wastage and the bill-level
+  // balance are stored only on the bill's primary (lowest-id) row; sibling rows store 0.
+  // Sum them per bill (billNo + tokenNo) so EVERY row in a bill shows the same combined
+  // figures instead of a misleading 0.000. Storage is untouched.
+  const billAgg = useMemo(() => {
+    const m = new Map<string, { finished: number; wastage: number; balance: number }>();
+    for (const o of orders) {
+      const key = `${o.billNo}|${o.tokenNo}`;
+      const e = m.get(key) ?? { finished: 0, wastage: 0, balance: 0 };
+      e.finished += o.finishedWeight ?? 0;
+      e.wastage += o.wastage ?? 0;
+      e.balance += o.orderBalance ?? 0;
+      m.set(key, e);
+    }
+    return m;
+  }, [orders]);
+  const aggOf = (o: Order) =>
+    billAgg.get(`${o.billNo}|${o.tokenNo}`) ?? { finished: 0, wastage: 0, balance: 0 };
+
   const toggle = (id: string) => setSelected(prev => {
     const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n;
   });
@@ -97,30 +117,42 @@ export function DeliveryTab() {
     finally { setBusy(false); }
   };
 
-  // FIX 16: deliver AND send a Tamil WhatsApp notification per order
+  // Deliver AND send ONE consolidated Tamil WhatsApp per bill-batch (items finished/
+  // delivered together). Selected items are grouped by bill+token; each group is
+  // delivered in a single call that sends one message (partial or final).
   const handleDeliverWithMessage = async () => {
     const toDeliver = filteredOrders.filter(o => selected.has(o.id));
     if (!toDeliver.length) return;
     setBusy(true);
-    let delivered = 0, sent = 0;
+
+    // Group the selection by bill (billNo + tokenNo).
+    const groups = new Map<string, Order[]>();
+    for (const o of toDeliver) {
+      const key = `${o.billNo}|${o.tokenNo}`;
+      (groups.get(key) ?? groups.set(key, []).get(key)!).push(o);
+    }
+
+    let delivered = 0, sent = 0, done = 0;
     const skipped: string[] = [];
     try {
-      for (const o of toDeliver) {
-        await deliverMutation.mutateAsync({ id: o.id, givenWeight: o.weight });
-        delivered++;
-        toast.message(`Delivering and sending messages… ${delivered}/${toDeliver.length}`);
+      for (const [, group] of groups) {
+        done++;
+        toast.message(`Delivering and sending messages… ${done}/${groups.size}`);
         try {
-          const res = await fetch("/api/whatsapp/send-delivery", {
+          const res = await fetch("/api/orders/deliver-batch", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ orderId: o.id }),
+            body: JSON.stringify({ orderIds: group.map(o => o.id) }),
           });
           const data = await res.json();
-          if (data.skipped) skipped.push(o.customer.name);
-          else if (data.success) sent++;
-        } catch { /* WhatsApp failure must not block delivery */ }
+          if (!res.ok) throw new Error(data.error ?? "Failed");
+          delivered += data.delivered ?? group.length;
+          if (data.whatsapp === "sent") sent++;
+          else if (data.whatsapp === "skipped") skipped.push(group[0].customer.name);
+        } catch { /* WhatsApp/delivery failure on one bill must not block the rest */ }
       }
       qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: ["customers"] });
       let msg = `${delivered} order(s) delivered, ${sent} WhatsApp message(s) sent`;
       if (skipped.length) msg += ` · Skipped (no phone): ${skipped.join(", ")}`;
       toast.success(msg);
@@ -196,7 +228,7 @@ export function DeliveryTab() {
                   <th style={{ ...TH, width: "40px", textAlign: "center" as const }}>
                     <Checkbox checked={selected.size === filteredOrders.length && filteredOrders.length > 0} onCheckedChange={toggleAll} />
                   </th>
-                  {["Bill No", "Token", "Date", "Time", "Customer", "Mobile", "Area", "Model", "Expected", "Finished Wg", "Wastage", "Total Wg", "Given Wg", "Balance"].map(h => (
+                  {["Bill No", "Token", "Date", "Time", "Customer", "Mobile", "Area", "Model", "Employee", "Expected", "Final Wg", "Finished Wg", "Wastage", "Total Wg", "Given Wg", "Balance"].map(h => (
                     <th key={h} style={TH}>{h}</th>
                   ))}
                 </tr>
@@ -204,7 +236,8 @@ export function DeliveryTab() {
               <tbody>
                 {filteredOrders.map((order, i) => {
                   const isSel = selected.has(order.id);
-                  const balPos = order.orderBalance > 0;
+                  const agg = aggOf(order);
+                  const balPos = agg.balance > 0;
                   return (
                     <tr key={order.id}
                       className="anim-row"
@@ -231,16 +264,20 @@ export function DeliveryTab() {
                       </td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.employee?.name ?? "—"}</td>
                       <td style={{ padding: "0 12px" }}><ExpectedCell value={order.expectedDelivery} /></td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.finishedWeight?.toFixed(3) ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.wastage.toFixed(3)}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.totalWeight?.toFixed(3) ?? "—"}</td>
+                      {/* Final Weight = the per-item receiving-time estimate (individual). */}
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.finalWeight?.toFixed(3) ?? "—"}</td>
+                      {/* Finished/Wastage/Total/Balance: bill-level combined figures shown on every sibling row. */}
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{agg.finished.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{agg.wastage.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{(agg.finished + agg.wastage).toFixed(3)}</td>
                       {/* FIX 11: Given Weight is read-only = original weight from receiving */}
                       <td style={{ padding: "0 12px", color: "#0f172a", fontWeight: 600 }}>
                         {order.weight?.toFixed(3) ?? "0.000"}
                       </td>
                       <td style={{ padding: "0 12px", fontWeight: 600, color: balPos ? "#dc2626" : "#16a34a" }}>
-                        {order.orderBalance.toFixed(3)}
+                        {agg.balance.toFixed(3)}
                       </td>
                     </tr>
                   );
@@ -312,12 +349,15 @@ export function DeliveryTab() {
       {/* FIX 8: printable delivery list */}
       <PrintList
         title="Orders Ready for Delivery"
-        headers={["Token", "Customer", "Model", "Finished Wt", "Total Wt", "Given Wt", "Balance"]}
-        rows={filteredOrders.map(o => [
-          o.tokenNo, o.customer.name, o.model?.name ?? "-",
-          o.finishedWeight?.toFixed(3) ?? "-", o.totalWeight?.toFixed(3) ?? "-",
-          `${o.weight.toFixed(3)}g`, o.orderBalance.toFixed(3),
-        ])}
+        headers={["Token", "Customer", "Model", "Final Wt", "Finished Wt", "Total Wt", "Given Wt", "Balance"]}
+        rows={filteredOrders.map(o => {
+          const a = aggOf(o);
+          return [
+            o.tokenNo, o.customer.name, o.model?.name ?? "-",
+            o.finalWeight?.toFixed(3) ?? "-", a.finished.toFixed(3), (a.finished + a.wastage).toFixed(3),
+            `${o.weight.toFixed(3)}g`, a.balance.toFixed(3),
+          ];
+        })}
       />
     </div>
   );

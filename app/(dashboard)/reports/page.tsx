@@ -17,7 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/utils";
-import { OrderBill, type BillOrder } from "@/components/order-bill";
+import { type BillOrder } from "@/components/order-bill";
+import { OrderBillView } from "@/components/order-bill-view";
 import { PrintArea } from "@/components/print-area";
 
 type ReportRow = BillOrder & { id: string };
@@ -157,6 +158,11 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
                 const dueColor = dueInfo.settled ? "#16a34a" : dueInfo.remaining > 0 ? "#dc2626" : "#2563aa";
                 const dueLabel = dueInfo.settled ? "✓ Clear" : dueInfo.remaining > 0 ? `${dueInfo.remaining.toFixed(3)}g` : `-${Math.abs(dueInfo.remaining).toFixed(3)}g`;
                 const baseBg = multi ? "#f7faff" : "transparent";
+                // Bill-level weights SUM across all items in the group.
+                const sumFinished = grp.items.reduce((s, it) => s + (it.finishedWeight ?? 0), 0);
+                const sumWastage = grp.items.reduce((s, it) => s + (it.wastage ?? 0), 0);
+                const sumTotalW = sumFinished + sumWastage;
+                const anyCompleted = grp.items.some((it) => it.finishedWeight != null);
                 return (
                   <React.Fragment key={grp.key}>
                     <tr
@@ -181,9 +187,9 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
                       {givenFinished ? (
                         <>
                           <td style={td}>{p.phoneOrder || !p.weight ? "—" : `${p.weight.toFixed(3)}g`}</td>
-                          <td style={td}>{(p.finishedWeight ?? 0) > 0 ? `${(p.finishedWeight ?? 0).toFixed(3)}g` : "—"}</td>
-                          <td style={td}>{p.finishedWeight != null ? `${(p.wastage ?? 0).toFixed(3)}g` : "—"}</td>
-                          <td style={td}>{(p.totalWeight ?? 0) > 0 ? `${(p.totalWeight ?? 0).toFixed(3)}g` : "—"}</td>
+                          <td style={td}>{sumFinished > 0 ? `${sumFinished.toFixed(3)}g` : "—"}</td>
+                          <td style={td}>{anyCompleted ? `${sumWastage.toFixed(3)}g` : "—"}</td>
+                          <td style={td}>{sumTotalW > 0 ? `${sumTotalW.toFixed(3)}g` : "—"}</td>
                         </>
                       ) : (
                         <td style={td}>{p.phoneOrder ? "—" : `${(p.weight ?? 0).toFixed(3)}g`}</td>
@@ -243,7 +249,7 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
 
       {/* Hidden print source (revealed by the @media print rules) */}
       <PrintArea active={printMode !== null}>
-        {printMode === "bill" && selected && <OrderBill items={billGroup(selected)} />}
+        {printMode === "bill" && selected && <OrderBillView billNo={selected.billNo} tokenNo={selected.tokenNo} fallback={billGroup(selected)} />}
         {printMode === "all" && <PrintOrderTable title={`${tabName} Report`} orders={orders} columns={printCols} />}
         {printMode === "row" && printRow && <PrintOrderTable title={`${tabName} Report`} orders={billGroup(printRow)} columns={printCols} />}
       </PrintArea>
@@ -253,7 +259,7 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader><DialogTitle>Order Bill</DialogTitle></DialogHeader>
           <div style={{ maxHeight: "70vh", overflowY: "auto" }}>
-            {selected && <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px" }}><OrderBill items={billGroup(selected)} /></div>}
+            {selected && <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px" }}><OrderBillView billNo={selected.billNo} tokenNo={selected.tokenNo} fallback={billGroup(selected)} /></div>}
           </div>
           <DialogFooter>
             <div style={{ display: "flex", gap: "8px", width: "100%" }}>

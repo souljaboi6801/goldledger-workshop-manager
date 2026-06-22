@@ -94,19 +94,42 @@ export function CompletedTab() {
     return [...map.values()];
   }, [processingOrders]);
 
-  const selectedGroup    = groups.find(g => g.key === groupKey);
-  // Weight (Original) is identical across items (locked at receiving), so take the first.
-  const weightOriginal   = selectedGroup?.items[0]?.weight ?? 0;
-  const totalFinalWeight = selectedGroup?.items.reduce((s, it) => s + it.finalWeight, 0) ?? 0;
-  const totalWeight = finishedWeight + wastage;
-  // Balance is measured against the original (touch-derived) Weight.
-  const balance     = totalWeight - weightOriginal;
-  const customerDue = selectedGroup?.customer.totalDue ?? 0;   // + customer owes, - shop owes
-
   // FIX 2: shop-owes-customer gold returned on the spot at delivery
   const [goldReturnedAtDelivery, setGoldReturnedAtDelivery] = useState(false);
+  // BATCH 3: which of the bill's still-processing items are finishing THIS round.
+  const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
 
-  type BatchPayload = { billNo: string; tokenNo: number; finishedWeight: number; wastage: number; isRework: boolean; goldReturnedImmediately: boolean };
+  const selectedGroup    = groups.find(g => g.key === groupKey);
+  // Weight (Original) is the shared given weight for the whole bill.
+  const weightOriginal   = selectedGroup?.items[0]?.weight ?? 0;
+  const customerDue = selectedGroup?.customer.totalDue ?? 0;   // + customer owes, - shop owes
+
+  // Full bill (incl. already-completed siblings) — to know the total item count and how
+  // much gold prior batches already consumed (for the final bill-level balance preview).
+  const { data: billSiblings = [] } = useQuery({
+    queryKey: ["bill-group", selectedGroup?.billNo, selectedGroup?.tokenNo],
+    queryFn: async () => {
+      if (!selectedGroup) return [] as { id: string; status: string; finishedWeight: number | null; wastage: number }[];
+      const res = await fetch(`/api/orders/bill-group?billNo=${encodeURIComponent(selectedGroup.billNo)}&tokenNo=${selectedGroup.tokenNo}`);
+      if (!res.ok) return [];
+      return ((await res.json()).items ?? []) as { id: string; status: string; finishedWeight: number | null; wastage: number }[];
+    },
+    enabled: !!selectedGroup,
+  });
+
+  const selectedItems = selectedGroup ? selectedGroup.items.filter(it => selectedItemIds.has(it.id)) : [];
+  const totalFinalWeight = selectedItems.reduce((s, it) => s + it.finalWeight, 0);
+  const DONE = ["completed", "delivered"];
+  const billTotalCount = billSiblings.length || (selectedGroup?.items.length ?? 0);
+  const completedSoFar = billSiblings.filter(s => DONE.includes(s.status)).length;
+  const priorConsumed = billSiblings.filter(s => DONE.includes(s.status)).reduce((s, o) => s + (o.finishedWeight ?? 0) + (o.wastage ?? 0), 0);
+  const isFinalRound = billTotalCount > 0 && (completedSoFar + selectedItemIds.size) >= billTotalCount;
+  const thisRoundTotal = finishedWeight + wastage;
+  const totalConsumed = priorConsumed + thisRoundTotal;
+  // Bill-level balance — only meaningful (and only applied) on the final round.
+  const balance = totalConsumed - weightOriginal;
+
+  type BatchPayload = { orderIds: string[]; finishedWeight: number; wastage: number; isRework: boolean; goldReturnedImmediately: boolean };
   const completeMutation = useMutation({
     mutationFn: async (data: BatchPayload) => {
       const res = await fetch(`/api/orders/complete-batch`, {
@@ -115,38 +138,59 @@ export function CompletedTab() {
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
-      return (await res.json()) as { newTotalDue?: number; count?: number };
+      return (await res.json()) as { newTotalDue?: number; count?: number; deferred?: boolean; completedCount?: number; totalCount?: number };
     },
     onSuccess: (res, vars) => {
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["customers"] });
+      qc.invalidateQueries({ queryKey: ["bill-group"] });
       const newDue = res?.newTotalDue ?? 0;
       const n = res?.count ?? 1;
       const itemLabel = `${n} item${n === 1 ? "" : "s"}`;
       if (vars.isRework) {
         toast.success(`Sent back to Pending (Rework) — ${itemLabel}`);
+      } else if (res?.deferred) {
+        toast.success(`Completed ${itemLabel}. ${res.completedCount}/${res.totalCount} done — due will be calculated once all items finish`);
       } else if (vars.goldReturnedImmediately) {
-        toast.success(`Completed ${itemLabel}. Excess gold returned at delivery — no due added`);
+        toast.success(`Bill completed. Excess gold returned at delivery — no due added`);
       } else if (newDue < 0) {
-        toast.success(`Completed ${itemLabel}. Shop owes ${Math.abs(newDue).toFixed(3)}g`);
+        toast.success(`Bill completed. Shop owes ${Math.abs(newDue).toFixed(3)}g`);
       } else {
-        toast.success(`Completed ${itemLabel}. Customer due: ${newDue.toFixed(3)}g`);
+        toast.success(`Bill completed. Customer due: ${newDue.toFixed(3)}g`);
       }
       form.reset({ orderId: "", finishedWeight: 0, wastage: 0, isRework: false });
       setGoldReturnedAtDelivery(false);
+      setSelectedItemIds(new Set());
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  // When a token is picked, pre-fill from the batch's SAVED data (first item carries
-  // the consolidated completion figures). Both stay editable.
+  // Pre-fill the combined Finished/Wastage inputs from the selected items' Receiving-time
+  // values: Wastage = sum of each item's receiving wastage estimate; Finished Weight = sum
+  // of any already-saved finishedWeight (0/blank if none). Both stay fully editable.
+  const prefillFromItems = (items: Order[]) => {
+    const wastageSum = items.reduce((s, it) => s + (it.wastage ?? 0), 0);
+    const finishedSum = items.reduce((s, it) => s + (it.finishedWeight ?? 0), 0);
+    form.setValue("wastage", wastageSum);
+    form.setValue("finishedWeight", finishedSum > 0 ? finishedSum : 0);
+  };
+
+  // When a bill is picked, select ALL its remaining items by default; the admin can
+  // untick the ones not finished this round. Wastage pre-fills from the receiving
+  // estimate; the goldsmith adjusts to the actual weighed value.
   const handleTokenChange = (v: string) => {
     const grp = groups.find(g => g.key === v);
-    const first = grp?.items[0];
     form.setValue("orderId", v);
-    form.setValue("finishedWeight", first?.finishedWeight ?? 0);
-    form.setValue("wastage", first?.wastage ?? 0);
+    const items = grp?.items ?? [];
+    setSelectedItemIds(new Set(items.map(it => it.id)));
+    prefillFromItems(items);
     setGoldReturnedAtDelivery(false);
+  };
+  const toggleItem = (id: string) => {
+    const n = new Set(selectedItemIds);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    setSelectedItemIds(n);
+    if (selectedGroup) prefillFromItems(selectedGroup.items.filter(it => n.has(it.id)));
   };
 
   return (
@@ -204,33 +248,33 @@ export function CompletedTab() {
                     <input readOnly style={inpRo} value={selectedGroup?.customer.phone ?? ""} /></div>
                   <div><label style={lbl}>Area</label>
                     <input readOnly style={inpRo} value={selectedGroup?.customer.city ?? ""} /></div>
-                  <div><label style={lbl}>Items</label>
-                    <input readOnly style={inpRo} value={selectedGroup ? `${selectedGroup.items.length} item${selectedGroup.items.length === 1 ? "" : "s"}` : ""} /></div>
-                  <div><label style={lbl}>Weight (Original)</label>
+                  <div><label style={lbl}>Bill Progress</label>
+                    <input readOnly style={inpRo} value={selectedGroup ? `${completedSoFar} of ${billTotalCount} completed` : ""} /></div>
+                  <div><label style={lbl}>Given Weight (Bill)</label>
                     <input readOnly style={inpRo} value={selectedGroup ? weightOriginal.toFixed(3) : "0.000"} /></div>
-                  <div><label style={lbl}>Final Weight (Recv)</label>
+                  <div><label style={lbl}>Final Wt (selected, est.)</label>
                     <input readOnly style={inpRo} value={selectedGroup ? totalFinalWeight.toFixed(3) : "0.000"} /></div>
                 </div>
 
-                {/* PART 4: breakdown of items included in this consolidated order */}
+                {/* BATCH 3: pick which items finished THIS round — one combined Finished/
+                    Wastage applies to the ticked items, weighed together. */}
                 {selectedGroup && selectedGroup.items.length > 0 && (
                   <div style={{
                     background: "var(--ord-bg)", border: "1px solid var(--ord-border)",
                     borderRadius: "8px", padding: "12px 14px",
                   }}>
                     <p style={{ fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", color: "#2d6a9f", margin: "0 0 8px 0" }}>
-                      ITEMS IN THIS ORDER
+                      ITEMS FINISHING THIS ROUND ({selectedItemIds.size}/{selectedGroup.items.length} selected)
                     </p>
-                    {selectedGroup.items.map((it, i) => (
-                      <div key={it.id} style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--ord-text-secondary)", padding: "2px 0" }}>
-                        <span>{i + 1}. {it.model?.name ?? "—"}</span>
-                        <span>Final Wt: {it.finalWeight.toFixed(3)}g</span>
-                      </div>
+                    {selectedGroup.items.map((it) => (
+                      <label key={it.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", fontSize: "12px", color: "var(--ord-text-secondary)", padding: "3px 0", cursor: "pointer" }}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                          <Checkbox checked={selectedItemIds.has(it.id)} onCheckedChange={() => toggleItem(it.id)} />
+                          {it.model?.name ?? "—"}
+                        </span>
+                        <span>est. {it.finalWeight.toFixed(3)}g</span>
+                      </label>
                     ))}
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", fontWeight: 700, color: "var(--ord-text)", borderTop: "1px solid var(--ord-border)", marginTop: "6px", paddingTop: "6px" }}>
-                      <span>Combined Final Weight:</span>
-                      <span>{totalFinalWeight.toFixed(3)}g</span>
-                    </div>
                   </div>
                 )}
 
@@ -240,7 +284,7 @@ export function CompletedTab() {
                     <FormItem>
                       <label style={lbl}>Finished Weight *</label>
                       <FormControl>
-                        <DecimalInput style={inp} placeholder="0.000"
+                        <DecimalInput style={inp} placeholder="0.000" decimals={3}
                           onFocus={inputFocus} onBlur={inputBlur}
                           value={field.value}
                           onChange={(n) => field.onChange(n)} />
@@ -251,23 +295,23 @@ export function CompletedTab() {
                     <FormItem>
                       <label style={lbl}>Wastage *</label>
                       <FormControl>
-                        <DecimalInput style={inp} placeholder="0.000"
+                        <DecimalInput style={inp} placeholder="0.000" decimals={3}
                           onFocus={inputFocus} onBlur={inputBlur}
                           value={field.value}
                           onChange={(n) => field.onChange(n)} />
                       </FormControl>
                       {selectedGroup && (
                         <p style={{ color: "#94a3b8", fontSize: "11px", margin: "4px 0 0 0" }}>
-                          Pre-filled from receiving: {(selectedGroup.items[0]?.wastage ?? 0).toFixed(3)}g (editable)
+                          Pre-filled from receiving estimate — adjust to actual weighed value.
                         </p>
                       )}
                     </FormItem>
                   )} />
 
-                  {/* Calculated */}
+                  {/* Calculated — this round's combined total */}
                   <div>
-                    <label style={lbl}>Total Weight</label>
-                    <input readOnly value={totalWeight.toFixed(3)}
+                    <label style={lbl}>Total Weight (this round)</label>
+                    <input readOnly value={thisRoundTotal.toFixed(3)}
                       style={{
                         height: "36px", width: "100%", borderRadius: "6px",
                         border: "1px solid var(--ord-calc-border)", background: "var(--ord-calc-bg)",
@@ -275,32 +319,41 @@ export function CompletedTab() {
                         color: "var(--ord-calc-text)", cursor: "default", outline: "none",
                       }} />
                   </div>
-                  <div>
-                    <label style={lbl}>Balance</label>
-                    <input readOnly value={balance.toFixed(3)}
-                      style={{
-                        height: "36px", width: "100%", borderRadius: "6px",
-                        border: `1px solid ${balance > 0 ? "#fecaca" : balance < 0 ? "#bfdbfe" : "#bbf7d0"}`,
-                        background: balance > 0 ? "#fef2f2" : balance < 0 ? "#eff6ff" : "#f0fdf4",
-                        padding: "0 12px", fontSize: "13px", fontWeight: 700,
+                  {/* Balance only when this round finishes the whole bill; otherwise deferred. */}
+                  {isFinalRound ? (
+                    <div>
+                      <label style={lbl}>Bill Balance (final)</label>
+                      <input readOnly value={balance.toFixed(3)}
+                        style={{
+                          height: "36px", width: "100%", borderRadius: "6px",
+                          border: `1px solid ${balance > 0 ? "#fecaca" : balance < 0 ? "#bfdbfe" : "#bbf7d0"}`,
+                          background: balance > 0 ? "#fef2f2" : balance < 0 ? "#eff6ff" : "#f0fdf4",
+                          padding: "0 12px", fontSize: "13px", fontWeight: 700,
+                          color: balance > 0 ? "#dc2626" : balance < 0 ? "#2563aa" : "#16a34a",
+                          cursor: "default", outline: "none",
+                        }} />
+                      <p style={{
+                        fontSize: "11px", margin: "4px 0 0 0",
                         color: balance > 0 ? "#dc2626" : balance < 0 ? "#2563aa" : "#16a34a",
-                        cursor: "default", outline: "none",
-                      }} />
-                    <p style={{
-                      fontSize: "11px", margin: "4px 0 0 0",
-                      color: balance > 0 ? "#dc2626" : balance < 0 ? "#2563aa" : "#16a34a",
-                    }}>
-                      {balance > 0
-                        ? `Customer owes ${balance.toFixed(3)}g`
-                        : balance < 0
-                        ? `Shop owes ${Math.abs(balance).toFixed(3)}g`
-                        : "Perfect balance"}
-                    </p>
-                  </div>
+                      }}>
+                        {balance > 0
+                          ? `Customer owes ${balance.toFixed(3)}g`
+                          : balance < 0
+                          ? `Shop owes ${Math.abs(balance).toFixed(3)}g`
+                          : "Perfect balance"}
+                      </p>
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", alignItems: "flex-end" }}>
+                      <p style={{ fontSize: "11px", color: "#b45309", margin: 0, padding: "8px 0" }}>
+                        {completedSoFar + selectedItemIds.size} of {billTotalCount} items completed — due will be calculated once all items are finished.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
-                {/* FIX 2: shop owes customer — option to clear on the spot at delivery */}
-                {selectedGroup && balance < 0 && (
+                {/* FIX 2: shop owes customer — option to clear on the spot at delivery (final round only) */}
+                {selectedGroup && isFinalRound && balance < 0 && (
                   <div style={{
                     background: "#eff6ff", border: "1px solid #bfdbfe",
                     borderLeft: "4px solid #2563aa", borderRadius: "6px",
@@ -369,35 +422,34 @@ export function CompletedTab() {
                   borderTop: "1px solid var(--ord-border)",
                 }}>
                   <button
-                    disabled={!groupKey || completeMutation.isPending}
+                    disabled={!groupKey || selectedItemIds.size === 0 || completeMutation.isPending}
                     onClick={form.handleSubmit(v => {
-                      if (!selectedGroup) return;
+                      if (!selectedGroup || selectedItemIds.size === 0) return;
                       completeMutation.mutate({
-                        billNo: selectedGroup.billNo,
-                        tokenNo: selectedGroup.tokenNo,
+                        orderIds: [...selectedItemIds],
                         finishedWeight: v.finishedWeight,
                         wastage: v.wastage,
                         isRework: v.isRework,
-                        goldReturnedImmediately: goldReturnedAtDelivery && balance < 0,
+                        goldReturnedImmediately: goldReturnedAtDelivery && isFinalRound && balance < 0,
                       });
                     })}
                     className="btn-lift"
                     style={{
-                      background: !groupKey ? "#94a3b8" : "#2d6a9f",
+                      background: (!groupKey || selectedItemIds.size === 0) ? "#94a3b8" : "#2d6a9f",
                       color: "white", border: "none", height: "36px",
                       padding: "0 18px", borderRadius: "6px",
                       fontSize: "13px", fontWeight: 600,
-                      cursor: !groupKey ? "not-allowed" : "pointer",
+                      cursor: (!groupKey || selectedItemIds.size === 0) ? "not-allowed" : "pointer",
                       display: "flex", alignItems: "center", gap: "6px",
                     }}
-                    onMouseOver={(e) => { if (groupKey) e.currentTarget.style.background = "#1e4f7a"; }}
-                    onMouseOut={(e) => { if (groupKey) e.currentTarget.style.background = "#2d6a9f"; }}
+                    onMouseOver={(e) => { if (groupKey && selectedItemIds.size > 0) e.currentTarget.style.background = "#1e4f7a"; }}
+                    onMouseOut={(e) => { if (groupKey && selectedItemIds.size > 0) e.currentTarget.style.background = "#2d6a9f"; }}
                   >
                     {completeMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                     SAVE
                   </button>
                   <button
-                    onClick={() => { form.reset({ orderId: "", finishedWeight: 0, wastage: 0, isRework: false }); setGoldReturnedAtDelivery(false); }}
+                    onClick={() => { form.reset({ orderId: "", finishedWeight: 0, wastage: 0, isRework: false }); setGoldReturnedAtDelivery(false); setSelectedItemIds(new Set()); }}
                     className="btn-lift"
                     style={{
                       background: "var(--ord-card)", color: "var(--ord-text-secondary)",

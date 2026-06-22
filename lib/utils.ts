@@ -13,6 +13,13 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+/** Always render a weight with exactly 3 decimals (7.5 → "7.500", 7 → "7.000"). */
+export function formatWeight(value: number | string | null | undefined): string {
+  const n = typeof value === "string" ? parseFloat(value) : value;
+  if (n === null || n === undefined || isNaN(n)) return "0.000";
+  return n.toFixed(3);
+}
+
 export function formatDate(date: Date | string | null | undefined): string {
   try {
     if (!date) return "—";

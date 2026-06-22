@@ -22,6 +22,7 @@ const itemSchema = z.object({
   makingCharges: z.number().min(0).default(0),
   phoneOrder: z.boolean().default(false),
   remarks: z.string().optional().default(""),
+  expectedDelivery: z.string().optional().nullable(),
 });
 
 const bulkSchema = z.object({
@@ -32,6 +33,7 @@ const bulkSchema = z.object({
   contactNo: z.string().optional().default(""),
   recDate: z.string().optional().nullable(),
   expectedDelivery: z.string().optional().nullable(),
+  weightRemarks: z.string().optional().nullable(),
   items: z.array(itemSchema).min(1, "At least one item is required"),
 });
 
@@ -46,7 +48,7 @@ export async function POST(req: NextRequest) {
   try {
     await requireAuth();
     const body = await req.json();
-    const { customerId, tokenNo, billNo, contactNo, recDate, expectedDelivery, items } =
+    const { customerId, tokenNo, billNo, contactNo, recDate, expectedDelivery, weightRemarks, items } =
       bulkSchema.parse(body);
 
     const rec = recDate ? new Date(recDate) : new Date();
@@ -80,7 +82,9 @@ export async function POST(req: NextRequest) {
             makingCharges: item.makingCharges,
             phoneOrder: item.phoneOrder,
             remarks: item.remarks || null,
-            expectedDelivery: exp,
+            weightRemarks: weightRemarks || null,
+            // PER-ITEM expected delivery (falls back to a bill-level value if sent).
+            expectedDelivery: item.expectedDelivery ? new Date(item.expectedDelivery) : exp,
             status: "pending",
           },
         })
@@ -99,14 +103,16 @@ export async function POST(req: NextRequest) {
         const nameOf = (id: string | null | undefined) => models.find((m) => m.id === id)?.name ?? "—";
         const waItems: ReceivingItem[] = items.map((i) => ({
           modelName: nameOf(i.modelId),
-          fineness: i.fineness, touchType: i.touchType, touchValue: i.touchValue,
+          fineness: i.fineness, touchType: i.touchType, touchValue: i.touchValue, customPurity: i.customPurity,
           weight: i.weight, length: i.length, lengthUnit: i.lengthUnit,
           clip: i.clip ?? "", seal: i.seal ?? "",
           finalWeight: i.finalWeight, wastage: i.wastage, makingCharges: i.makingCharges,
+          expectedDelivery: i.expectedDelivery ?? expectedDelivery ?? null,
         }));
         const res = await sendReceivingConfirmation(
           customer.phone, customer.name, billNo, tokenNo, waItems,
-          expectedDelivery ?? null,
+          // per-item dates now; show the first item's date on the bill-level message
+          items[0]?.expectedDelivery ?? expectedDelivery ?? null,
         );
         whatsapp = res.success ? "sent" : "failed";
       }

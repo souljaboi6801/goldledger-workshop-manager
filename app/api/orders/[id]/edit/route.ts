@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { sendReceivingConfirmation, type ReceivingItem } from "@/lib/whatsapp";
 
 /**
  * Quick Edit — overwrites whichever editable fields were sent, with NO ActivityLog
@@ -28,6 +29,8 @@ const editSchema = z.object({
   isRework: z.boolean().optional(),
   expectedDelivery: z.string().nullable().optional(),
   goldReturnedImmediately: z.boolean().optional(),
+  remarks: z.string().nullable().optional(),
+  weightRemarks: z.string().nullable().optional(),
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -56,7 +59,43 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     // computed values) — NO cascade to customer.totalDue (the UI warns about this).
 
     const order = await prisma.order.update({ where: { id }, data: update });
-    return NextResponse.json({ data: order });
+
+    // Resend the (now corrected) receiving confirmation ONLY while the bill is still in
+    // Receiving/Pending — so the customer sees fixed details. Non-blocking: a send failure
+    // never fails the save. Skipped entirely for Processing/Completed/Delivered.
+    let whatsapp: "sent" | "failed" | "skipped" | "none" = "none";
+    if (order.status === "receiving" || order.status === "pending") {
+      whatsapp = "skipped";
+      try {
+        const customer = await prisma.customer.findUnique({ where: { id: order.customerId } });
+        if (customer?.phone) {
+          // Rebuild the whole bill (all sibling items share billNo + tokenNo) so the
+          // corrected message has the same structure as the original confirmation.
+          const siblings = await prisma.order.findMany({
+            where: { billNo: order.billNo, tokenNo: order.tokenNo },
+            include: { model: { select: { name: true } } },
+            orderBy: { id: "asc" },
+          });
+          const waItems: ReceivingItem[] = siblings.map((s) => ({
+            modelName: s.model?.name ?? "—",
+            fineness: s.fineness, touchType: s.touchType ?? "half", touchValue: s.touchValue ?? 0, customPurity: s.customPurity,
+            weight: s.weight, length: s.length, lengthUnit: s.lengthUnit,
+            clip: s.clip ?? "", seal: s.seal ?? "",
+            finalWeight: s.finalWeight, wastage: s.wastage, makingCharges: s.makingCharges,
+            expectedDelivery: s.expectedDelivery ? s.expectedDelivery.toISOString() : null,
+          }));
+          const res = await sendReceivingConfirmation(
+            customer.phone, customer.name, order.billNo, order.tokenNo, waItems, null, true,
+          );
+          whatsapp = res.success ? "sent" : "failed";
+        }
+      } catch (e) {
+        console.error("Corrected receiving confirmation send failed:", e);
+        whatsapp = "failed";
+      }
+    }
+
+    return NextResponse.json({ data: order, whatsapp });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });

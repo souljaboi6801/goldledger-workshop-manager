@@ -377,7 +377,7 @@ export function DueTab() {
                   <FormItem>
                     <label style={lbl}>Update Due (Amount Paying) *</label>
                     <FormControl>
-                      <DecimalInput style={inp} placeholder="Enter amount"
+                      <DecimalInput style={inp} placeholder="Enter amount" decimals={3}
                         onFocus={inputFocus} onBlur={inputBlur}
                         value={field.value}
                         onChange={(n) => field.onChange(n)} />

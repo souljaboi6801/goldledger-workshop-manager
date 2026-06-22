@@ -7,7 +7,8 @@ import { Eye, Printer, Search, Download, Package, ChevronRight, ChevronDown } fr
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import { OrderBill, type BillOrder } from "@/components/order-bill";
+import { type BillOrder } from "@/components/order-bill";
+import { OrderBillView } from "@/components/order-bill-view";
 import { PrintArea } from "@/components/print-area";
 import { PrintOrderTable, PRINT_COLUMNS } from "@/components/print-order-table";
 import { groupOrdersByBill } from "@/lib/group-orders-by-bill";
@@ -189,6 +190,12 @@ export function HistoryTab() {
                   const p = grp.primary;
                   const multi = grp.items.length > 1;
                   const finalSum = grp.items.reduce((s, it) => s + it.finalWeight, 0);
+                  // Bill-level weights SUM across all items in the group.
+                  const sumFinished = grp.items.reduce((s, it) => s + (it.finishedWeight ?? 0), 0);
+                  const sumWastage = grp.items.reduce((s, it) => s + it.wastage, 0);
+                  const sumTotalW = sumFinished + sumWastage;
+                  const anyCompleted = grp.items.some((it) => it.finishedWeight != null);
+                  const billBalance = sumTotalW - p.weight;
                   const isOpen = expanded.has(grp.key);
                   return (
                     <Fragment key={grp.key}>
@@ -221,10 +228,10 @@ export function HistoryTab() {
                         </td>
                         <td style={td}>{p.weight.toFixed(3)}</td>
                         <td style={td}>{finalSum.toFixed(3)}</td>
-                        <td style={td}>{p.finishedWeight?.toFixed(3) ?? "—"}</td>
-                        <td style={td}>{p.wastage.toFixed(3)}</td>
-                        <td style={td}>{p.totalWeight?.toFixed(3) ?? "—"}</td>
-                        <td style={{ ...td, color: balColor(p.orderBalance), fontWeight: 700 }}>{p.orderBalance.toFixed(3)}</td>
+                        <td style={td}>{anyCompleted ? sumFinished.toFixed(3) : "—"}</td>
+                        <td style={td}>{anyCompleted ? sumWastage.toFixed(3) : "—"}</td>
+                        <td style={td}>{anyCompleted ? sumTotalW.toFixed(3) : "—"}</td>
+                        <td style={{ ...td, color: balColor(billBalance), fontWeight: 700 }}>{billBalance.toFixed(3)}</td>
                         <td style={td}><StatusBadge status={p.status} /></td>
                         <td style={td}>{p.employee?.name ?? "—"}</td>
                         <td style={{ ...td, textAlign: "center" }}>
@@ -277,7 +284,7 @@ export function HistoryTab() {
           {detail && (
             <div style={{ maxHeight: "70vh", overflowY: "auto" }}>
               <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px" }}>
-                <OrderBill items={orders.filter((o) => o.billNo === detail.billNo && o.tokenNo === detail.tokenNo) as unknown as BillOrder[]} />
+                <OrderBillView billNo={detail.billNo} tokenNo={detail.tokenNo} fallback={orders.filter((o) => o.billNo === detail.billNo && o.tokenNo === detail.tokenNo) as unknown as BillOrder[]} />
               </div>
             </div>
           )}
@@ -296,7 +303,7 @@ export function HistoryTab() {
       </Dialog>
 
       {/* Print source for the bill (revealed by @media print) */}
-      {detail && <PrintArea active={!printingAll}><OrderBill items={orders.filter((o) => o.billNo === detail.billNo && o.tokenNo === detail.tokenNo) as unknown as BillOrder[]} /></PrintArea>}
+      {detail && <PrintArea active={!printingAll}><OrderBillView billNo={detail.billNo} tokenNo={detail.tokenNo} fallback={orders.filter((o) => o.billNo === detail.billNo && o.tokenNo === detail.tokenNo) as unknown as BillOrder[]} /></PrintArea>}
 
       {/* Print All History — same consolidated multi-item table format as Reports tabs */}
       <PrintArea active={printingAll}>

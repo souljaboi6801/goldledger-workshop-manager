@@ -4,8 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const schema = z.object({
-  billNo: z.string().min(1),
-  tokenNo: z.number(),
+  orderIds: z.array(z.string().min(1)).min(1),
   finishedWeight: z.number().min(0),
   wastage: z.number().min(0),
   isRework: z.boolean().default(false),
@@ -13,11 +12,12 @@ const schema = z.object({
 });
 
 /**
- * Completes ALL Order rows sharing one billNo + tokenNo (a multi-item bill) as a
- * single batch. The goldsmith finishes every piece from the same gold together, so
- * one finishedWeight/wastage applies to the whole batch. To avoid double-counting the
- * due across the item rows, only the FIRST row carries the consolidated completion
- * figures (and orderBalance); the rest move to the new status with zeroed figures.
+ * Completes a BATCH of items (a subset of a bill that the goldsmith finished together,
+ * weighed as one). The combined finishedWeight/wastage is stored on the batch's
+ * lowest-id row; the other rows in the batch get 0 (so SUM across the bill counts each
+ * batch once). Due is DEFERRED until the bill's LAST batch completes — only then is the
+ * bill-level balance computed (total consumed vs the shared given weight) and the
+ * customer's totalDue updated, once for the whole bill.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -25,60 +25,76 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await req.json();
-    const { billNo, tokenNo, finishedWeight, wastage, isRework, goldReturnedImmediately } = schema.parse(body);
+    const { orderIds, finishedWeight, wastage, isRework, goldReturnedImmediately } = schema.parse(await req.json());
 
-    // id ASC = deterministic primary record (orders[0]) used consistently when
-    // SAVING here and when READING in bill-group / table grouping.
-    const orders = await prisma.order.findMany({
-      where: { billNo, tokenNo },
-      orderBy: { id: "asc" },
-    });
-    if (orders.length === 0) return NextResponse.json({ error: "No orders found for this bill/token" }, { status: 404 });
+    const batch = await prisma.order.findMany({ where: { id: { in: orderIds } }, orderBy: { id: "asc" } });
+    if (batch.length === 0) return NextResponse.json({ error: "No orders found" }, { status: 404 });
 
-    const totalWeight = finishedWeight + wastage;
-    const weightOriginal = orders[0].weight; // locked & identical across items
-    const orderBalance = totalWeight - weightOriginal;
+    const { billNo, tokenNo, customerId } = batch[0];
     const newStatus = isRework ? "pending" : "completed";
-    const returnedNow = goldReturnedImmediately && orderBalance < 0;
+    const batchTotal = finishedWeight + wastage;
 
+    // Store this batch's combined figures on its lowest-id row; zero the rest of the batch.
     await prisma.$transaction(
-      orders.map((order, index) =>
+      batch.map((order, index) =>
         prisma.order.update({
           where: { id: order.id },
           data: {
             finishedWeight: index === 0 ? finishedWeight : 0,
             wastage: index === 0 ? wastage : 0,
-            totalWeight: index === 0 ? totalWeight : 0,
-            orderBalance: index === 0 ? orderBalance : 0,
-            originalBalance: index === 0 ? orderBalance : 0,
+            totalWeight: index === 0 ? batchTotal : 0,
             isRework,
             status: newStatus,
-            goldReturnedImmediately: index === 0 ? returnedNow : false,
           },
         })
       )
     );
 
-    // Adjust customer due once, from the consolidated balance only (no double-count).
+    // Re-read ALL siblings of the bill to decide if this was the last batch.
+    const siblings = await prisma.order.findMany({ where: { billNo, tokenNo }, orderBy: { id: "asc" } });
+    const isLastBatch = !isRework && siblings.every((s) => s.status === "completed" || s.status === "delivered");
+
     let newTotalDue: number | undefined;
-    if (!isRework) {
-      const customer = await prisma.customer.findUnique({ where: { id: orders[0].customerId } });
-      if (customer) {
-        const dueContribution = returnedNow ? 0 : orderBalance;
-        newTotalDue = customer.totalDue + dueContribution;
-        await prisma.customer.update({
-          where: { id: customer.id },
-          data: { totalDue: newTotalDue },
-        });
-      }
+    let billBalance: number | undefined;
+    if (isLastBatch) {
+      // Bill-level due, computed once: total consumed across every batch vs given weight.
+      const sumFinished = siblings.reduce((s, o) => s + (o.finishedWeight ?? 0), 0);
+      const sumWastage = siblings.reduce((s, o) => s + (o.wastage ?? 0), 0);
+      const totalConsumed = sumFinished + sumWastage;
+      const givenWeight = siblings[0].weight; // shared/locked across the bill
+      billBalance = totalConsumed - givenWeight;
+      const returnedNow = goldReturnedImmediately && billBalance < 0;
+      const billPrimaryId = siblings[0].id; // lowest id overall = the bill's primary
+
+      const customer = await prisma.customer.findUnique({ where: { id: customerId } });
+      const dueContribution = returnedNow ? 0 : billBalance;
+      newTotalDue = (customer?.totalDue ?? 0) + dueContribution;
+
+      await prisma.$transaction([
+        prisma.order.update({
+          where: { id: billPrimaryId },
+          data: { orderBalance: billBalance, originalBalance: billBalance, goldReturnedImmediately: returnedNow },
+        }),
+        ...(customer ? [prisma.customer.update({ where: { id: customer.id }, data: { totalDue: newTotalDue } })] : []),
+      ]);
     }
 
-    return NextResponse.json({ success: true, count: orders.length, newTotalDue });
+    const completedCount = siblings.filter((s) => s.status === "completed" || s.status === "delivered").length;
+    return NextResponse.json({
+      success: true,
+      count: batch.length,
+      isLastBatch,
+      deferred: !isLastBatch,
+      completedCount,
+      totalCount: siblings.length,
+      newTotalDue,
+      billBalance,
+    });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: error.issues }, { status: 400 });
     }
+    console.error("complete-batch error:", error);
     const message = error instanceof Error ? error.message : "Server error";
     return NextResponse.json({ error: message }, { status: 500 });
   }

@@ -26,6 +26,7 @@ interface EditOrder {
   weight: number; fineness: number; touchType: string | null; touchValue: number | null; customPurity: number | null;
   finalWeight: number; finishedWeight: number | null; wastage: number; totalWeight: number | null; orderBalance: number;
   processingConfirmed: boolean; isRework: boolean; expectedDelivery: string | null; goldReturnedImmediately: boolean;
+  remarks: string | null; weightRemarks: string | null;
   phoneOrder: boolean; status: string;
   customer: { id: string; name: string; phone: string | null; city: string | null; customerCode: string | null; totalDue: number };
   model: { name: string } | null;
@@ -95,6 +96,8 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
       isRework: selected.isRework,
       expectedDelivery: selected.expectedDelivery ? selected.expectedDelivery.split("T")[0] : "",
       goldReturnedImmediately: selected.goldReturnedImmediately,
+      remarks: selected.remarks ?? "",
+      weightRemarks: selected.weightRemarks ?? "",
     });
     setAddOpen(false); setAddAmount(0); setAddNote(""); setAddResult(null);
   }, [selected]);
@@ -128,7 +131,11 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
         touchType: f.touchType,
         touchValue: Number(f.touchValue),
         customPurity: Number(f.customPurity),
+        weightRemarks: (f.weightRemarks as string) || null,
       };
+      if (stage.key === "receiving" || stage.key === "pending" || stage.key === "processing") {
+        payload.remarks = (f.remarks as string) || null;
+      }
       if (showEmployee) payload.employeeId = f.employeeId || null;
       if (showConfirm) payload.processingConfirmed = !!f.processingConfirmed;
       if (showCompletion) {
@@ -148,12 +155,15 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed to save");
+      return (await res.json()) as { whatsapp?: "sent" | "failed" | "skipped" | "none" };
     },
-    onSuccess: () => {
+    onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["edit-orders", stage.status] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["customers"] });
-      toast.success("Changes saved");
+      if (r?.whatsapp === "sent") toast.success("✓ Changes saved — corrected details sent to customer");
+      else if (r?.whatsapp === "failed") toast.success("✓ Changes saved (WhatsApp send failed)");
+      else toast.success("Changes saved");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -289,19 +299,19 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
 
               {/* Measurements — editable on every stage */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                <div><label style={lbl}>Fineness</label><DecimalInput style={inp} placeholder="0.000" value={Number(f.fineness ?? 0)} onChange={(n) => set("fineness", n)} /></div>
-                <div><label style={lbl}>Touch Value</label><DecimalInput style={inp} placeholder="0.000" value={Number(f.touchValue ?? 0)} onChange={(n) => set("touchValue", n)} /></div>
+                <div><label style={lbl}>Fineness</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.fineness ?? 0)} onChange={(n) => set("fineness", n)} /></div>
+                <div><label style={lbl}>Touch Value</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.touchValue ?? 0)} onChange={(n) => set("touchValue", n)} /></div>
                 <div><label style={lbl}>Touch Type</label>
                   <select style={{ ...inp, cursor: "pointer" }} value={String(f.touchType ?? "half")} onChange={(e) => set("touchType", e.target.value)}>
                     <option value="half">Half Touch</option><option value="full">Full Touch</option><option value="purity">Purity</option>
                   </select></div>
-                {f.touchType === "purity" && <div><label style={lbl}>Custom Purity %</label><DecimalInput style={inp} placeholder="0.000" value={Number(f.customPurity ?? 0)} onChange={(n) => set("customPurity", n)} /></div>}
+                {f.touchType === "purity" && <div><label style={lbl}>Custom Purity %</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.customPurity ?? 0)} onChange={(n) => set("customPurity", n)} /></div>}
               </div>
 
               {/* Weight (Original) — editable + Add Weight link (every stage) */}
               <div>
                 <label style={lbl}>Weight (g){stage.key === "receiving" ? "" : " (Original)"}</label>
-                <DecimalInput style={inp} placeholder="0.000" value={Number(f.weight ?? 0)} onChange={(n) => set("weight", n)} />
+                <DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.weight ?? 0)} onChange={(n) => set("weight", n)} />
                 <button type="button" onClick={() => { setAddOpen((o) => !o); setAddResult(null); }}
                   style={{ marginTop: "4px", background: "none", border: "none", color: "#2d6a9f", fontSize: "12px", cursor: "pointer", padding: 0, textDecoration: addOpen ? "underline" : "none" }}
                   onMouseOver={(e) => (e.currentTarget.style.textDecoration = "underline")}
@@ -311,7 +321,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
                 {addResult && <p style={{ color: "#16a34a", fontSize: "11px", margin: "4px 0 0 0" }}>{addResult}</p>}
                 {addOpen && (
                   <div style={{ marginTop: "8px", padding: "12px", background: "#f0f7ff", border: "1px solid #bfdbfe", borderRadius: "6px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <div><label style={lbl}>Amount (g) *</label><DecimalInput style={inp} value={addAmount} onChange={setAddAmount} placeholder="0.000" /></div>
+                    <div><label style={lbl}>Amount (g) *</label><DecimalInput style={inp} value={addAmount} onChange={setAddAmount} placeholder="0.000" decimals={3} /></div>
                     <div><label style={lbl}>Note (optional)</label><input style={inp} value={addNote} onChange={(e) => setAddNote(e.target.value)} placeholder="Reason..." /></div>
                     {isLockedDue && <p style={{ color: "#b45309", fontSize: "11px", margin: 0 }}>Order already completed — this will reduce the customer&apos;s due by the added amount and log a payment.</p>}
                     <div style={{ display: "flex", gap: "8px" }}>
@@ -326,6 +336,12 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* Weight Remarks — editable on every tab, persists to the bill */}
+              <div>
+                <label style={lbl}>Weight Remarks</label>
+                <input style={inp} value={String(f.weightRemarks ?? "")} onChange={(e) => set("weightRemarks", e.target.value)} placeholder="Notes about the gold/weight..." />
               </div>
 
               {/* Employee — editable from Pending onward */}
@@ -345,14 +361,24 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
                 </label>
               )}
 
+              {/* General Remarks — editable on Receiving / Pending / Processing only */}
+              {(stage.key === "receiving" || stage.key === "pending" || stage.key === "processing") && (
+                <div>
+                  <label style={lbl}>Remarks</label>
+                  <textarea value={String(f.remarks ?? "")} onChange={(e) => set("remarks", e.target.value)} rows={2}
+                    placeholder="Notes..."
+                    style={{ width: "100%", minHeight: "56px", borderRadius: "6px", border: "1px solid var(--ord-border)", background: "var(--ord-input-bg)", padding: "8px 12px", fontSize: "13px", color: "var(--ord-text)", outline: "none", resize: "vertical", fontFamily: "inherit" }} />
+                </div>
+              )}
+
               {/* Completion — editable from Completed onward (incl. Delivery) */}
               {showCompletion && (
                 <>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                    <div><label style={lbl}>Final Weight (Recv)</label><DecimalInput style={inp} placeholder="0.000" value={Number(f.finalWeight ?? selected.finalWeight)} onChange={(n) => set("finalWeight", n)} /></div>
-                    <div><label style={lbl}>Finished Weight *</label><DecimalInput style={inp} placeholder="0.000" value={Number(f.finishedWeight ?? 0)} onChange={(n) => set("finishedWeight", n)} /></div>
-                    <div><label style={lbl}>Wastage *</label><DecimalInput style={inp} placeholder="0.000" value={Number(f.wastage ?? 0)} onChange={(n) => set("wastage", n)} /></div>
-                    <div><label style={lbl}>Total Weight</label><DecimalInput style={inp} placeholder="0.000" value={totalWeight} onChange={(n) => set("totalWeight", n)} /></div>
+                    <div><label style={lbl}>Final Weight (Recv)</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.finalWeight ?? selected.finalWeight)} onChange={(n) => set("finalWeight", n)} /></div>
+                    <div><label style={lbl}>Finished Weight *</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.finishedWeight ?? 0)} onChange={(n) => set("finishedWeight", n)} /></div>
+                    <div><label style={lbl}>Wastage *</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.wastage ?? 0)} onChange={(n) => set("wastage", n)} /></div>
+                    <div><label style={lbl}>Total Weight</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={totalWeight} onChange={(n) => set("totalWeight", n)} /></div>
                   </div>
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -360,7 +386,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
                       <button type="button" onClick={recomputeTotals}
                         style={{ background: "none", border: "none", color: "#2d6a9f", fontSize: "11px", cursor: "pointer", padding: 0 }}>↺ recompute</button>
                     </div>
-                    <DecimalInput placeholder="0.000" style={{ ...inp, border: `1px solid ${balance > 0 ? "#fecaca" : balance < 0 ? "#bfdbfe" : "#bbf7d0"}`, background: balance > 0 ? "#fef2f2" : balance < 0 ? "#eff6ff" : "#f0fdf4", fontWeight: 700, color: balColor }} value={balance} onChange={(n) => set("balance", n)} />
+                    <DecimalInput placeholder="0.000" decimals={3} style={{ ...inp, border: `1px solid ${balance > 0 ? "#fecaca" : balance < 0 ? "#bfdbfe" : "#bbf7d0"}`, background: balance > 0 ? "#fef2f2" : balance < 0 ? "#eff6ff" : "#f0fdf4", fontWeight: 700, color: balColor }} value={balance} onChange={(n) => set("balance", n)} />
                     <p style={{ fontSize: "11px", margin: "4px 0 0 0", color: balColor }}>{balLabel}</p>
                   </div>
                   <label style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: "6px", cursor: "pointer" }}>
