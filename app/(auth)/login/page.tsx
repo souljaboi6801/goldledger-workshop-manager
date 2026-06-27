@@ -41,20 +41,12 @@ export default function LoginPage() {
 
   // Two-factor step state. Credentials are held in memory ONLY between step 1 and 2,
   // and are re-used to establish the real Supabase session after the OTP is verified.
-  const [step, setStep] = useState<"credentials" | "otp" | "blocked">("credentials");
+  const [step, setStep] = useState<"credentials" | "otp">("credentials");
   const creds = useRef<LoginValues | null>(null);
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-  // Set when redirected back after being force/auto-logged-out on another device.
-  const [sessionEnded, setSessionEnded] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("reason") === "session_ended") {
-      setSessionEnded(true);
-    }
-  }, []);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -125,11 +117,6 @@ export default function LoginPage() {
       const json = await res.json();
 
       if (!res.ok) {
-        // Single active session: this account is already logged in elsewhere.
-        if (res.status === 409 || json.error === "already_logged_in") {
-          setStep("blocked");
-          return;
-        }
         if (json.lockout) { backToLogin("Too many attempts. Please log in again."); return; }
         const remaining = json.attemptsRemaining;
         setOtpError(
@@ -194,14 +181,6 @@ export default function LoginPage() {
               <CardDescription>Sign in to access the admin panel</CardDescription>
             </CardHeader>
             <CardContent>
-              {sessionEnded && (
-                <div style={{
-                  background: "#eff6ff", borderLeft: "4px solid #2563aa", color: "#1e40af",
-                  padding: "10px 14px", borderRadius: "6px", fontSize: "13px", marginBottom: "16px", lineHeight: 1.5,
-                }}>
-                  You were logged out because this account was opened on another device.
-                </div>
-              )}
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                   <FormField
@@ -242,27 +221,6 @@ export default function LoginPage() {
               </Form>
             </CardContent>
           </>
-        ) : step === "blocked" ? (
-          <CardContent className="pt-6">
-            <div style={{
-              background: "#fffbeb", borderLeft: "4px solid #f59e0b", color: "#92400e",
-              padding: "16px 18px", borderRadius: "6px", fontSize: "14px", lineHeight: 1.6,
-            }}>
-              <p style={{ fontWeight: 700, margin: "0 0 8px 0", fontSize: "15px" }}>⚠ Account Already Active</p>
-              <p style={{ margin: 0 }}>
-                This account is currently logged in on another device.
-                Only one person can use this account at a time.
-                Ask the current user to log out, then try again.
-              </p>
-            </div>
-            <Button
-              type="button"
-              onClick={() => backToLogin()}
-              className="w-full mt-4 bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white"
-            >
-              Back to Login
-            </Button>
-          </CardContent>
         ) : (
           <>
             <CardHeader className="text-center">

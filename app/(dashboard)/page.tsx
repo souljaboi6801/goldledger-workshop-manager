@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Users, ShoppingBag, AlertCircle, TrendingUp, MessageSquare, Loader2, RefreshCw, Monitor, LogOut,
+  Users, ShoppingBag, AlertCircle, TrendingUp, MessageSquare, Loader2, RefreshCw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -26,10 +26,6 @@ interface NewOrder {
 }
 
 interface Customer { id: string; name: string; totalDue: number; }
-
-interface ActiveSession {
-  id: number; email: string; loggedInAt: string; lastSeenAt: string; deviceInfo: string | null;
-}
 
 const STATUS_COLORS: Record<string, string> = {
   receiving: "info", pending: "warning", processing: "secondary",
@@ -151,31 +147,6 @@ export default function DashboardPage() {
       };
     },
   });
-
-  // Active sessions (single-active-session admin override)
-  const { data: activeSessions = [] } = useQuery({
-    queryKey: ["active-sessions"],
-    queryFn: async () => {
-      const res = await fetch("/api/auth/sessions");
-      if (!res.ok) return [] as ActiveSession[];
-      return ((await res.json()).data ?? []) as ActiveSession[];
-    },
-    refetchInterval: 30000,
-  });
-  const [forcingId, setForcingId] = useState<number | null>(null);
-  const forceLogout = async (id: number) => {
-    setForcingId(id);
-    try {
-      const res = await fetch(`/api/auth/sessions/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
-      await qc.invalidateQueries({ queryKey: ["active-sessions"] });
-      toast.success("Session force-logged out");
-    } catch {
-      toast.error("Could not force logout");
-    } finally {
-      setForcingId(null);
-    }
-  };
 
   const latestRate22K = ratesData
     ?.filter(r => r.karat === "22K")
@@ -393,62 +364,6 @@ export default function DashboardPage() {
                   )}
                 </TableBody>
               </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Active Sessions — single-active-session admin override (low-prominence) */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm font-semibold text-[#64748b] flex items-center gap-2">
-            <Monitor className="h-4 w-4" /> Active Sessions
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {activeSessions.length === 0 ? (
-            <p style={{ color: "#94a3b8", fontSize: "13px", margin: 0 }}>No active sessions.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
-                <thead>
-                  <tr style={{ borderBottom: "1px solid #e2e8f0", textAlign: "left", color: "#64748b" }}>
-                    <th style={{ padding: "8px 10px", fontWeight: 600 }}>Email</th>
-                    <th style={{ padding: "8px 10px", fontWeight: 600 }}>Logged in at</th>
-                    <th style={{ padding: "8px 10px", fontWeight: 600 }}>Last seen</th>
-                    <th style={{ padding: "8px 10px", fontWeight: 600 }}>Device</th>
-                    <th style={{ padding: "8px 10px", fontWeight: 600 }} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeSessions.map((s) => (
-                    <tr key={s.id} style={{ borderBottom: "1px solid #f1f5f9", color: "#334155" }}>
-                      <td style={{ padding: "8px 10px", fontWeight: 500 }}>{s.email}</td>
-                      <td style={{ padding: "8px 10px" }}>{format(new Date(s.loggedInAt), "dd MMM yyyy HH:mm")}</td>
-                      <td style={{ padding: "8px 10px" }}>{format(new Date(s.lastSeenAt), "dd MMM HH:mm")}</td>
-                      <td style={{ padding: "8px 10px", maxWidth: "260px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#94a3b8" }} title={s.deviceInfo ?? ""}>
-                        {s.deviceInfo ?? "—"}
-                      </td>
-                      <td style={{ padding: "8px 10px", textAlign: "right" }}>
-                        <button
-                          type="button"
-                          onClick={() => forceLogout(s.id)}
-                          disabled={forcingId === s.id}
-                          style={{
-                            display: "inline-flex", alignItems: "center", gap: "5px",
-                            background: "white", border: "1px solid #fecaca", color: "#dc2626",
-                            borderRadius: "6px", padding: "5px 10px", fontSize: "12px", fontWeight: 600,
-                            cursor: forcingId === s.id ? "not-allowed" : "pointer",
-                          }}
-                        >
-                          {forcingId === s.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
-                          Force Logout
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
           )}
         </CardContent>

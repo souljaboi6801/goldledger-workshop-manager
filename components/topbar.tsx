@@ -27,13 +27,6 @@ export function Topbar({ title }: TopbarProps) {
 
   const handleSignOut = async () => {
     const supabase = createClient();
-    // Clear the single-active-session record + cookie first (never blocks logout),
-    // then sign out of Supabase.
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // ignore — proceed with Supabase sign-out regardless
-    }
     await supabase.auth.signOut();
     toast.success("Signed out successfully");
     router.push("/login");

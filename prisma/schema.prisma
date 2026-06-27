@@ -183,13 +183,3 @@ model LoginOtp {
 
   @@index([email])
 }
-
-model ActiveSession {
-  id           Int      @id @default(autoincrement())
-  userId       String   @unique // Supabase auth user id
-  email        String   @unique // for easy lookup — DB-enforced single session per account
-  sessionToken String   @unique // random UUID generated at login
-  loggedInAt   DateTime @default(now())
-  lastSeenAt   DateTime @default(now())
-  deviceInfo   String? // browser/device hint (optional)
-}

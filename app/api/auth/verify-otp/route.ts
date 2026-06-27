@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
-import { getUserIdByEmail } from "@/lib/supabase/admin";
-import { SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth/session-cookie";
 
 const schema = z.object({
   email: z.string().email(),
@@ -11,7 +8,6 @@ const schema = z.object({
 });
 
 const MAX_ATTEMPTS = 3;
-const STALE_MS = 2 * 60 * 60 * 1000; // 2 hours — sessions idle longer are abandoned
 
 export async function POST(req: NextRequest) {
   try {
@@ -48,41 +44,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // OTP is correct. Enforce single active session BEFORE consuming the OTP, so a
-    // blocked user can retry the same code once the other device logs out.
-    const existing = await prisma.activeSession.findUnique({ where: { email: normalizedEmail } });
-    if (existing) {
-      if (existing.lastSeenAt > new Date(Date.now() - STALE_MS)) {
-        return NextResponse.json(
-          {
-            error: "already_logged_in",
-            message: "This account is already active on another device. Ask the current user to log out first.",
-          },
-          { status: 409 }
-        );
-      }
-      // Stale (idle > 2h) — treat as abandoned and clear it.
-      await prisma.activeSession.delete({ where: { email: normalizedEmail } });
-    }
-
-    // Register the new session and consume the OTP.
-    const sessionToken = crypto.randomUUID();
-    const userId = (await getUserIdByEmail(normalizedEmail)) ?? normalizedEmail;
-    const deviceInfo = req.headers.get("user-agent") || null;
-
-    await prisma.$transaction([
-      prisma.activeSession.upsert({
-        where: { email: normalizedEmail },
-        create: { userId, email: normalizedEmail, sessionToken, deviceInfo },
-        update: { sessionToken, userId, loggedInAt: new Date(), lastSeenAt: new Date(), deviceInfo },
-      }),
-      prisma.loginOtp.update({ where: { id: record.id }, data: { used: true } }),
-    ]);
-
-    // Hand the client an httpOnly session token cookie (alongside the Supabase session).
-    const res = NextResponse.json({ success: true, sessionToken });
-    res.cookies.set(SESSION_COOKIE, sessionToken, sessionCookieOptions());
-    return res;
+    // OTP is correct — consume it (single-use) and grant login.
+    await prisma.loginOtp.update({ where: { id: record.id }, data: { used: true } });
+    return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: "Email and code are required" }, { status: 400 });
