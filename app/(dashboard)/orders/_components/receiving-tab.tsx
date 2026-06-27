@@ -93,7 +93,7 @@ const schema = z.object({
   touchType: z.enum(["half", "full", "purity"]),
   customPurity: z.number().min(0),
   length: z.string(),
-  lengthUnit: z.enum(["INCH", "PIDI", "SIZE"]),
+  lengthUnit: z.enum(["INCH", "PIDI", "SIZE", "Plastic Size", "Steel Size"]),
   clip: z.string().optional(),
   phoneOrder: z.boolean(),
   seal: z.string().optional(),
@@ -815,7 +815,7 @@ export function ReceivingTab() {
       weight: order.weight, fineness: order.fineness,
       touchValue: tVal, touchType: tType, customPurity: order.customPurity ?? 0,
       length: order.length ?? "",
-      lengthUnit: order.lengthUnit as "INCH" | "PIDI" | "SIZE",
+      lengthUnit: order.lengthUnit as "INCH" | "PIDI" | "SIZE" | "Plastic Size" | "Steel Size",
       clip: order.clip ?? "", phoneOrder: order.phoneOrder, seal: order.seal ?? "",
       finalWeight: order.finalWeight, balance: order.balance, wastage: order.wastage,
       makingCharges: order.makingCharges,
@@ -874,7 +874,7 @@ export function ReceivingTab() {
     form.setValue("customPurity", item.customPurity);
     form.setValue("weight", item.weight);
     form.setValue("length", item.length);
-    form.setValue("lengthUnit", item.lengthUnit as "INCH" | "PIDI" | "SIZE");
+    form.setValue("lengthUnit", item.lengthUnit as "INCH" | "PIDI" | "SIZE" | "Plastic Size" | "Steel Size");
     form.setValue("clip", item.clip);
     form.setValue("seal", item.seal);
     form.setValue("finalWeight", item.finalWeight);
@@ -1309,6 +1309,8 @@ export function ReceivingTab() {
                       <SelectItem value="INCH">INCH</SelectItem>
                       <SelectItem value="PIDI">PIDI</SelectItem>
                       <SelectItem value="SIZE">SIZE</SelectItem>
+                      <SelectItem value="Plastic Size">Plastic Size</SelectItem>
+                      <SelectItem value="Steel Size">Steel Size</SelectItem>
                     </SelectContent>
                   </Select>
                 )} />

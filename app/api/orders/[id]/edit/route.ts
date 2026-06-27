@@ -21,7 +21,7 @@ const editSchema = z.object({
   touchValue: z.number().min(0).optional(),
   customPurity: z.number().min(0).nullable().optional(),
   length: z.string().nullable().optional(),
-  lengthUnit: z.enum(["INCH", "PIDI", "SIZE"]).optional(),
+  lengthUnit: z.enum(["INCH", "PIDI", "SIZE", "Plastic Size", "Steel Size"]).optional(),
   finalWeight: z.number().min(0).optional(),
   finishedWeight: z.number().min(0).optional(),
   wastage: z.number().min(0).optional(),

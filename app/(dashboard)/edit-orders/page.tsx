@@ -314,7 +314,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
                 <div><label style={lbl}>Length</label><input type="text" style={inp} placeholder="e.g. 12.5+12.5" value={String(f.length ?? "")} onChange={(e) => set("length", e.target.value)} /></div>
                 <div><label style={lbl}>Unit</label>
                   <select style={{ ...inp, cursor: "pointer" }} value={String(f.lengthUnit ?? "INCH")} onChange={(e) => set("lengthUnit", e.target.value)}>
-                    <option value="INCH">INCH</option><option value="PIDI">PIDI</option><option value="SIZE">SIZE</option>
+                    <option value="INCH">INCH</option><option value="PIDI">PIDI</option><option value="SIZE">SIZE</option><option value="Plastic Size">Plastic Size</option><option value="Steel Size">Steel Size</option>
                   </select></div>
               </div>
 
