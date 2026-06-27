@@ -13,7 +13,7 @@ const itemSchema = z.object({
   touchValue: z.number().min(0).default(0),
   touchType: z.string().default("half"),
   customPurity: z.number().nullable().default(null),
-  length: z.number().min(0).default(0),
+  length: z.string().default(""),
   lengthUnit: z.string().default("INCH"),
   clip: z.string().optional().default(""),
   seal: z.string().optional().default(""),

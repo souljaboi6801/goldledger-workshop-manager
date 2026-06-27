@@ -20,6 +20,8 @@ const editSchema = z.object({
   touchType: z.enum(["half", "full", "purity"]).optional(),
   touchValue: z.number().min(0).optional(),
   customPurity: z.number().min(0).nullable().optional(),
+  length: z.string().nullable().optional(),
+  lengthUnit: z.enum(["INCH", "PIDI", "SIZE"]).optional(),
   finalWeight: z.number().min(0).optional(),
   finishedWeight: z.number().min(0).optional(),
   wastage: z.number().min(0).optional(),
@@ -79,7 +81,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           const waItems: ReceivingItem[] = siblings.map((s) => ({
             modelName: s.model?.name ?? "—",
             fineness: s.fineness, touchType: s.touchType ?? "half", touchValue: s.touchValue ?? 0, customPurity: s.customPurity,
-            weight: s.weight, length: s.length, lengthUnit: s.lengthUnit,
+            weight: s.weight, length: s.length ?? "", lengthUnit: s.lengthUnit,
             clip: s.clip ?? "", seal: s.seal ?? "",
             finalWeight: s.finalWeight, wastage: s.wastage, makingCharges: s.makingCharges,
             expectedDelivery: s.expectedDelivery ? s.expectedDelivery.toISOString() : null,

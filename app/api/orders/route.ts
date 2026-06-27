@@ -18,7 +18,7 @@ const orderSchema = z.object({
   touchValue: z.number().min(0).optional(),
   touchType: z.string().optional(),
   customPurity: z.number().nullable().optional(),
-  length: z.number().min(0),
+  length: z.string().optional().default(""),
   lengthUnit: z.string().default("INCH"),
   clip: z.string().optional(),
   phoneOrder: z.boolean().default(false),

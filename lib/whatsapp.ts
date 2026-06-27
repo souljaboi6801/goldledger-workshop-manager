@@ -189,7 +189,7 @@ export async function sendDeliveryNotification(
 /* ─── BATCH 3: consolidated per-batch delivery message ───────────── */
 export interface BatchDeliveryItem {
   modelName: string;
-  length: number;
+  length: string;
   lengthUnit: string;
   clip: string;
   seal: string;
@@ -283,7 +283,7 @@ export interface ReceivingItem {
   touchValue: number;
   customPurity?: number | null;
   weight: number;
-  length: number;
+  length: string;
   lengthUnit: string;
   clip: string;
   seal: string;

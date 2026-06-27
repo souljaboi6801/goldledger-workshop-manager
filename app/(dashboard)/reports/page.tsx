@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   FileText, Users, Package, Truck, ChevronDown, ChevronRight, Search, Eye, Printer,
-  IndianRupee, Inbox, Clock, Cog, CheckCircle,
+  IndianRupee, Inbox, Clock, Cog, CheckCircle, CalendarDays,
 } from "lucide-react";
 import { groupOrdersByBill } from "@/lib/group-orders-by-bill";
 import { getOrderCurrentDue } from "@/lib/order-due";
@@ -1064,6 +1064,191 @@ function DueReport() {
   );
 }
 
+/* ─── Delivery Report (by expected-delivery date) ────────────────── */
+const toYmd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+type DeliveryStatus = "overdue" | "delivered" | "pending";
+function deliveryStatusOf(o: ReportRow): DeliveryStatus {
+  if (o.status === "delivered") return "delivered";
+  const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
+  const ed = o.expectedDelivery ? new Date(o.expectedDelivery) : null;
+  if (ed && ed < startToday) return "overdue";
+  return "pending";
+}
+const deliveryBadge: Record<DeliveryStatus, { bg: string; color: string; label: string }> = {
+  overdue:   { bg: "#fee2e2", color: "#991b1b", label: "Overdue" },
+  delivered: { bg: "#dcfce7", color: "#14532d", label: "Delivered" },
+  pending:   { bg: "#fef3c7", color: "#92400e", label: "Pending" },
+};
+
+function DeliveryReport() {
+  const today = new Date();
+  const [from, setFrom] = useState(toYmd(today));
+  const [to, setTo] = useState(toYmd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7)));
+  const [overdueMode, setOverdueMode] = useState(false);
+  const [printing, setPrinting] = useState(false);
+
+  useEffect(() => {
+    const after = () => setPrinting(false);
+    window.addEventListener("afterprint", after);
+    return () => window.removeEventListener("afterprint", after);
+  }, []);
+
+  const { data = [], isLoading } = useQuery({
+    queryKey: ["reports-delivery", overdueMode, from, to],
+    queryFn: async () => {
+      const url = overdueMode
+        ? "/api/reports/delivery?overdue=true"
+        : `/api/reports/delivery?from=${from}&to=${to}`;
+      const res = await fetch(url);
+      if (!res.ok) return [] as ReportRow[];
+      return ((await res.json()).data ?? []) as ReportRow[];
+    },
+  });
+
+  const setRange = (f: Date, t: Date) => { setOverdueMode(false); setFrom(toYmd(f)); setTo(toYmd(t)); };
+  const quickToday = () => { const d = new Date(); setRange(d, d); };
+  const quickTomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); setRange(d, d); };
+  const quickWeek = () => { const d = new Date(); setRange(d, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 6)); };
+  const quickOverdue = () => setOverdueMode(true);
+
+  const counts = useMemo(() => {
+    let delivered = 0, pending = 0, overdue = 0;
+    for (const o of data) {
+      const s = deliveryStatusOf(o);
+      if (s === "delivered") delivered++; else if (s === "overdue") overdue++; else pending++;
+    }
+    return { total: data.length, delivered, pending, overdue };
+  }, [data]);
+
+  const handlePrint = () => { setPrinting(true); setTimeout(() => window.print(), 120); };
+
+  const th: React.CSSProperties = { background: "#f8fafc", color: "#64748b", fontSize: "11px", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", textAlign: "left", padding: "10px 14px", whiteSpace: "nowrap" };
+  const td: React.CSSProperties = { padding: "10px 14px", fontSize: "12px", color: "#334155", whiteSpace: "nowrap" };
+
+  const headers = ["Bill No", "Token", "Customer", "Mobile", "Area", "Model", "Weight", "Expected Delivery", "Status", "Employee"];
+  const periodLabel = overdueMode ? "Overdue (past due, not delivered)" : `${from} – ${to}`;
+
+  const quickBtn = (label: string, onClick: () => void, active = false): React.ReactNode => (
+    <button type="button" onClick={onClick}
+      style={{
+        padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer",
+        borderRadius: "6px", border: "1px solid", borderColor: active ? "#2d6a9f" : "#e2e8f0",
+        background: active ? "#2d6a9f" : "white", color: active ? "white" : "#475569",
+      }}>
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="space-y-3">
+      {/* Date pickers + quick filters */}
+      <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+        <label style={{ fontSize: "12px", color: "#475569", fontWeight: 500 }}>Delivery From</label>
+        <Input type="date" value={from} disabled={overdueMode}
+          onChange={(e) => { setOverdueMode(false); setFrom(e.target.value); }} className="w-40" />
+        <span style={{ color: "#94a3b8" }}>–</span>
+        <label style={{ fontSize: "12px", color: "#475569", fontWeight: 500 }}>To</label>
+        <Input type="date" value={to} disabled={overdueMode}
+          onChange={(e) => { setOverdueMode(false); setTo(e.target.value); }} className="w-40" />
+        <button type="button" onClick={handlePrint} disabled={isLoading || data.length === 0}
+          style={{ marginLeft: "auto", background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: isLoading || data.length === 0 ? "not-allowed" : "pointer", opacity: isLoading || data.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          <Printer size={15} /> Print Delivery Report
+        </button>
+      </div>
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        {quickBtn("Today", quickToday)}
+        {quickBtn("Tomorrow", quickTomorrow)}
+        {quickBtn("This Week", quickWeek)}
+        {quickBtn("Overdue", quickOverdue, overdueMode)}
+      </div>
+
+      {/* Summary */}
+      <p style={{ fontSize: "12px", color: "#475569" }}>
+        Total: <strong>{counts.total}</strong> orders &nbsp;|&nbsp; Delivered: <strong>{counts.delivered}</strong>
+        &nbsp;|&nbsp; Pending: <strong>{counts.pending}</strong> &nbsp;|&nbsp; Overdue: <strong style={{ color: "#dc2626" }}>{counts.overdue}</strong>
+      </p>
+
+      <div className="rounded-md border overflow-x-auto">
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+              {headers.map((h) => <th key={h} style={th}>{h}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              Array.from({ length: 5 }).map((_, i) => (
+                <tr key={i}>{Array.from({ length: headers.length }).map((_, j) => <td key={j} style={{ padding: "10px 14px" }}><Skeleton className="h-5 w-full" /></td>)}</tr>
+              ))
+            ) : data.length === 0 ? (
+              <tr><td colSpan={headers.length} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>No orders for this delivery period</td></tr>
+            ) : (
+              data.map((o) => {
+                const s = deliveryBadge[deliveryStatusOf(o)];
+                return (
+                  <tr key={o.id} style={{ borderBottom: "1px solid #eef2f7" }}>
+                    <td style={{ ...td, color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{o.billNo}</td>
+                    <td style={{ ...td, color: "#B8860B", fontWeight: 700 }}>{o.tokenNo}</td>
+                    <td style={{ ...td, color: "#0f172a", fontWeight: 500 }}>{o.customer?.name ?? "—"}</td>
+                    <td style={td}>{o.customer?.phone || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span>}</td>
+                    <td style={td}>{o.customer?.city ?? "—"}</td>
+                    <td style={td}>{o.model?.name ?? "—"}</td>
+                    <td style={td}>{o.phoneOrder || !o.weight ? "—" : `${o.weight.toFixed(3)}g`}</td>
+                    <td style={td}>{o.expectedDelivery ? formatDate(o.expectedDelivery) : "—"}</td>
+                    <td style={td}>
+                      <span style={{ background: s.bg, color: s.color, fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "20px", whiteSpace: "nowrap" }}>{s.label}</span>
+                    </td>
+                    <td style={td}>{o.employee?.name ?? "—"}</td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Print source — compact, portrait */}
+      <PrintArea active={printing}>
+        {printing && (
+          <div style={{ color: "#000" }}>
+            <div style={{ fontSize: "10px", color: "#475569", borderBottom: "1px solid #e2e8f0", marginBottom: "6px", paddingBottom: "4px" }}>
+              Delivery Report&nbsp;&nbsp;|&nbsp;&nbsp;{periodLabel}&nbsp;&nbsp;|&nbsp;&nbsp;Generated: {new Date().toLocaleDateString("en-IN")}
+            </div>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ borderBottom: "1.5px solid #000" }}>
+                  {headers.map((h) => <th key={h} style={{ textAlign: "left", padding: "4px 6px", fontSize: "10px", fontWeight: 700 }}>{h}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((o) => (
+                  <tr key={o.id} style={{ borderBottom: "1px solid #e2e8f0" }}>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.billNo}</td>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.tokenNo}</td>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.customer?.name ?? "—"}</td>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.customer?.phone ?? "—"}</td>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.customer?.city ?? "—"}</td>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.model?.name ?? "—"}</td>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.phoneOrder || !o.weight ? "—" : `${o.weight.toFixed(3)}g`}</td>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.expectedDelivery ? formatDate(o.expectedDelivery) : "—"}</td>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{deliveryBadge[deliveryStatusOf(o)].label}</td>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.employee?.name ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p style={{ marginTop: "8px", fontSize: "10px", fontWeight: 600 }}>
+              Total: {counts.total} orders&nbsp;&nbsp;|&nbsp;&nbsp;Delivered: {counts.delivered}&nbsp;&nbsp;|&nbsp;&nbsp;Pending: {counts.pending}&nbsp;&nbsp;|&nbsp;&nbsp;Overdue: {counts.overdue}
+            </p>
+          </div>
+        )}
+      </PrintArea>
+    </div>
+  );
+}
+
 export default function ReportsPage() {
   return (
     <div className="space-y-6">
@@ -1080,6 +1265,7 @@ export default function ReportsPage() {
           <TabsTrigger value="processing"><Cog className="mr-1 h-3 w-3" />Processing</TabsTrigger>
           <TabsTrigger value="completed"><CheckCircle className="mr-1 h-3 w-3" />Completed</TabsTrigger>
           <TabsTrigger value="delivery"><Truck className="mr-1 h-3 w-3" />Delivery</TabsTrigger>
+          <TabsTrigger value="delivery-report"><CalendarDays className="mr-1 h-3 w-3" />Delivery Report</TabsTrigger>
           <TabsTrigger value="due"><IndianRupee className="mr-1 h-3 w-3" />Due</TabsTrigger>
           <TabsTrigger value="customers"><Users className="mr-1 h-3 w-3" />Customers</TabsTrigger>
           <TabsTrigger value="employees"><Package className="mr-1 h-3 w-3" />Employees</TabsTrigger>
@@ -1089,6 +1275,7 @@ export default function ReportsPage() {
         <TabsContent value="processing"><StatusReportTab status="processing" emptyText="No processing orders" tabName="Processing" /></TabsContent>
         <TabsContent value="completed"><StatusReportTab status="completed" emptyText="No completed orders" tabName="Completed" /></TabsContent>
         <TabsContent value="delivery"><StatusReportTab status="delivered" emptyText="No delivered orders" tabName="Delivery" /></TabsContent>
+        <TabsContent value="delivery-report"><DeliveryReport /></TabsContent>
         <TabsContent value="due"><DueReport /></TabsContent>
         <TabsContent value="customers"><CustomersReport /></TabsContent>
         <TabsContent value="employees"><EmployeesReport /></TabsContent>

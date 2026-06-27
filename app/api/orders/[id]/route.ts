@@ -15,7 +15,7 @@ const updateSchema = z.object({
   touchValue: z.number().min(0).nullable().optional(),
   touchType: z.string().nullable().optional(),
   customPurity: z.number().nullable().optional(),
-  length: z.number().min(0).optional(),
+  length: z.string().nullable().optional(),
   lengthUnit: z.string().optional(),
   clip: z.string().optional(),
   phoneOrder: z.boolean().optional(),

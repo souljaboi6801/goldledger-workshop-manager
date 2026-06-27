@@ -312,7 +312,7 @@ body {
      landscape onto narrow prints like the Expense report. */
   @page {
     size: portrait;
-    margin: 12mm;
+    margin: 8mm;
   }
 }
 

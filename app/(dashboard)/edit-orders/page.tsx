@@ -24,6 +24,7 @@ interface EditOrder {
   id: string; tokenNo: number; billNo: string; recDate: string; contactNo: string;
   customerId: string; modelId: string | null; employeeId: string | null;
   weight: number; fineness: number; touchType: string | null; touchValue: number | null; customPurity: number | null;
+  length: string | null; lengthUnit: string;
   finalWeight: number; finishedWeight: number | null; wastage: number; totalWeight: number | null; orderBalance: number;
   processingConfirmed: boolean; isRework: boolean; expectedDelivery: string | null; goldReturnedImmediately: boolean;
   remarks: string | null; weightRemarks: string | null;
@@ -87,6 +88,8 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
       touchType: selected.touchType ?? "half",
       touchValue: selected.touchValue ?? 0,
       customPurity: selected.customPurity ?? 0,
+      length: selected.length ?? "",
+      lengthUnit: selected.lengthUnit ?? "INCH",
       finalWeight: selected.finalWeight ?? 0,
       finishedWeight: selected.finishedWeight ?? 0,
       wastage: selected.wastage ?? 0,
@@ -131,6 +134,8 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
         touchType: f.touchType,
         touchValue: Number(f.touchValue),
         customPurity: Number(f.customPurity),
+        length: (f.length as string) ?? "",
+        lengthUnit: (f.lengthUnit as string) || "INCH",
         weightRemarks: (f.weightRemarks as string) || null,
       };
       if (stage.key === "receiving" || stage.key === "pending" || stage.key === "processing") {
@@ -306,6 +311,11 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
                     <option value="half">Half Touch</option><option value="full">Full Touch</option><option value="purity">Purity</option>
                   </select></div>
                 {f.touchType === "purity" && <div><label style={lbl}>Custom Purity %</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.customPurity ?? 0)} onChange={(n) => set("customPurity", n)} /></div>}
+                <div><label style={lbl}>Length</label><input type="text" style={inp} placeholder="e.g. 12.5+12.5" value={String(f.length ?? "")} onChange={(e) => set("length", e.target.value)} /></div>
+                <div><label style={lbl}>Unit</label>
+                  <select style={{ ...inp, cursor: "pointer" }} value={String(f.lengthUnit ?? "INCH")} onChange={(e) => set("lengthUnit", e.target.value)}>
+                    <option value="INCH">INCH</option><option value="PIDI">PIDI</option><option value="SIZE">SIZE</option>
+                  </select></div>
               </div>
 
               {/* Weight (Original) — editable + Add Weight link (every stage) */}

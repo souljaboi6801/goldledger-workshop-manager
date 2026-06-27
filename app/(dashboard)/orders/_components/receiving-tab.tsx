@@ -37,7 +37,7 @@ interface Order {
   weight: number; fineness: number; fullTouch: number; halfTouch: number;
   touchMode: string | null;
   touchValue: number | null; touchType: string | null; customPurity: number | null;
-  length: number; lengthUnit: string; clip: string | null; phoneOrder: boolean;
+  length: string | null; lengthUnit: string; clip: string | null; phoneOrder: boolean;
   seal: string | null; finalWeight: number; balance: number; wastage: number;
   makingCharges: number; expectedDelivery: string | null; remarks: string | null;
   weightRemarks: string | null;
@@ -57,7 +57,7 @@ interface DraftItem {
   touchValue: number;
   touchType: TouchType;
   customPurity: number;
-  length: number;
+  length: string;
   lengthUnit: string;
   clip: string;
   seal: string;
@@ -92,7 +92,7 @@ const schema = z.object({
   touchValue: z.number().min(0),
   touchType: z.enum(["half", "full", "purity"]),
   customPurity: z.number().min(0),
-  length: z.number().min(0),
+  length: z.string(),
   lengthUnit: z.enum(["INCH", "PIDI", "SIZE"]),
   clip: z.string().optional(),
   phoneOrder: z.boolean(),
@@ -423,7 +423,7 @@ export function ReceivingTab() {
     defaultValues: (persistedRef.current.values as FormValues) ?? {
       tokenNo: 1, billNo: "", contactNo: "", customerId: "",
       modelId: "", weight: 0, fineness: 0, touchValue: 0, touchType: "half", customPurity: 0,
-      length: 0, lengthUnit: "INCH", clip: "", phoneOrder: false, seal: "",
+      length: "", lengthUnit: "INCH", clip: "", phoneOrder: false, seal: "",
       finalWeight: 0, balance: 0, wastage: 0, makingCharges: 0,
       expectedDelivery: "", remarks: "", weightRemarks: "",
     },
@@ -555,7 +555,7 @@ export function ReceivingTab() {
       tokenNo: fresh?.nextToken ?? nextTokenData?.nextToken ?? 1,
       billNo: "",
       contactNo: "", customerId: "", modelId: "", weight: 0, fineness: 0,
-      touchValue: 0, touchType: "half", customPurity: 0, length: 0, lengthUnit: "INCH", clip: "",
+      touchValue: 0, touchType: "half", customPurity: 0, length: "", lengthUnit: "INCH", clip: "",
       phoneOrder: false, seal: "", finalWeight: 0, balance: 0, wastage: 0,
       makingCharges: 0, expectedDelivery: "", remarks: "",
     });
@@ -569,7 +569,7 @@ export function ReceivingTab() {
     form.setValue("touchValue", 0);
     form.setValue("touchType", "half");
     form.setValue("customPurity", 0);
-    form.setValue("length", 0);
+    form.setValue("length", "");
     form.setValue("lengthUnit", "INCH");
     form.setValue("clip", "");
     form.setValue("seal", "");
@@ -814,7 +814,7 @@ export function ReceivingTab() {
       customerId: order.customerId, modelId: order.modelId ?? "",
       weight: order.weight, fineness: order.fineness,
       touchValue: tVal, touchType: tType, customPurity: order.customPurity ?? 0,
-      length: order.length,
+      length: order.length ?? "",
       lengthUnit: order.lengthUnit as "INCH" | "PIDI" | "SIZE",
       clip: order.clip ?? "", phoneOrder: order.phoneOrder, seal: order.seal ?? "",
       finalWeight: order.finalWeight, balance: order.balance, wastage: order.wastage,
@@ -1289,10 +1289,10 @@ export function ReceivingTab() {
                 <label style={lbl}>Length</label>
                 <FormField control={form.control} name="length" render={({ field }) => (
                   <FormControl>
-                    <DecimalInput style={inp} placeholder="0.000"
+                    <input type="text" style={inp} placeholder="e.g. 12.5+12.5"
                       onFocus={inputFocus} onBlur={inputBlur}
-                      value={field.value as number}
-                      onChange={(n) => field.onChange(n)} />
+                      value={(field.value as string) ?? ""}
+                      onChange={(e) => field.onChange(e.target.value)} />
                   </FormControl>
                 )} />
               </div>

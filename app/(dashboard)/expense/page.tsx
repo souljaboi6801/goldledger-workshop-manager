@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -183,6 +183,20 @@ export default function ExpensePage() {
   }, [chartSource]);
 
   const printTotal = dateFiltered.reduce((s, e) => s + e.amount, 0);
+  // PRINT-ONLY: group the filtered expenses by calendar month for monthly subtotals.
+  const printMonthGroups = useMemo(() => {
+    const map = new Map<string, { label: string; sortKey: string; items: Expense[]; total: number }>();
+    const sorted = [...dateFiltered].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    for (const e of sorted) {
+      const d = new Date(e.date);
+      const sortKey = `${d.getFullYear()}-${String(d.getMonth()).padStart(2, "0")}`;
+      if (!map.has(sortKey)) map.set(sortKey, { label: format(d, "MMMM yyyy"), sortKey, items: [], total: 0 });
+      const g = map.get(sortKey)!;
+      g.items.push(e);
+      g.total += e.amount;
+    }
+    return [...map.values()].sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1));
+  }, [dateFiltered]);
   const handlePrint = () => { setPrinting(true); setTimeout(() => window.print(), 120); };
 
   const columns: ColumnDef<Expense>[] = [
@@ -354,36 +368,46 @@ export default function ExpensePage() {
         </DialogContent>
       </Dialog>
 
-      {/* Print source */}
+      {/* Print source — compact, monthly-grouped expense list */}
       <PrintArea active={printing}>
         {printing && (
           <div style={{ color: "#000" }}>
-            <h2 style={{ textAlign: "center", margin: 0, fontSize: "18px" }}>{SHOP_NAME} — Expense Report</h2>
-            <p style={{ textAlign: "center", fontSize: "12px", color: "#666", margin: "4px 0 16px" }}>
-              Period: {fromDate || "start"} to {toDate || "today"} · Generated on {new Date().toLocaleDateString("en-IN")}
-            </p>
+            {/* Compact one-line header (no large heading) */}
+            <div style={{ fontSize: "10px", color: "#475569", borderBottom: "1px solid #e2e8f0", marginBottom: "6px", paddingBottom: "4px" }}>
+              Expense Report&nbsp;&nbsp;|&nbsp;&nbsp;Period: {fromDate || "start"} – {toDate || "today"}&nbsp;&nbsp;|&nbsp;&nbsp;Generated: {new Date().toLocaleDateString("en-IN")}
+            </div>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
-                <tr style={{ borderBottom: "2px solid #000" }}>
-                  <th style={{ textAlign: "left", padding: "6px", fontSize: "12px" }}>Date</th>
-                  <th style={{ textAlign: "left", padding: "6px", fontSize: "12px" }}>Category</th>
-                  <th style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>Amount</th>
-                  <th style={{ textAlign: "left", padding: "6px", fontSize: "12px" }}>Note</th>
+                <tr style={{ borderBottom: "1.5px solid #000" }}>
+                  <th style={{ textAlign: "left", padding: "4px 6px", fontSize: "10px", fontWeight: 700 }}>Date</th>
+                  <th style={{ textAlign: "left", padding: "4px 6px", fontSize: "10px", fontWeight: 700 }}>Category</th>
+                  <th style={{ textAlign: "right", padding: "4px 6px", fontSize: "10px", fontWeight: 700 }}>Amount</th>
+                  <th style={{ textAlign: "left", padding: "4px 6px", fontSize: "10px", fontWeight: 700 }}>Note</th>
                 </tr>
               </thead>
               <tbody>
-                {dateFiltered.map((e) => (
-                  <tr key={e.id} style={{ borderBottom: "1px solid #ccc" }}>
-                    <td style={{ padding: "6px", fontSize: "12px" }}>{formatDate(e.date)}</td>
-                    <td style={{ padding: "6px", fontSize: "12px" }}>{e.category}</td>
-                    <td style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>{formatCurrency(e.amount)}</td>
-                    <td style={{ padding: "6px", fontSize: "12px" }}>{e.note ?? "—"}</td>
-                  </tr>
+                {printMonthGroups.map((g) => (
+                  <React.Fragment key={g.sortKey}>
+                    {g.items.map((e) => (
+                      <tr key={e.id} style={{ borderBottom: "1px solid #e2e8f0" }}>
+                        <td style={{ padding: "4px 6px", fontSize: "9px" }}>{formatDate(e.date)}</td>
+                        <td style={{ padding: "4px 6px", fontSize: "9px" }}>{e.category}</td>
+                        <td style={{ textAlign: "right", padding: "4px 6px", fontSize: "9px" }}>{formatCurrency(e.amount)}</td>
+                        <td style={{ padding: "4px 6px", fontSize: "9px" }}>{e.note ?? "—"}</td>
+                      </tr>
+                    ))}
+                    {/* Monthly subtotal row */}
+                    <tr style={{ background: "#f1f5f9", borderTop: "1px solid #cbd5e1" }}>
+                      <td colSpan={2} style={{ padding: "4px 6px", fontSize: "9px", fontWeight: 500 }}>{g.label} Total:</td>
+                      <td style={{ padding: "4px 6px", fontSize: "9px", fontWeight: 500, textAlign: "right" }}>{formatCurrency(g.total)}</td>
+                      <td style={{ padding: "4px 6px" }} />
+                    </tr>
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>
-            <p style={{ marginTop: "14px", fontSize: "13px", fontWeight: 700 }}>Total: {formatCurrency(printTotal)}</p>
-            <p style={{ marginTop: "2px", fontSize: "11px", textAlign: "right" }}>{dateFiltered.length} record(s)</p>
+            <p style={{ marginTop: "8px", fontSize: "11px", fontWeight: 700 }}>Total: {formatCurrency(printTotal)}</p>
+            <p style={{ marginTop: "2px", fontSize: "9px", textAlign: "right", color: "#475569" }}>{dateFiltered.length} record(s)</p>
           </div>
         )}
       </PrintArea>

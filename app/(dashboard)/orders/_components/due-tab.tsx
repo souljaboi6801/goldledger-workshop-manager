@@ -140,8 +140,12 @@ export function DueTab() {
 
   const selectedCustomer = allCustomers.find(c => c.id === customerId);
   const currentDue  = selectedCustomer?.totalDue ?? 0;
-  // Negative balance means the shop owes the customer.
-  const balanceDue  = currentDue - (amountPaid || 0);
+  // Negative due means the SHOP owes the customer — the form switches to a
+  // "gold returned" mode where the entered grams REDUCE that negative due (toward 0).
+  const shopOwes    = !!customerId && currentDue < -0.0005;
+  const balanceDue  = shopOwes
+    ? Math.min(0, currentDue + (amountPaid || 0))   // returned gold, clamped at 0
+    : currentDue - (amountPaid || 0);
 
   // BUG 1: which specific order this payment is applied to — now MANDATORY.
   const [applyToOrderId, setApplyToOrderId] = useState("");
@@ -189,7 +193,7 @@ export function DueTab() {
       const res = await fetch("/api/due/payment", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, relatedOrderId: applyToOrderId || null }),
+        body: JSON.stringify({ ...data, relatedOrderId: applyToOrderId || null, goldReturned: shopOwes }),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
       return (await res.json()) as { newTotalDue: number; whatsapp?: "sent" | "failed" | "skipped"; customerName?: string };
@@ -314,6 +318,15 @@ export function DueTab() {
             }}>RECORD PAYMENT</span>
           </div>
           <div style={{ padding: "20px" }}>
+            {shopOwes && (
+              <div style={{
+                background: "#eff6ff", borderLeft: "4px solid #2563aa", color: "#1e40af",
+                padding: "10px 14px", borderRadius: "6px", fontSize: "12px", marginBottom: "14px",
+                lineHeight: 1.5,
+              }}>
+                ℹ Shop owes this customer {Math.abs(currentDue).toFixed(3)}g. Use this form to record gold returned to them.
+              </div>
+            )}
             <Form {...form}>
               <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
 
@@ -375,7 +388,7 @@ export function DueTab() {
 
                 <FormField control={form.control} name="amountPaid" render={({ field }) => (
                   <FormItem>
-                    <label style={lbl}>Update Due (Amount Paying) *</label>
+                    <label style={lbl}>{shopOwes ? "Gold Returned to Customer (g) *" : "Update Due (Amount Paying) *"}</label>
                     <FormControl>
                       <DecimalInput style={inp} placeholder="Enter amount" decimals={3}
                         onFocus={inputFocus} onBlur={inputBlur}

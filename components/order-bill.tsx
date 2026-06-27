@@ -20,7 +20,7 @@ export interface BillOrder {
   touchValue?: number | null;
   customPurity?: number | null;
   weight?: number | null;
-  length?: number | null;
+  length?: string | null;
   lengthUnit?: string | null;
   clip?: string | null;
   seal?: string | null;

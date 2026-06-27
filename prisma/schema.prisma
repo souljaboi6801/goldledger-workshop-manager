@@ -79,7 +79,7 @@ model Order {
   touchValue       Float?    @default(0) @map("touch_value")
   touchType        String?   @default("half") @map("touch_type")
   customPurity     Float?    @map("custom_purity")
-  length           Float     @default(0)
+  length           String?
   lengthUnit       String    @default("INCH") @map("length_unit")
   clip             String?
   phoneOrder       Boolean   @default(false) @map("phone_order")
@@ -169,4 +169,27 @@ model ActivityLog {
   createdAt   DateTime @default(now()) @map("created_at")
 
   @@map("activity_logs")
+}
+
+model LoginOtp {
+  id        Int      @id @default(autoincrement())
+  email     String // the email that tried to log in
+  otp       String // 6-digit code
+  expiresAt DateTime // 10 minutes from creation
+  used      Boolean  @default(false)
+  // server-side wrong-attempt counter so the 3-strike lockout can't be bypassed by a page refresh
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
+model ActiveSession {
+  id           Int      @id @default(autoincrement())
+  userId       String   @unique // Supabase auth user id
+  email        String   @unique // for easy lookup — DB-enforced single session per account
+  sessionToken String   @unique // random UUID generated at login
+  loggedInAt   DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+  deviceInfo   String? // browser/device hint (optional)
 }

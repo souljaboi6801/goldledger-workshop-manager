@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
 
     const items: BatchDeliveryItem[] = batch.map((o) => ({
       modelName: o.model?.name ?? "Item",
-      length: o.length,
+      length: o.length ?? "",
       lengthUnit: o.lengthUnit,
       clip: o.clip ?? "",
       seal: o.seal ?? "",

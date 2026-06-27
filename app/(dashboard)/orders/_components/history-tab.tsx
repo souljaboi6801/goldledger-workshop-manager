@@ -17,7 +17,7 @@ interface HistoryOrder {
   id: string; tokenNo: number; billNo: string; recDate: string; createdAt: string;
   contactNo: string; weight: number; finalWeight: number;
   finishedWeight: number | null; wastage: number; totalWeight: number | null;
-  orderBalance: number; makingCharges: number; length: number; lengthUnit: string;
+  orderBalance: number; makingCharges: number; length: string | null; lengthUnit: string;
   seal: string | null; expectedDelivery: string | null; status: string;
   fineness: number; touchType: string | null; touchValue: number | null; customPurity: number | null;
   customer: { id: string; name: string; city: string | null; phone: string | null };
