@@ -1162,6 +1162,7 @@ export function ReceivingTab() {
                       <DecimalInput
                         placeholder={phoneOrder ? "Disabled for phone order" : "e.g. 92.000"}
                         disabled={lockMeasure}
+                        decimals={3}
                         style={lockMeasure ? inpDisabled : inp}
                         value={field.value as number}
                         onFocus={lockMeasure ? undefined : inputFocus}
@@ -1182,6 +1183,7 @@ export function ReceivingTab() {
                       <DecimalInput
                         placeholder={phoneOrder ? "Disabled" : "Touch value"}
                         disabled={lockMeasure}
+                        decimals={3}
                         style={lockMeasure ? inpDisabled : inp}
                         value={field.value as number}
                         onFocus={lockMeasure ? undefined : inputFocus}
@@ -1214,6 +1216,7 @@ export function ReceivingTab() {
                       <DecimalInput
                         placeholder="e.g. 99.700"
                         disabled={isLockedAfterFirstItem}
+                        decimals={3}
                         style={isLockedAfterFirstItem ? inpDisabled : inp}
                         value={field.value as number}
                         onFocus={isLockedAfterFirstItem ? undefined : inputFocus}

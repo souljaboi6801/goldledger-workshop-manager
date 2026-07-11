@@ -57,6 +57,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
   const [addAmount, setAddAmount] = useState(0);
   const [addNote, setAddNote] = useState("");
   const [addResult, setAddResult] = useState<string | null>(null);
+  const [billNoError, setBillNoError] = useState<string | null>(null);
 
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["edit-orders", stage.status],
@@ -78,8 +79,9 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
 
   // Load the selected order's data into the form.
   useEffect(() => {
-    if (!selected) { setF({}); return; }
+    if (!selected) { setF({}); setBillNoError(null); return; }
     setF({
+      billNo: selected.billNo,
       contactNo: selected.contactNo ?? "",
       modelId: selected.modelId ?? "",
       employeeId: selected.employeeId ?? "",
@@ -103,9 +105,23 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
       weightRemarks: selected.weightRemarks ?? "",
     });
     setAddOpen(false); setAddAmount(0); setAddNote(""); setAddResult(null);
+    setBillNoError(null);
   }, [selected]);
 
   const set = (k: string, v: unknown) => setF((p) => ({ ...p, [k]: v }));
+
+  const checkBillNo = async (value: string) => {
+    if (!selected) return;
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === selected.billNo) { setBillNoError(null); return; }
+    try {
+      const res = await fetch(`/api/orders/check-bill?billNo=${encodeURIComponent(trimmed)}&excludeId=${selected.id}`);
+      const json = await res.json();
+      setBillNoError(json.exists ? "⚠ Bill number already exists" : null);
+    } catch {
+      setBillNoError(null);
+    }
+  };
 
   /* Total Weight & Balance are editable inputs (pre-filled with the computed values
      on load; admin can override). Recompute helper for the small "↺" reset link. */
@@ -125,9 +141,19 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!selected) return;
+      const trimmedBill = String(f.billNo ?? "").trim();
+      if (trimmedBill !== selected.billNo) {
+        const checkRes = await fetch(`/api/orders/check-bill?billNo=${encodeURIComponent(trimmedBill)}&excludeId=${selected.id}`);
+        const checkJson = await checkRes.json();
+        if (checkJson.exists) {
+          setBillNoError("⚠ Bill number already exists");
+          throw new Error("Bill number already exists");
+        }
+      }
       // Everything is editable except the 4 customer-identity fields. Send the fields
       // visible at this stage; Total Weight & Balance save as-is (no due cascade).
       const payload: Record<string, unknown> = {
+        billNo: trimmedBill,
         modelId: f.modelId || null,
         weight: Number(f.weight),
         fineness: Number(f.fineness),
@@ -160,9 +186,22 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed to save");
-      return (await res.json()) as { whatsapp?: "sent" | "failed" | "skipped" | "none" };
+      return (await res.json()) as { data?: Partial<EditOrder>; whatsapp?: "sent" | "failed" | "skipped" | "none" };
     },
     onSuccess: (r) => {
+      // Merge the server-confirmed row (billNo included) into the cached list right away —
+      // don't wait on the invalidate-triggered refetch, so the header badge and the
+      // right-hand table both reflect the saved bill number immediately, not the stale one.
+      if (r?.data && selected) {
+        const confirmed = r.data;
+        qc.setQueryData<EditOrder[]>(["edit-orders", stage.status], (old) =>
+          old?.map((o) => (o.id === selected.id ? { ...o, ...confirmed } : o))
+        );
+        if (confirmed.billNo != null) {
+          set("billNo", confirmed.billNo);
+          setBillNoError(null);
+        }
+      }
       qc.invalidateQueries({ queryKey: ["edit-orders", stage.status] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["customers"] });
@@ -272,7 +311,22 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
           {selected && (
             <div style={{ display: "flex", gap: "8px" }}>
               <span style={{ background: "#c8960c", color: "white", padding: "4px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: 700 }}>TOKEN: {String(selected.tokenNo).padStart(3, "0")}</span>
-              <span style={{ background: "#2d6a9f", color: "white", padding: "4px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: 700 }}>BILL: {selected.billNo}</span>
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                  <span style={{ color: "#94a3b8", fontSize: "11px", fontWeight: 700 }}>BILL:</span>
+                  <input
+                    value={String(f.billNo ?? "")}
+                    onChange={(e) => set("billNo", e.target.value)}
+                    onBlur={(e) => checkBillNo(e.target.value)}
+                    style={{
+                      background: "#1e3a5f", color: "white", border: `1px solid ${billNoError ? "#dc2626" : "#2d6a9f"}`,
+                      borderRadius: "6px", padding: "4px 12px", fontWeight: 600, fontSize: "14px",
+                      width: "90px", minWidth: "80px", textAlign: "center", outline: "none",
+                    }}
+                  />
+                </div>
+                {billNoError && <p style={{ color: "#dc2626", fontSize: "11px", margin: "4px 0 0 0" }}>{billNoError}</p>}
+              </div>
               {selected.phoneOrder && (
                 <span style={{ background: "#f1f5f9", color: "#475569", padding: "4px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: 700 }}>Phone Order</span>
               )}
@@ -428,8 +482,8 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
         {selected && (
           <div style={{ borderTop: "1px solid #e2e8f0", padding: "12px 20px", flexShrink: 0 }}>
             <div style={{ display: "flex", gap: "8px" }}>
-              <button type="button" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}
-                style={{ background: "#2d6a9f", color: "white", border: "none", height: "38px", padding: "0 20px", borderRadius: "6px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+              <button type="button" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !!billNoError}
+                style={{ background: "#2d6a9f", color: "white", border: "none", height: "38px", padding: "0 20px", borderRadius: "6px", fontSize: "13px", fontWeight: 600, cursor: billNoError ? "not-allowed" : "pointer", opacity: billNoError ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
                 {saveMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} SAVE CHANGES
               </button>
               <button type="button" onClick={() => setDeleteOpen(true)}

@@ -21,13 +21,14 @@ interface DecimalInputProps
  */
 export const DecimalInput = React.forwardRef<HTMLInputElement, DecimalInputProps>(
   ({ value, onChange, decimals, onBlur, ...props }, ref) => {
-    const [str, setStr] = React.useState(value ? String(value) : "");
+    const format = (n: number) => (decimals != null ? n.toFixed(decimals) : String(n));
+    const [str, setStr] = React.useState(value ? format(value) : "");
 
-    // Sync when the value changes from outside (reset, auto-calc, phone-order zeroing)
-    // without disturbing an in-progress entry like "0." or "1.2".
+    // Sync when the value changes from outside (reset, auto-calc, phone-order zeroing,
+    // initial load) without disturbing an in-progress entry like "0." or "1.2".
     React.useEffect(() => {
       if ((parseFloat(str) || 0) !== (value || 0)) {
-        setStr(value ? String(value) : "");
+        setStr(value ? format(value) : "");
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [value]);

@@ -12,6 +12,7 @@ import { sendReceivingConfirmation, type ReceivingItem } from "@/lib/whatsapp";
  * (the UI warns the operator about this).
  */
 const editSchema = z.object({
+  billNo: z.string().trim().min(1).optional(),
   contactNo: z.string().optional(),
   modelId: z.string().nullable().optional(),
   employeeId: z.string().nullable().optional(),
@@ -59,6 +60,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     // totalWeight and orderBalance are saved exactly as sent (admin may override the
     // computed values) — NO cascade to customer.totalDue (the UI warns about this).
+
+    // Multi-item bills share billNo + tokenNo across sibling rows — renaming the bill
+    // on one item must rename it on every sibling too, or the bill fragments in two.
+    if (data.billNo && data.billNo !== existing.billNo) {
+      await prisma.order.updateMany({
+        where: { billNo: existing.billNo, tokenNo: existing.tokenNo, id: { not: existing.id } },
+        data: { billNo: data.billNo },
+      });
+    }
 
     const order = await prisma.order.update({ where: { id }, data: update });
 

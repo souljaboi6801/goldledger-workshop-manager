@@ -11,9 +11,10 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const billNo = searchParams.get("billNo")?.trim();
     if (!billNo) return NextResponse.json({ exists: false });
+    const excludeId = searchParams.get("excludeId");
 
     const existing = await prisma.order.findFirst({
-      where: { billNo },
+      where: { billNo, ...(excludeId ? { id: { not: excludeId } } : {}) },
       select: { billNo: true, customer: { select: { name: true } } },
     });
 
