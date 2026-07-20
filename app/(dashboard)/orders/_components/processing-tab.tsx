@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Loader2, CheckCircle, Printer, Package, Search } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PrintList } from "@/components/print-area";
+import { formatMeasuredWeight } from "@/lib/weightCalc";
 
 interface Order {
   id: string; tokenNo: number; billNo: string; recDate: string; contactNo: string;
@@ -174,7 +175,7 @@ export function ProcessingTab() {
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.customer.phone}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.weight.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{formatMeasuredWeight(order.weight)}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.finalWeight.toFixed(3)}</td>
                       <td style={{ padding: "0 12px", color: "#1e3a5f", fontWeight: 600 }}>{order.employee?.name ?? "— Unassigned —"}</td>
                       <td style={{ padding: "0 12px", textAlign: "center" }}>
@@ -233,7 +234,7 @@ export function ProcessingTab() {
         headers={["Token", "Customer", "Model", "Weight", "Employee"]}
         rows={filteredOrders.map(o => [
           o.tokenNo, o.customer.name, o.model?.name ?? "-",
-          `${o.weight.toFixed(3)}g`, o.employee?.name ?? "-",
+          `${formatMeasuredWeight(o.weight)}g`, o.employee?.name ?? "-",
         ])}
       />
     </div>

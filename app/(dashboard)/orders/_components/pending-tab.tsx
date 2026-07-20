@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Loader2, UserCheck, Printer, Package, Search, Trash2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatMeasuredWeight } from "@/lib/weightCalc";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -243,7 +244,7 @@ export function PendingTab() {
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.customer.phone}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.weight.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{formatMeasuredWeight(order.weight)}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.finalWeight.toFixed(3)}</td>
                       <td style={{ padding: "0 12px", minWidth: "150px" }}>
                         <Select
@@ -380,7 +381,7 @@ export function PendingTab() {
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.customer.phone}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.weight.toFixed(3)}</td>
+                      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{formatMeasuredWeight(order.weight)}</td>
                       <td style={{ padding: "0 12px" }}>
                         {/* FIX 1: show actual employee NAME, not a status badge */}
                         {emp ? (
@@ -468,7 +469,7 @@ export function PendingTab() {
         headers={["Token", "Customer", "Model", "Weight", "Employee"]}
         rows={filteredOrders.map(o => [
           o.tokenNo, o.customer.name, o.model?.name ?? "-",
-          `${o.weight.toFixed(3)}g`, o.employee?.name ?? "-",
+          `${formatMeasuredWeight(o.weight)}g`, o.employee?.name ?? "-",
         ])}
       />
     </div>

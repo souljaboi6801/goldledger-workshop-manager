@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/utils";
+import { formatMeasuredWeight } from "@/lib/weightCalc";
 import { type BillOrder } from "@/components/order-bill";
 import { OrderBillView } from "@/components/order-bill-view";
 import { PrintArea } from "@/components/print-area";
@@ -186,7 +187,7 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
                       </td>
                       {givenFinished ? (
                         <>
-                          <td style={td}>{p.phoneOrder || !p.weight ? "—" : `${p.weight.toFixed(3)}g`}</td>
+                          <td style={td}>{p.phoneOrder || !p.weight ? "—" : `${formatMeasuredWeight(p.weight)}g`}</td>
                           <td style={td}>{sumFinished > 0 ? `${sumFinished.toFixed(3)}g` : "—"}</td>
                           <td style={td}>{anyCompleted ? `${sumWastage.toFixed(3)}g` : "—"}</td>
                           <td style={td}>{sumTotalW > 0 ? `${sumTotalW.toFixed(3)}g` : "—"}</td>
@@ -1195,7 +1196,7 @@ function DeliveryReport() {
                     <td style={td}>{o.customer?.phone || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span>}</td>
                     <td style={td}>{o.customer?.city ?? "—"}</td>
                     <td style={td}>{o.model?.name ?? "—"}</td>
-                    <td style={td}>{o.phoneOrder || !o.weight ? "—" : `${o.weight.toFixed(3)}g`}</td>
+                    <td style={td}>{o.phoneOrder || !o.weight ? "—" : `${formatMeasuredWeight(o.weight)}g`}</td>
                     <td style={td}>{o.expectedDelivery ? formatDate(o.expectedDelivery) : "—"}</td>
                     <td style={td}>
                       <span style={{ background: s.bg, color: s.color, fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "20px", whiteSpace: "nowrap" }}>{s.label}</span>
@@ -1231,7 +1232,7 @@ function DeliveryReport() {
                     <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.customer?.phone ?? "—"}</td>
                     <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.customer?.city ?? "—"}</td>
                     <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.model?.name ?? "—"}</td>
-                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.phoneOrder || !o.weight ? "—" : `${o.weight.toFixed(3)}g`}</td>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.phoneOrder || !o.weight ? "—" : `${formatMeasuredWeight(o.weight)}g`}</td>
                     <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.expectedDelivery ? formatDate(o.expectedDelivery) : "—"}</td>
                     <td style={{ padding: "4px 6px", fontSize: "9px" }}>{deliveryBadge[deliveryStatusOf(o)].label}</td>
                     <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.employee?.name ?? "—"}</td>

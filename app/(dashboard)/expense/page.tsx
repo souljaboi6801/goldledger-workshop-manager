@@ -7,12 +7,22 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Receipt, Loader2, Printer } from "lucide-react";
+import { Plus, Receipt, Loader2, Printer, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input, inputClassName } from "@/components/ui/input";
 import { DecimalInput } from "@/components/ui/decimal-input";
@@ -49,6 +59,8 @@ export default function ExpensePage() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [printing, setPrinting] = useState(false);
+  const [editTarget, setEditTarget] = useState<Expense | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
 
   useEffect(() => {
     const after = () => setPrinting(false);
@@ -59,6 +71,11 @@ export default function ExpensePage() {
   const form = useForm<ExpenseForm>({
     resolver: zodResolver(expenseSchema),
     defaultValues: { category: "", amount: 0, note: "", date: new Date().toISOString().split("T")[0] },
+  });
+
+  const editForm = useForm<ExpenseForm>({
+    resolver: zodResolver(expenseSchema),
+    defaultValues: { category: "", amount: 0, note: "", date: "" },
   });
 
   const { data: expenses, isLoading } = useQuery({
@@ -97,6 +114,37 @@ export default function ExpensePage() {
       toast.success("Expense recorded");
       setDialogOpen(false);
       form.reset({ category: "", amount: 0, note: "", date: new Date().toISOString().split("T")[0] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (data: ExpenseForm & { id: string }) => {
+      const { id, ...body } = data;
+      const res = await fetch(`/api/expenses/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error((await res.json()).error);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["expenses"] });
+      toast.success("Expense updated");
+      setEditTarget(null);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/expenses/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error((await res.json()).error);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["expenses"] });
+      toast.success("Expense deleted");
+      setDeleteTarget(null);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -199,12 +247,50 @@ export default function ExpensePage() {
   }, [dateFiltered]);
   const handlePrint = () => { setPrinting(true); setTimeout(() => window.print(), 120); };
 
+  const openEdit = (expense: Expense) => {
+    editForm.reset({
+      category: expense.category,
+      amount: expense.amount,
+      note: expense.note ?? "",
+      date: new Date(expense.date).toISOString().split("T")[0],
+    });
+    setEditTarget(expense);
+  };
+
   const columns: ColumnDef<Expense>[] = [
     { accessorKey: "date", header: "Date", cell: ({ row }) => formatDate(row.original.date) },
     { accessorKey: "category", header: "Category" },
     { accessorKey: "amount", header: "Amount", cell: ({ row }) => formatCurrency(row.original.amount) },
     { accessorKey: "note", header: "Note", cell: ({ row }) => row.original.note ?? "—" },
     { accessorKey: "createdBy", header: "By", cell: ({ row }) => row.original.createdBy ?? "—" },
+    {
+      id: "actions",
+      header: "Actions",
+      cell: ({ row }) => (
+        <div style={{ display: "flex", gap: "4px" }}>
+          <button
+            type="button"
+            onClick={() => openEdit(row.original)}
+            title="Edit"
+            style={{ background: "transparent", border: "none", borderRadius: "6px", padding: "6px", color: "#2d6a9f", cursor: "pointer", display: "inline-flex" }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "#e8f4fd")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+          >
+            <Pencil size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleteTarget(row.original)}
+            title="Delete"
+            style={{ background: "transparent", border: "none", borderRadius: "6px", padding: "6px", color: "#dc2626", cursor: "pointer", display: "inline-flex" }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "#fef2f2")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+          >
+            <Trash2 size={16} />
+          </button>
+        </div>
+      ),
+    },
   ];
 
   const toggleBtn = (v: View, label: string) => (
@@ -367,6 +453,98 @@ export default function ExpensePage() {
           </Form>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Expense dialog */}
+      <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Edit Expense</DialogTitle></DialogHeader>
+          <Form {...editForm}>
+            <form
+              onSubmit={editForm.handleSubmit((v) => {
+                if (editTarget) updateMutation.mutate({ ...v, id: editTarget.id });
+              })}
+              className="space-y-4"
+            >
+              <FormField control={editForm.control} name="category" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Category *</FormLabel>
+                  <FormControl>
+                    <Combobox
+                      options={categoryOptions}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      placeholder="Select or type a category..."
+                      searchPlaceholder="Search or type new..."
+                      emptyMessage="Type a name to create it"
+                      onCreateNew={(name) => handleCreateExpenseType(name, field.onChange)}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={editForm.control} name="amount" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Amount (₹) *</FormLabel>
+                  <FormControl>
+                    <DecimalInput className={inputClassName} placeholder="0" value={field.value} onChange={(n) => field.onChange(n)} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={editForm.control} name="date" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Date</FormLabel>
+                  <FormControl><Input type="date" {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={editForm.control} name="note" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Note</FormLabel>
+                  <FormControl><Input placeholder="Optional note..." {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
+                <Button type="submit" className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white" disabled={updateMutation.isPending}>
+                  {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save Changes
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Expense confirmation */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Expense?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget && (
+                <>Delete {deleteTarget.category} expense of {formatCurrency(deleteTarget.amount)} on{" "}
+                {formatDate(deleteTarget.date)}? This cannot be undone.</>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+              }}
+              style={{ background: "#dc2626", color: "white" }}
+            >
+              {deleteMutation.isPending ? <Loader2 size={14} className="animate-spin mr-2" /> : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Print source — compact, monthly-grouped expense list */}
       <PrintArea active={printing}>

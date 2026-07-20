@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { WhatsAppPreviewDialog } from "@/components/whatsapp-preview-dialog";
+import { formatMeasuredWeight } from "@/lib/weightCalc";
 
 interface NewOrder {
   id: string; tokenNo: number; recDate: string; weight: number;
@@ -343,7 +344,7 @@ export default function DashboardPage() {
                         <TableCell className="font-medium">{order.customer.name}</TableCell>
                         <TableCell className="text-muted-foreground">{order.customer.city ?? "—"}</TableCell>
                         <TableCell>{order.model?.name ?? "—"}</TableCell>
-                        <TableCell>{order.weight.toFixed(3)}g</TableCell>
+                        <TableCell>{formatMeasuredWeight(order.weight)}g</TableCell>
                         <TableCell>
                           {order.orderBalance > 0 ? (
                             <span className="text-destructive font-medium">{order.orderBalance.toFixed(3)}</span>

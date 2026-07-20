@@ -1,6 +1,7 @@
 import twilio from "twilio";
 import { prisma } from "@/lib/prisma";
 import { formatWeight } from "@/lib/utils";
+import { formatMeasuredWeight } from "@/lib/weightCalc";
 
 const SHOP_NAME = "Perumal Jewellery Works";
 
@@ -165,7 +166,7 @@ ${SHOP_NAME} இலிருந்து உங்கள் ஆர்டர் �
 மாடல்: ${d.modelName}
 
 *எடை விவரங்கள்*
-வரவு எடை: ${formatWeight(d.givenWeight)} கிராம்
+வரவு எடை: ${formatMeasuredWeight(d.givenWeight)} கிராம்
 தீர்மானம் எடை: ${formatWeight(d.finishedWeight)} கிராம்
 சேதம்: ${formatWeight(d.wastage)} கிராம்
 மொத்த எடை: ${formatWeight(d.totalWeight)} கிராம்
@@ -239,7 +240,7 @@ Token: #${d.tokenNo}
 
 ${itemBlocks}
 ─────────────────────
-வரவு எடை (மொத்தம்): ${formatWeight(d.billGivenWeight)}g
+வரவு எடை (மொத்தம்): ${formatMeasuredWeight(d.billGivenWeight)}g
 மொத்த தீர்மானம் எடை + சேதம்: ${formatWeight(d.cumulativeConsumed)}g
 
 ${dueLine}
@@ -268,7 +269,7 @@ ${itemBlocks}
 சேதம் (Combined): ${formatWeight(d.combinedWastage)}g
 மொத்தம்: ${formatWeight(d.combinedFinishedWeight + d.combinedWastage)}g
 ─────────────────────
-வரவு எடை (மொத்தம்): ${formatWeight(d.billGivenWeight)}g
+வரவு எடை (மொத்தம்): ${formatMeasuredWeight(d.billGivenWeight)}g
 இதுவரை பயன்படுத்தியது: ${formatWeight(d.cumulativeConsumed)}g
 மீதமுள்ள தங்கம்: ${formatWeight(remaining)}g${pendingBlock}
 
@@ -345,7 +346,7 @@ Bill No: ${billNo} | Token: #${tokenNo}
 பெயர்: ${customerName}
 
 Fineness: ${head?.fineness ?? 0}
-Touch: ${head?.touchValue ?? 0} (${touchTypeLabel}) → வரவு எடை: ${formatWeight(head?.weight ?? 0)}g
+Touch: ${head?.touchValue ?? 0} (${touchTypeLabel}) → வரவு எடை: ${formatMeasuredWeight(head?.weight ?? 0)}g
 
 *Items:*
 

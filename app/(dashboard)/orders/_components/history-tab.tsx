@@ -12,6 +12,7 @@ import { OrderBillView } from "@/components/order-bill-view";
 import { PrintArea } from "@/components/print-area";
 import { PrintOrderTable, PRINT_COLUMNS } from "@/components/print-order-table";
 import { groupOrdersByBill } from "@/lib/group-orders-by-bill";
+import { formatMeasuredWeight } from "@/lib/weightCalc";
 
 interface HistoryOrder {
   id: string; tokenNo: number; billNo: string; recDate: string; createdAt: string;
@@ -93,7 +94,7 @@ export function HistoryTab() {
     ];
     const rows = orders.map((o) => [
       o.tokenNo, o.billNo, format(new Date(o.recDate), "dd/MM/yyyy"), o.customer.name,
-      o.customer.city ?? "", o.model?.name ?? "", o.weight.toFixed(3), o.finalWeight.toFixed(3),
+      o.customer.city ?? "", o.model?.name ?? "", formatMeasuredWeight(o.weight), o.finalWeight.toFixed(3),
       o.finishedWeight?.toFixed(3) ?? "", o.wastage.toFixed(3), o.totalWeight?.toFixed(3) ?? "",
       o.orderBalance.toFixed(3), o.status, o.employee?.name ?? "",
     ]);
@@ -226,7 +227,7 @@ export function HistoryTab() {
                             </span>
                           )}
                         </td>
-                        <td style={td}>{p.weight.toFixed(3)}</td>
+                        <td style={td}>{formatMeasuredWeight(p.weight)}</td>
                         <td style={td}>{finalSum.toFixed(3)}</td>
                         <td style={td}>{anyCompleted ? sumFinished.toFixed(3) : "—"}</td>
                         <td style={td}>{anyCompleted ? sumWastage.toFixed(3) : "—"}</td>
@@ -260,7 +261,7 @@ export function HistoryTab() {
                           <td style={td} colSpan={4}>
                             <span style={{ color: "#94a3b8", marginRight: "6px" }}>↳</span>{it.model?.name ?? "—"}
                           </td>
-                          <td style={td}>{it.weight.toFixed(3)}</td>
+                          <td style={td}>{formatMeasuredWeight(it.weight)}</td>
                           <td style={td}>{it.finalWeight.toFixed(3)}</td>
                           <td style={td} colSpan={7} />
                         </tr>

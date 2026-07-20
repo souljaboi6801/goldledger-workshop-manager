@@ -10,6 +10,7 @@
 import { formatDate } from "@/lib/utils";
 import { touchLabel, dueText } from "@/lib/order-due";
 import { groupOrdersByBill, type OrderGroup } from "@/lib/group-orders-by-bill";
+import { formatMeasuredWeight } from "@/lib/weightCalc";
 import type { BillOrder } from "@/components/order-bill";
 
 const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Perumal Jewellery";
@@ -25,6 +26,8 @@ export interface PrintCol {
 /* weight that is genuinely not-yet-entered shows "—", never a misleading 0.000 */
 const gNum = (v?: number | null) => (v == null ? "—" : `${v.toFixed(3)}g`);
 const gZero = (v?: number | null) => (v && v > 0 ? `${v.toFixed(3)}g` : "—");
+/* the touch/fineness-derived measured weight — 3rd decimal always 0 (floor, not round) */
+const gMeasured = (v?: number | null) => (v && v > 0 ? `${formatMeasuredWeight(v)}g` : "—");
 const custName = (o: Row) => `${o.customer?.name ?? "—"}${o.customer?.customerCode ? ` (ID ${o.customer.customerCode})` : ""}`;
 
 const COL: Record<string, PrintCol> = {
@@ -38,8 +41,8 @@ const COL: Record<string, PrintCol> = {
   balance:    { header: "Balance", shared: true, align: "right", cell: (o: Row) => `${(o.orderBalance ?? 0).toFixed(3)}g` },
   model:      { header: "Model", cell: (o: Row) => o.model?.name ?? "—" },
   touch:      { header: "Touch / Purity", cell: (o: Row) => touchLabel(o) },
-  weight:     { header: "Weight", shared: true, align: "right", cell: (o: Row) => (o.phoneOrder ? "—" : gZero(o.weight)) },
-  givenWeight:{ header: "Given Weight", shared: true, align: "right", cell: (o: Row) => (o.phoneOrder ? "—" : gZero(o.weight)) },
+  weight:     { header: "Weight", shared: true, align: "right", cell: (o: Row) => (o.phoneOrder ? "—" : gMeasured(o.weight)) },
+  givenWeight:{ header: "Given Weight", shared: true, align: "right", cell: (o: Row) => (o.phoneOrder ? "—" : gMeasured(o.weight)) },
   finalWt:    { header: "Final Wt", align: "right", cell: (o: Row) => gZero(o.finalWeight) },
   // Bill-level weights SUM across all items in the group (not just the primary row).
   finishedWt: { header: "Finished Wt", shared: true, align: "right", cell: (_o: Row, grp: OrderGroup<Row>) => gZero(grp.items.reduce((s, it) => s + (it.finishedWeight ?? 0), 0)) },

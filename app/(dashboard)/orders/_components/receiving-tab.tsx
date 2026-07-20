@@ -27,6 +27,7 @@ import {
 import { useReceivingFormStore } from "@/lib/stores/receiving-form-store";
 import { PrintArea } from "@/components/print-area";
 import { OrderBill, type BillOrder } from "@/components/order-bill";
+import { calcWeight, formatMeasuredWeight } from "@/lib/weightCalc";
 
 /* ─── Types ─────────────────────────────────────────────────────── */
 interface Customer { id: string; customerCode: string | null; name: string; phone: string; city: string | null; totalDue: number; }
@@ -76,9 +77,6 @@ interface NewCustomerForm {
   address: string;
 }
 
-/* purity multipliers for the two named touch types */
-const HALF_PURITY = 99.5;
-const FULL_PURITY = 99.9;
 
 /* ─── Zod schema ─────────────────────────────────────────────────── */
 const schema = z.object({
@@ -308,7 +306,7 @@ function ReceivingRow({
       <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
       <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
-      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.weight.toFixed(3)}</td>
+      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{formatMeasuredWeight(order.weight)}</td>
       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.fineness.toFixed(3)}</td>
       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
         {touchSummary(order)}
@@ -449,12 +447,9 @@ export function ReceivingTab() {
     const fin = fineness || 0;
     const val = touchValue || 0;
     if (fin === 0 || val === 0) return;
-    let multiplier = HALF_PURITY;
-    if (touchType === "full") multiplier = FULL_PURITY;
-    if (touchType === "purity") multiplier = customPurity || 0;
-    if (multiplier > 0) {
-      // Round to 2 decimals so the 3rd decimal is always 0 (e.g. 23.456 → 23.45 → shows 23.450).
-      form.setValue("weight", Math.round(((val * multiplier) / fin) * 100) / 100);
+    const computed = calcWeight(val, fin, touchType, customPurity);
+    if (computed > 0) {
+      form.setValue("weight", computed);
     }
   }, [touchValue, touchType, customPurity, fineness, phoneOrder, weightManuallyEdited, form]);
 
@@ -1452,7 +1447,7 @@ export function ReceivingTab() {
                             <Pencil size={12} style={{ color: "#94a3b8", marginLeft: "6px", verticalAlign: "middle" }} />
                           )}
                         </td>
-                        <td style={{ padding: "4px 6px" }}>{d.weight.toFixed(3)}</td>
+                        <td style={{ padding: "4px 6px" }}>{formatMeasuredWeight(d.weight)}</td>
                         <td style={{ padding: "4px 6px" }}>{d.fineness.toFixed(3)}</td>
                         <td style={{ padding: "4px 6px" }}>{d.finalWeight.toFixed(3)}</td>
                         <td style={{ padding: "4px 6px", textAlign: "center" }}>

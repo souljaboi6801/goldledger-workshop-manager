@@ -3,6 +3,7 @@
 import { formatDate } from "@/lib/utils";
 import { dueText, touchLabel, customerDueSummary } from "@/lib/order-due";
 import { groupOrdersByBill } from "@/lib/group-orders-by-bill";
+import { formatMeasuredWeight } from "@/lib/weightCalc";
 import type { BillOrder } from "@/components/order-bill";
 
 type Row = BillOrder & { id: string };
@@ -100,7 +101,7 @@ export function CustomerOrdersPrintSection({
 /** One employee block for the printed employee reports (orders they worked on). */
 export function EmployeeOrdersPrintSection({ name, orders }: { name: string; orders: Row[] }) {
   const groups = groupOrdersByBill(orders);
-  const wt = (v?: number | null, phone?: boolean) => (phone || !v ? "—" : `${v.toFixed(3)}g`);
+  const wt = (v?: number | null, phone?: boolean) => (phone || !v ? "—" : `${formatMeasuredWeight(v)}g`);
   return (
     <div className="customer-print-section" style={{ color: "#000", marginBottom: "22px" }}>
       <div style={{ borderBottom: "1px solid #000", paddingBottom: "3px" }}>

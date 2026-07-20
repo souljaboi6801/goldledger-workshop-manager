@@ -10,6 +10,7 @@ import { Search, Save, Loader2, Plus, X, PencilLine, Trash2 } from "lucide-react
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { DecimalInput } from "@/components/ui/decimal-input";
+import { formatMeasuredWeight } from "@/lib/weightCalc";
 
 type Stage = "receiving" | "pending" | "processing" | "completed" | "delivery";
 const STAGES: { key: Stage; status: string; label: string; title: string }[] = [
@@ -289,11 +290,11 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
     const bal = o.orderBalance ?? 0;
     const bill = billCell(o);
     if (stage.key === "receiving")
-      return [bill, o.tokenNo, date, time, o.customer.name, o.customer.city ?? "—", o.model?.name ?? "—", o.phoneOrder ? "—" : o.weight.toFixed(3), o.fineness.toFixed(3)];
+      return [bill, o.tokenNo, date, time, o.customer.name, o.customer.city ?? "—", o.model?.name ?? "—", o.phoneOrder ? "—" : formatMeasuredWeight(o.weight), o.fineness.toFixed(3)];
     if (stage.key === "pending")
-      return [bill, o.tokenNo, date, time, o.customer.name, o.customer.phone ?? "—", o.customer.city ?? "—", o.model?.name ?? "—", o.weight.toFixed(3), o.finalWeight.toFixed(3), o.employee?.name ?? "—"];
+      return [bill, o.tokenNo, date, time, o.customer.name, o.customer.phone ?? "—", o.customer.city ?? "—", o.model?.name ?? "—", formatMeasuredWeight(o.weight), o.finalWeight.toFixed(3), o.employee?.name ?? "—"];
     if (stage.key === "processing")
-      return [bill, o.tokenNo, date, time, o.customer.name, o.customer.phone ?? "—", o.customer.city ?? "—", o.model?.name ?? "—", o.weight.toFixed(3), o.finalWeight.toFixed(3), o.employee?.name ?? "—", o.processingConfirmed ? "✓" : "—"];
+      return [bill, o.tokenNo, date, time, o.customer.name, o.customer.phone ?? "—", o.customer.city ?? "—", o.model?.name ?? "—", formatMeasuredWeight(o.weight), o.finalWeight.toFixed(3), o.employee?.name ?? "—", o.processingConfirmed ? "✓" : "—"];
     if (stage.key === "completed")
       return [bill, o.tokenNo, date, o.customer.name, o.model?.name ?? "—", o.finishedWeight?.toFixed(3) ?? "—", o.wastage.toFixed(3), `${bal.toFixed(3)}`];
     return [bill, o.tokenNo, date, o.customer.name, o.model?.name ?? "—", o.expectedDelivery ? format(new Date(o.expectedDelivery), "dd/MM/yy") : "—", o.goldReturnedImmediately ? "✓ Returned" : bal < 0 ? "Pending" : "—"];

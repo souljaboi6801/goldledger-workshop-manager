@@ -6,6 +6,8 @@
  * Renders EVERY field from the Receiving form (plus completed/delivery extras).
  */
 
+import { formatMeasuredWeight } from "@/lib/weightCalc";
+
 const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Perumal Jewellery";
 
 export interface BillOrder {
@@ -58,6 +60,10 @@ function fmtTime(d?: string | null): string {
 }
 function g(v?: number | null): string {
   return `${(v ?? 0).toFixed(3)} g`;
+}
+/* the touch/fineness-derived measured weight — 3rd decimal always 0 (floor, not round) */
+function gMeasured(v?: number | null): string {
+  return `${formatMeasuredWeight(v ?? 0)} g`;
 }
 
 const labelStyle: React.CSSProperties = { color: "#64748b", fontSize: "12px" };
@@ -163,7 +169,7 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
       <Row label="Fineness" value={m((first.fineness ?? 0).toFixed(3))} />
       <Row label="Touch Type" value={m(touchTypeLabel(first))} />
       <Row label="Touch Value" value={m((first.touchValue ?? 0).toFixed(3))} />
-      <Row label="Weight (Original)" value={m(g(first.weight))} />
+      <Row label="Weight (Original)" value={m(gMeasured(first.weight))} />
       <Row label="Phone Order" value={phone ? "Yes" : "No"} />
       <Row label="Previous Due" value={g(bal)} color={balColor} weight={700} />
       {first.weightRemarks?.trim() && <Row label="Weight Remarks" value={first.weightRemarks} />}
@@ -336,7 +342,7 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
         <>
           <Divider />
           <p style={sectionStyle}>Delivery</p>
-          {isDelivered && <Row label="Given Weight" value={g(first.givenWeight ?? first.weight)} />}
+          {isDelivered && <Row label="Given Weight" value={gMeasured(first.givenWeight ?? first.weight)} />}
           {isDelivered && <Row label="Delivered On" value={fmtDate(first.deliveredAt ?? first.recDate)} />}
           <Row label="Expected Delivery" value={fmtDate(first.expectedDelivery)} />
         </>

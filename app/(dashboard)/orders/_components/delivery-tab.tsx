@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Loader2, Truck, Package, Search, Printer, MessageSquare } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PrintList } from "@/components/print-area";
+import { formatMeasuredWeight } from "@/lib/weightCalc";
 
 interface Order {
   id: string; tokenNo: number; billNo: string; recDate: string; contactNo: string;
@@ -355,7 +356,7 @@ export function DeliveryTab() {
           return [
             o.tokenNo, o.customer.name, o.model?.name ?? "-",
             o.finalWeight?.toFixed(3) ?? "-", a.finished.toFixed(3), (a.finished + a.wastage).toFixed(3),
-            `${o.weight.toFixed(3)}g`, a.balance.toFixed(3),
+            `${formatMeasuredWeight(o.weight)}g`, a.balance.toFixed(3),
           ];
         })}
       />
