@@ -2,6 +2,9 @@
 
 Status legend: [ ] todo  [x] done. Update this file at the end of each phase.
 
+Run order: Phases 1 → 7, then 10, then 8, then 9. The UI redesign comes after the AI
+features so the chat and approval screens get the new design too.
+
 ## Phase 0 — Safe copy setup
 - [x] Repo cloned, remote points to gold-due-python only, pre-push guard installed
 - [x] frontend/ + backend/ structure, root CLAUDE.md, this plan
@@ -123,3 +126,27 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
 - [ ] Git history squashed into a fresh history and repo made public — ONLY after
       I approve
 Done when: the live demo link works from a fresh browser and I sign off.
+
+## Phase 10 — Agentic AI upgrades
+- [ ] Shared tool layer: search_customer, get_customer_dues, get_order, list_orders
+      (status/date filters), get_daily_summary, create_order_draft — typed, wrapping
+      existing services, with unit tests
+- [ ] MCP server (read-only tools) usable from Claude Desktop, with setup steps in README
+- [ ] Ask-the-Ledger: chat panel; answers questions like "How much gold is due from
+      Ramesh?" using the tools; shows which records the answer came from
+- [ ] Chat → order: Tanglish text → validated OrderDraft (Pydantic); finds the customer;
+      asks about missing details; pre-fills the existing order form; the owner clicks
+      Save (no auto-save). Handles terms like 916 = 22K and "friday" relative to today
+      (Asia/Kolkata)
+- [ ] Morning agent (LangGraph): daily shop summary + overdue due reminders drafted in
+      polite Tanglish; pauses for owner approval (interrupt) on an approval screen;
+      sends only after approval; uses a Postgres checkpointer (serverless); triggered by
+      GitHub Actions
+- [ ] LangSmith tracing on all agents (@traceable for non-LangChain code)
+- [ ] LangSmith evals: ~40 ledger questions, ~30 Tanglish orders, ~15 reminder drafts;
+      code checks for numbers/fields, LLM judge for tone; results table + screenshots
+      saved for the README
+- [ ] Guardrails: daily cost cap, rate limits, demo-mode rules, activity_logs entries
+- [ ] New env vars added to .env.example: ANTHROPIC_API_KEY, LANGSMITH_TRACING,
+      LANGSMITH_API_KEY, LANGSMITH_PROJECT, AI_DAILY_BUDGET_USD
+Done when: all four agents work end to end, evals pass at an agreed score, and I sign off.
