@@ -49,6 +49,21 @@ The React frontend stays; only its API calls change.
   must still print correctly.
 - Check every screen with Playwright screenshots before showing me.
 
+## Deployment (Phase 9)
+- Host BOTH frontend (Next.js) and backend (FastAPI, Python runtime) on Vercel, Hobby
+  plan. No Dockerfile. Check the current Vercel docs via Context7 and choose the best
+  setup (Vercel Services in one project, or two projects with root dirs frontend/ and
+  backend/) — explain the choice to me before doing it.
+- Database: gold-due-dev holds demo data only and serves as the production demo DB.
+  The backend uses the transaction pooler (6543) in production; migrations use the
+  session pooler (5432).
+- Serverless: no APScheduler in production. Scheduled work runs as GitHub Actions cron
+  jobs that call protected endpoints (header X-Cron-Secret = CRON_SECRET).
+- Secrets live only in Vercel env vars and GitHub Actions secrets. List the variables
+  I must set; I'll enter the values myself. Never print secrets.
+- Any action on my Vercel/GitHub accounts (login, creating projects, making the repo
+  public, domains): ASK me first.
+
 ## Business rules (locked — must behave exactly like the current app)
 - Weight formula (frontend/lib/weightCalc.ts): Half = touch*99.5/fineness,
   Full = touch*99.9/fineness, Purity = touch*customPurity/fineness.

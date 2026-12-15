@@ -80,3 +80,28 @@ Done when: I sign off.
 - [ ] Responsive and accessibility check, screenshot gallery in docs/screenshots/
       for the portfolio README
 Done when: every screen is redesigned, all flows still work, and I sign off.
+
+## Phase 9 — Deployment (portfolio)
+- [ ] Demo seed ported to Python (backend/scripts/seed_demo.py), since Prisma is gone;
+      it refuses to run on any DB other than gold-due-dev
+- [ ] Demo mode: "Try the demo" button on login → logs into a demo account; 2FA skipped
+      ONLY for that account; WhatsApp/email sending blocked for demo users (preview
+      only); a visible "Demo mode" banner; rate limiting on auth and demo endpoints.
+      My admin account keeps full 2FA.
+- [ ] Protected job endpoints: /jobs/reset-demo, /jobs/due-reminders, /health
+- [ ] GitHub Actions:
+      - ci.yml: ruff + pytest (backend), lint + build (frontend) on every push/PR
+      - keepalive: weekly call to /health so Supabase never pauses
+      - reset-demo: nightly call to /jobs/reset-demo (re-seeds demo data)
+      - due-reminders: daily, sends only to DEMO_OWNER_PHONE
+- [ ] Alembic migrations run before each backend deploy
+- [ ] Vercel setup for frontend + backend; CORS limited to the frontend URL;
+      NEXT_PUBLIC_API_URL points to the backend URL
+- [ ] Production smoke test with Playwright MCP: demo login, dashboard, create an order,
+      due page, WhatsApp preview, bill print view — screenshots saved
+- [ ] Security check: RLS on all tables, no secrets in repo, security headers set
+- [ ] Portfolio README: live demo link, short description, architecture diagram
+      (Mermaid), tech stack, screenshot gallery, how to run locally, what I learned
+- [ ] Git history squashed into a fresh history and repo made public — ONLY after
+      I approve
+Done when: the live demo link works from a fresh browser and I sign off.
