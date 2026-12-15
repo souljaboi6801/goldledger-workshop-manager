@@ -113,12 +113,12 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       ONLY for that account; WhatsApp/email sending blocked for demo users (preview
       only); a visible "Demo mode" banner; rate limiting on auth and demo endpoints.
       My admin account keeps full 2FA.
-- [ ] Protected job endpoints: /jobs/reset-demo, /jobs/morning-agent, /health
+- [ ] Protected job endpoints: /jobs/reset-demo, /jobs/morning-run, /health
 - [ ] GitHub Actions:
       - ci.yml: ruff + pytest (backend), lint + build (frontend) on every push/PR
       - keepalive: weekly call to /health so Supabase never pauses
       - reset-demo: nightly call to /jobs/reset-demo (re-seeds demo data)
-      - morning-agent: daily, starts the Phase 10 morning agent. It drafts the due
+      - morning-run: daily, starts the Phase 10 morning workflow. It drafts the due
         reminders and waits for approval; nothing is sent automatically. Approved
         messages go only to DEMO_OWNER_PHONE
 - [ ] Alembic migrations run before each backend deploy
@@ -134,25 +134,49 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
 Done when: the live demo link works from a fresh browser and I sign off.
 
 ## Phase 10 — Agentic AI upgrades
+Design principle: use the simplest design that works. ONE tool-calling agent where
+requests are open-ended (chat/voice); a deterministic LangGraph WORKFLOW where the steps
+are fixed (morning run). No router, no multi-agent in the main build.
+
 - [ ] Shared tool layer: search_customer, get_customer_dues, get_order, list_orders
       (status/date filters), get_daily_summary, create_order_draft — typed, wrapping
       existing services, with unit tests
-- [ ] MCP server (read-only tools) usable from Claude Desktop, with setup steps in README
-- [ ] Ask-the-Ledger: chat panel; answers questions like "How much gold is due from
-      Ramesh?" using the tools; shows which records the answer came from
-- [ ] Chat → order: Tanglish text → validated OrderDraft (Pydantic); finds the customer;
-      asks about missing details; pre-fills the existing order form; the owner clicks
-      Save (no auto-save). Handles terms like 916 = 22K and "friday" relative to today
-      (Asia/Kolkata)
-- [ ] Morning agent (LangGraph): daily shop summary + overdue due reminders drafted in
-      polite Tanglish; pauses for owner approval (interrupt) on an approval screen;
-      sends only after approval; uses a Postgres checkpointer (serverless). Built and
-      tested locally here; the GitHub Actions trigger is connected in Phase 9
-- [ ] LangSmith tracing on all agents (@traceable for non-LangChain code)
-- [ ] LangSmith evals: ~40 ledger questions, ~30 Tanglish orders, ~15 reminder drafts;
-      code checks for numbers/fields, LLM judge for tone; results table + screenshots
-      saved for the README
+- [ ] Shared tool layer additions: get_loss_report (wastage/finished-weight gaps per
+      order, employee and model vs normal ranges — plain Python statistics, tested)
+- [ ] Voice input: push-to-talk mic in the chat box (browser recording) →
+      speech-to-text → editable transcript shown to the owner → then the agent runs.
+      Compare 2–3 speech-to-text providers on ~20 recorded Tamil/Tanglish samples
+      (accuracy on names, numbers, grams, karat terms) and pick the best; save the
+      comparison for the README
+- [ ] Shop Assistant (ONE agent, text + voice): a single tool-calling agent with all
+      tools (ledger tools, order tools, get_loss_report). It handles both:
+      - Questions: answers with exact numbers from tools and shows the source records;
+        can answer loss questions using get_loss_report
+      - New orders: Tanglish text or transcript → validated OrderDraft (Pydantic); finds
+        the customer; asks about missing details; pre-fills the existing order form;
+        owner clicks Save (no auto-save); 916 = 22K; relative dates in Asia/Kolkata
+- [ ] Morning Shop Workflow (LangGraph workflow, NOT an agent): three parallel steps —
+      - Summary: Python computes received/delivered/pending/dues → LLM writes 3 short lines
+      - Loss check: Python flags unusual wastage → LLM explains in simple words
+      - Reminders: Python finds overdue dues → LLM drafts polite Tanglish messages
+
+      The AI never computes numbers. Merge into one morning report → owner approval
+      screen (interrupt) → reminders sent only after approval. Postgres checkpointer.
+      Built and tested locally here; GitHub Actions trigger connected in Phase 9.
+      Replaces the old automatic due-reminders job.
+- [ ] MCP server (read-only tools incl. get_loss_report) usable from Claude Desktop, with
+      setup steps in README
+- [ ] LangSmith tracing on the agent and the workflow (@traceable for non-LangChain code)
+- [ ] LangSmith evals: ~40 ledger questions, ~30 Tanglish orders (text) + ~20 voice
+      samples, ~15 reminder drafts, ~15 loss-checker cases; code checks for numbers and
+      fields, LLM judge for tone and explanations; results table + screenshots saved for
+      the README
 - [ ] Guardrails: daily cost cap, rate limits, demo-mode rules, activity_logs entries
 - [ ] New env vars added to .env.example: ANTHROPIC_API_KEY, LANGSMITH_TRACING,
       LANGSMITH_API_KEY, LANGSMITH_PROJECT, AI_DAILY_BUDGET_USD
-Done when: all four items (Ask-the-Ledger, Chat → order, Morning agent, MCP server) work end to end, evals pass at an agreed score, and I sign off.
+- [ ] Portfolio hero flow (2-min video script in docs/): voice note → order draft →
+      confirm → bill → next morning report with loss alert → approve reminder → sent
+- [ ] Optional experiment (last): build a supervisor multi-agent version of the morning
+      run and compare it with the workflow in LangSmith (accuracy, latency, cost);
+      write the result and the design reasoning in the README
+Done when: all features work end to end, evals pass at an agreed score, and I sign off.
