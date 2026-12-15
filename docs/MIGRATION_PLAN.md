@@ -1,0 +1,73 @@
+# Migration Plan — Next.js API + Prisma → FastAPI (Python)
+
+Status legend: [ ] todo  [x] done. Update this file at the end of each phase.
+
+## Phase 0 — Safe copy setup
+- [ ] Repo cloned, remote points to gold-due-python only, pre-push guard installed
+- [ ] frontend/ + backend/ structure, root CLAUDE.md, this plan
+- [ ] New Supabase dev project created
+- [ ] Live data copied with pg_dump/pg_restore (read-only on live)
+- [ ] Customer phones masked; only my number kept on one test customer
+- [ ] Admin user created in dev Supabase Auth
+- [ ] backend/.env.example and frontend/.env.example (names only)
+- [ ] MCPs (Supabase dev read-only, Context7) and skills (frontend-design,
+      ui-ux-pro-max) installed at project scope
+Done when: frontend runs locally against the DEV database and nothing points to live.
+
+## Phase 1 — Backend foundation + weight maths
+- [ ] FastAPI skeleton: app/main.py, config.py, db.py, models/, schemas/, routers/,
+      services/, tests/
+- [ ] SQLAlchemy models mapped exactly to the existing tables (see CLAUDE.md traps)
+- [ ] Alembic baseline; autogenerate shows zero differences
+- [ ] services/weight_calc.py ported with Decimal (half/full/purity, floor to 2)
+- [ ] Unit tests for every formula + edge cases
+- [ ] Golden test: recompute weights for all DB orders = stored values
+- [ ] GET /health checks the DB
+Done when: golden test passes 100%.
+
+## Phase 2 — Auth + server-side 2FA
+- [ ] JWT verification dependency (Supabase JWKS), 401 on missing/invalid token
+- [ ] POST /auth/request-otp and /auth/verify-otp ported (10-min expiry, single use,
+      3 wrong attempts = locked, code mailed to ADMIN_2FA_EMAIL via Resend)
+- [ ] Server-side 2FA: after verify-otp, record the token's session_id as verified
+      (new table two_factor_sessions — ASK before creating); every protected endpoint
+      requires a verified session
+- [ ] frontend/lib/api.ts: fetch wrapper with NEXT_PUBLIC_API_URL + Bearer token
+- [ ] Login page switched to the new flow (no second password sign-in), same look
+- [ ] CORS limited to the frontend URL
+Done when: login works end to end and an API call without 2FA is rejected.
+
+## Phase 3 — Masters
+- [ ] Customers (incl. by-code, by-phone, customer orders), models, employees,
+      rates (+bulk), expense types, expenses
+- [ ] Tests for each router; frontend master screens switched to Python
+Done when: all master screens work on the Python API.
+
+## Phase 4 — Orders lifecycle
+- [ ] Create/bulk-submit, next-token, check-bill, bill-group, edit, add-weight, assign
+- [ ] Processing, confirm-processing, complete, complete-batch, completed-status
+- [ ] Deliver, deliver-batch, history
+- [ ] Tests compare totals/balances with the current Prisma logic
+- [ ] All 7 order tabs + edit-orders switched
+Done when: a full order goes receiving → delivered with identical numbers.
+
+## Phase 5 — Due, payments, reports, dashboard
+- [ ] Due payment, due logic (primary row rule), customer totalDue updates
+- [ ] Reports: due, due-detail, due-payments, delivery, receiving-pending, general
+- [ ] Dashboard due-trend
+- [ ] Golden test: every customer's due in Python = current app value
+Done when: due numbers match the old app exactly.
+
+## Phase 6 — WhatsApp, gold rate, scheduler
+- [ ] WhatsApp: single alert, bulk alert with preview, delivery message, due update
+      (Tanglish, grouped by bill, max 10 bills) — sandbox, my number only
+- [ ] Gold rate: live (spot × USD-INR × 1.20), auto-update, history
+- [ ] APScheduler job for automatic due reminders (off by default, config flag)
+Done when: test messages arrive on my number only.
+
+## Phase 7 — Cleanup + go-live readiness
+- [ ] Remove frontend/app/api/*, Prisma, Zod and unused npm packages
+- [ ] Dockerfile + Render/Railway config for backend; NEW Vercel project for frontend
+- [ ] Full side-by-side check: old app vs new app on the same data
+- [ ] Cut-over plan written (and NOT executed without my approval)
+Done when: I sign off.
