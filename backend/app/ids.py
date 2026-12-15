@@ -26,8 +26,9 @@ _FINGERPRINT = _base36(secrets.randbelow(_BLOCK), 4)
 def new_cuid() -> str:
     """Return a 25-char cuid: c + time(8) + counter(4) + process(4) + random(8).
 
-    IDs from one process always sort in creation order. The "primary row = lowest id"
-    rule for multi-item bills depends on that.
+    IDs sort in creation order within one process only. Across server instances they are
+    unique but may sort out of order, so create all items of a bill in one request and
+    never treat "lowest id" as "created first".
     """
     global _last_ms, _counter
     with _lock:

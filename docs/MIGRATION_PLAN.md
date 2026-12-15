@@ -18,7 +18,8 @@ Done when: the app runs locally on demo data and nothing points to live.
       services/, tests/
 - [x] SQLAlchemy models mapped exactly to the existing tables (see CLAUDE.md traps)
 - [x] Alembic baseline; autogenerate shows zero differences
-- [ ] Stamp gold-due-dev with the baseline (creates the alembic_version table — needs approval)
+- [x] gold-due-dev stamped with the baseline (0001); 0002 locks alembic_version (RLS on, no
+      access for anon/authenticated)
 - [x] services/weight_calc.py ported with Decimal (half/full/purity, floor to 2)
 - [x] Unit tests for every formula + edge cases
 - [x] Golden test: recompute weights for all DB orders = stored values
@@ -48,11 +49,27 @@ Done when: all master screens work on the Python API.
 - [ ] Processing, confirm-processing, complete, complete-batch, completed-status
 - [ ] Deliver, deliver-batch, history
 - [ ] Tests compare totals/balances with the current Prisma logic
+- [ ] Multi-instance safety for bills (PROPOSED — approve before Phase 4; no schema change):
+      The primary row only has to be the SAME row on every read. It does not have to be the
+      first one created. Lowest id gives that as long as a bill's set of rows never grows.
+      1. One helper picks the primary row (lowest id) and every router/service uses it.
+      2. All items of a bill are created in one request and one transaction, with ids
+         assigned in item order by that one process (as bulk-submit does today).
+      3. No rows join an existing bill later: creating or renaming to a billNo that is
+         already used returns an error. Checked on the server under a Postgres advisory
+         transaction lock (works with the 6543 pooler); today only the browser checks.
+      4. complete-batch runs in ONE transaction that locks the bill's rows, then the
+         customer row (SELECT ... FOR UPDATE). It rejects items that are no longer in
+         processing, so the due is added exactly once.
+      5. Tests on a local Postgres: ids out of creation order, two last batches completed
+         at once, the same batch sent twice, two bills submitted with the same number.
 - [ ] All 7 order tabs + edit-orders switched
 Done when: a full order goes receiving → delivered with identical numbers.
 
 ## Phase 5 — Due, payments, reports, dashboard
 - [ ] Due payment, due logic (primary row rule), customer totalDue updates
+- [ ] Every totalDue change (payment, add-weight, order delete) locks the customer row first,
+      so two instances cannot overwrite each other (PROPOSED, with the Phase 4 item)
 - [ ] Reports: due, due-detail, due-payments, delivery, receiving-pending, general
 - [ ] Dashboard due-trend
 - [ ] Golden test: every customer's due in Python = current app value

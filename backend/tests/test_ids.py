@@ -11,7 +11,7 @@ def test_cuid_format():
 
 
 def test_cuids_are_unique_and_sort_in_creation_order():
-    """The primary row of a bill is its lowest id, so order matters."""
+    """Within one process. A bill's items are created together, so item 1 is the primary row."""
     generated = [ids.new_cuid() for _ in range(20_000)]
     assert len(set(generated)) == len(generated)
     assert generated == sorted(generated)
