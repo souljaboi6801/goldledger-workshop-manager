@@ -1,0 +1,39 @@
+"""Activity log and login codes."""
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import Index
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import FALSE, NOW, ZERO, Base, CreatedAt, CuidPk, utcnow
+
+
+class ActivityLog(Base):
+    __tablename__ = "activity_logs"
+
+    id: Mapped[CuidPk]
+    action: Mapped[str]
+    entity_type: Mapped[str]
+    entity_id: Mapped[str]
+    description: Mapped[str | None]
+    # "metadata" is reserved on SQLAlchemy models, so only the attribute is renamed.
+    # none_as_null: Python None is stored as SQL NULL, not as the JSON value null.
+    metadata_: Mapped[dict[str, Any] | None] = mapped_column("metadata", JSONB(none_as_null=True))
+    created_at: Mapped[CreatedAt]
+
+
+class LoginOtp(Base):
+    """The one table with camelCase table and column names."""
+
+    __tablename__ = "LoginOtp"
+    __table_args__ = (Index("LoginOtp_email_idx", "email"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str]
+    otp: Mapped[str]
+    expires_at: Mapped[datetime] = mapped_column("expiresAt")
+    used: Mapped[bool] = mapped_column(server_default=FALSE)
+    attempts: Mapped[int] = mapped_column(server_default=ZERO)
+    created_at: Mapped[datetime] = mapped_column("createdAt", default=utcnow, server_default=NOW)

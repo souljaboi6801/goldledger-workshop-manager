@@ -14,14 +14,15 @@ Status legend: [ ] todo  [x] done. Update this file at the end of each phase.
 Done when: the app runs locally on demo data and nothing points to live.
 
 ## Phase 1 — Backend foundation + weight maths
-- [ ] FastAPI skeleton: app/main.py, config.py, db.py, models/, schemas/, routers/,
+- [x] FastAPI skeleton: app/main.py, config.py, db.py, models/, schemas/, routers/,
       services/, tests/
-- [ ] SQLAlchemy models mapped exactly to the existing tables (see CLAUDE.md traps)
-- [ ] Alembic baseline; autogenerate shows zero differences
-- [ ] services/weight_calc.py ported with Decimal (half/full/purity, floor to 2)
-- [ ] Unit tests for every formula + edge cases
-- [ ] Golden test: recompute weights for all DB orders = stored values
-- [ ] GET /health checks the DB
+- [x] SQLAlchemy models mapped exactly to the existing tables (see CLAUDE.md traps)
+- [x] Alembic baseline; autogenerate shows zero differences
+- [ ] Stamp gold-due-dev with the baseline (creates the alembic_version table — needs approval)
+- [x] services/weight_calc.py ported with Decimal (half/full/purity, floor to 2)
+- [x] Unit tests for every formula + edge cases
+- [x] Golden test: recompute weights for all DB orders = stored values
+- [x] GET /health checks the DB
 Done when: golden test passes 100%.
 
 ## Phase 2 — Auth + server-side 2FA
