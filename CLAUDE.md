@@ -1,7 +1,7 @@
 # Gold Due App — Python Backend Migration
 
 ## What this is
-Admin panel for Perumal Jewellery Works: tracks gold orders (receiving → processing →
+Admin panel for a gold jewellery workshop: tracks gold orders (receiving → processing →
 completed → delivered), customer gold due, due payments, expenses, reports, and
 WhatsApp due reminders. This repo (gold-due-python) is a SEPARATE COPY of the live app
 (gold-due-app). We are moving the backend from Next.js API routes + Prisma to Python.

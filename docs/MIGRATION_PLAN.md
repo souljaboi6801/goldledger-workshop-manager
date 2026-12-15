@@ -10,7 +10,7 @@ Status legend: [ ] todo  [x] done. Update this file at the end of each phase.
 - [x] Demo seed data generated (no real client data)
 - [x] Client name removed from code (SHOP_NAME env)
 - [x] Admin user created in dev Supabase Auth
-- [ ] MCPs (Supabase, Context7, shadcn, Playwright, Figma) and skills installed
+- [x] MCPs (Supabase, Context7, shadcn, Playwright, Figma) and skills installed
 Done when: the app runs locally on demo data and nothing points to live.
 
 ## Phase 1 — Backend foundation + weight maths
