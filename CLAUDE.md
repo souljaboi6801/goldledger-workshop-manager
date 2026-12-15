@@ -21,25 +21,33 @@ The React frontend stays; only its API calls change.
 2. Never use live credentials. Only the dev Supabase project, Twilio sandbox, and my own
    email (ADMIN_2FA_EMAIL) are allowed. Never write any DB URL or secret into a committed
    file; only .env (gitignored) and .env.example (names only).
-3. WhatsApp tests go only to my own number. Customer phones in the dev DB are masked.
+3. No real client data anywhere: never copy from the live DB, never use real
+   customer names/phones. Only generated demo data (frontend/scripts/seed-demo.ts).
+   WhatsApp tests go only to my own number. Shop name comes from SHOP_NAME
+   ('Demo Jewellery Works').
 4. Never drop, rename, or change existing tables/columns without asking me first.
    Additive changes only, through Alembic, after I approve.
 5. Never delete data. Never run reset scripts (scripts/full-reset.ts, reset-all-data.ts).
 6. Never link this repo to the live Vercel project.
 
 ## Tools (project-scoped, see .mcp.json and .claude/skills)
-- Supabase MCP: connected ONLY to the dev project (project_ref = dev ref) and READ-ONLY.
-  Use it to inspect tables, run SELECTs, check logs and read Supabase docs. Never use it
-  for writes; schema changes go through Alembic, data changes through the app/tests.
-  Before using it, confirm the ref matches the dev DATABASE_URL host.
-- Context7 MCP: always use it to look up current docs for FastAPI, SQLAlchemy 2.0,
-  Alembic, Pydantic v2, Next.js 16, Supabase, Twilio before writing code for them.
-- frontend-design + ui-ux-pro-max skills: use ONLY when building new UI or changing a
-  screen I asked for (e.g. the new 2FA login step). Do NOT restyle existing screens.
-  Keep the current look: primary #2d6a9f (steel blue), gold accent #B8860B used
-  sparingly, white cards with #e2e8f0 borders, light clean UI. Colours: red = customer
-  owes shop, blue = shop owes customer, green = settled. No dark navy backgrounds, no
-  aggressive solid-red inputs.
+- Supabase MCP: gold-due-dev only, READ-ONLY. Inspect tables, run SELECTs, read
+  logs and docs. Schema changes go through Alembic, never through the MCP.
+- Context7 MCP: look up current docs (FastAPI, SQLAlchemy 2.0, Alembic, Pydantic v2,
+  Next.js 16, Tailwind v4, shadcn, Supabase, Twilio) before writing code for them.
+- shadcn MCP: find and add UI components.
+- Playwright MCP: open the app, take screenshots, check screens visually.
+- Figma MCP: design screens in Figma before building them.
+- Skills: frontend-design and ui-ux-pro-max for design direction.
+
+## UI redesign rules (Phase 8)
+- Goal: a modern, professional admin UI for a portfolio. You choose the design
+  direction, style, colours and layout — use the frontend-design and ui-ux-pro-max
+  skills, and design in Figma first via the Figma MCP before building.
+- Keep a consistent design system across all screens.
+- Don't break anything: same fields, same calculations, same data shown, and bills
+  must still print correctly.
+- Check every screen with Playwright screenshots before showing me.
 
 ## Business rules (locked — must behave exactly like the current app)
 - Weight formula (frontend/lib/weightCalc.ts): Half = touch*99.5/fineness,

@@ -3,16 +3,15 @@
 Status legend: [ ] todo  [x] done. Update this file at the end of each phase.
 
 ## Phase 0 — Safe copy setup
-- [ ] Repo cloned, remote points to gold-due-python only, pre-push guard installed
-- [ ] frontend/ + backend/ structure, root CLAUDE.md, this plan
-- [ ] New Supabase dev project created
-- [ ] Live data copied with pg_dump/pg_restore (read-only on live)
-- [ ] Customer phones masked; only my number kept on one test customer
-- [ ] Admin user created in dev Supabase Auth
-- [ ] backend/.env.example and frontend/.env.example (names only)
-- [ ] MCPs (Supabase dev read-only, Context7) and skills (frontend-design,
-      ui-ux-pro-max) installed at project scope
-Done when: frontend runs locally against the DEV database and nothing points to live.
+- [x] Repo cloned, remote points to gold-due-python only, pre-push guard installed
+- [x] frontend/ + backend/ structure, root CLAUDE.md, this plan
+- [x] backend/.env.example and frontend/.env.example (names only)
+- [x] gold-due-dev created, empty schema pushed, RLS on all tables
+- [x] Demo seed data generated (no real client data)
+- [x] Client name removed from code (SHOP_NAME env)
+- [x] Admin user created in dev Supabase Auth
+- [ ] MCPs (Supabase, Context7, shadcn, Playwright, Figma) and skills installed
+Done when: the app runs locally on demo data and nothing points to live.
 
 ## Phase 1 — Backend foundation + weight maths
 - [ ] FastAPI skeleton: app/main.py, config.py, db.py, models/, schemas/, routers/,
@@ -60,7 +59,7 @@ Done when: due numbers match the old app exactly.
 
 ## Phase 6 — WhatsApp, gold rate, scheduler
 - [ ] WhatsApp: single alert, bulk alert with preview, delivery message, due update
-      (Tanglish, grouped by bill, max 10 bills) — sandbox, my number only
+      (Tanglish, grouped by bill, max 10 bills) — sandbox, demo data, my number only
 - [ ] Gold rate: live (spot × USD-INR × 1.20), auto-update, history
 - [ ] APScheduler job for automatic due reminders (off by default, config flag)
 Done when: test messages arrive on my number only.
@@ -71,3 +70,13 @@ Done when: test messages arrive on my number only.
 - [ ] Full side-by-side check: old app vs new app on the same data
 - [ ] Cut-over plan written (and NOT executed without my approval)
 Done when: I sign off.
+
+## Phase 8 — Modern UI redesign
+- [ ] Design direction proposed in Figma — I approve
+- [ ] Design system and shared components
+- [ ] App shell, login + 2FA, dashboard
+- [ ] Orders (all 7 tabs), edit orders, due, expense, reports
+- [ ] Masters and bill/print views
+- [ ] Responsive and accessibility check, screenshot gallery in docs/screenshots/
+      for the portfolio README
+Done when: every screen is redesigned, all flows still work, and I sign off.
