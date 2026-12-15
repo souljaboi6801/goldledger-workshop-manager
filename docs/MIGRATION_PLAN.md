@@ -52,7 +52,8 @@ Done when: all master screens work on the Python API.
 - [ ] Processing, confirm-processing, complete, complete-batch, completed-status
 - [ ] Deliver, deliver-batch, history
 - [ ] Tests compare totals/balances with the current Prisma logic
-- [ ] Multi-instance safety for bills (PROPOSED — approve before Phase 4; no schema change):
+- [ ] Multi-instance safety for bills (APPROVED — additive, existing data unchanged; any
+      migration is shown before it is applied):
       The primary row only has to be the SAME row on every read. It does not have to be the
       first one created. Lowest id gives that as long as a bill's set of rows never grows.
       1. One helper picks the primary row (lowest id) and every router/service uses it.
@@ -66,13 +67,16 @@ Done when: all master screens work on the Python API.
          processing, so the due is added exactly once.
       5. Tests on a local Postgres: ids out of creation order, two last batches completed
          at once, the same batch sent twice, two bills submitted with the same number.
+- [ ] Fix both multi-item bugs in docs/known-issues-original-app.md (add-weight on a
+      non-primary item, deleting the primary item), with tests that show the old wrong
+      result and the new correct one
 - [ ] All 7 order tabs + edit-orders switched
 Done when: a full order goes receiving → delivered with identical numbers.
 
 ## Phase 5 — Due, payments, reports, dashboard
 - [ ] Due payment, due logic (primary row rule), customer totalDue updates
 - [ ] Every totalDue change (payment, add-weight, order delete) locks the customer row first,
-      so two instances cannot overwrite each other (PROPOSED, with the Phase 4 item)
+      so two instances cannot overwrite each other (APPROVED, with the Phase 4 item)
 - [ ] Reports: due, due-detail, due-payments, delivery, receiving-pending, general
 - [ ] Dashboard due-trend
 - [ ] Golden test: every customer's due in Python = current app value
@@ -109,12 +113,14 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       ONLY for that account; WhatsApp/email sending blocked for demo users (preview
       only); a visible "Demo mode" banner; rate limiting on auth and demo endpoints.
       My admin account keeps full 2FA.
-- [ ] Protected job endpoints: /jobs/reset-demo, /jobs/due-reminders, /health
+- [ ] Protected job endpoints: /jobs/reset-demo, /jobs/morning-agent, /health
 - [ ] GitHub Actions:
       - ci.yml: ruff + pytest (backend), lint + build (frontend) on every push/PR
       - keepalive: weekly call to /health so Supabase never pauses
       - reset-demo: nightly call to /jobs/reset-demo (re-seeds demo data)
-      - due-reminders: daily, sends only to DEMO_OWNER_PHONE
+      - morning-agent: daily, starts the Phase 10 morning agent. It drafts the due
+        reminders and waits for approval; nothing is sent automatically. Approved
+        messages go only to DEMO_OWNER_PHONE
 - [ ] Alembic migrations run before each backend deploy
 - [ ] Vercel setup for frontend + backend; CORS limited to the frontend URL;
       NEXT_PUBLIC_API_URL points to the backend URL
@@ -140,8 +146,8 @@ Done when: the live demo link works from a fresh browser and I sign off.
       (Asia/Kolkata)
 - [ ] Morning agent (LangGraph): daily shop summary + overdue due reminders drafted in
       polite Tanglish; pauses for owner approval (interrupt) on an approval screen;
-      sends only after approval; uses a Postgres checkpointer (serverless); triggered by
-      GitHub Actions
+      sends only after approval; uses a Postgres checkpointer (serverless). Built and
+      tested locally here; the GitHub Actions trigger is connected in Phase 9
 - [ ] LangSmith tracing on all agents (@traceable for non-LangChain code)
 - [ ] LangSmith evals: ~40 ledger questions, ~30 Tanglish orders, ~15 reminder drafts;
       code checks for numbers/fields, LLM judge for tone; results table + screenshots
@@ -149,4 +155,4 @@ Done when: the live demo link works from a fresh browser and I sign off.
 - [ ] Guardrails: daily cost cap, rate limits, demo-mode rules, activity_logs entries
 - [ ] New env vars added to .env.example: ANTHROPIC_API_KEY, LANGSMITH_TRACING,
       LANGSMITH_API_KEY, LANGSMITH_PROJECT, AI_DAILY_BUDGET_USD
-Done when: all four agents work end to end, evals pass at an agreed score, and I sign off.
+Done when: all four items (Ask-the-Ledger, Chat → order, Morning agent, MCP server) work end to end, evals pass at an agreed score, and I sign off.
