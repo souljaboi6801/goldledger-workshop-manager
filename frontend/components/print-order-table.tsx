@@ -13,7 +13,7 @@ import { groupOrdersByBill, type OrderGroup } from "@/lib/group-orders-by-bill";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
 import type { BillOrder } from "@/components/order-bill";
 
-const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Perumal Jewellery";
+const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 type Row = BillOrder & { id: string };
 
 export interface PrintCol {

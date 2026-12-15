@@ -49,7 +49,7 @@ type ExpenseForm = z.infer<typeof expenseSchema>;
 interface ExpenseType { id: string; name: string; }
 
 const PIE_COLORS = ["#2d6a9f", "#B8860B", "#DAA520", "#CD853F", "#D2691E", "#8B6914", "#F0A500", "#4f93c4"];
-const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Perumal Jewellery";
+const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 type View = "daily" | "monthly" | "yearly";
 
 export default function ExpensePage() {

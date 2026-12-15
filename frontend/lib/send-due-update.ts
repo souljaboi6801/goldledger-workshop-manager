@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
 
-const SHOP_NAME = "Perumal Jewellery Works";
+const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 
 type OrderWithDue = {
   id: string;

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { formatWeight } from "@/lib/utils";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
 
-const SHOP_NAME = "Perumal Jewellery Works";
+const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 
 // Lazily create the client so a missing-credential setup doesn't crash at import time.
 let _client: ReturnType<typeof twilio> | null = null;
@@ -17,7 +17,7 @@ function getClient() {
   return _client;
 }
 
-/** Normalize a stored phone (e.g. "9442880235") into "whatsapp:+91XXXXXXXXXX". */
+/** Normalize a stored phone (e.g. "9000000001") into "whatsapp:+91XXXXXXXXXX". */
 function toWhatsApp(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   const withCc = digits.startsWith("91") ? digits : `91${digits}`;

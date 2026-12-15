@@ -8,7 +8,7 @@
 
 import { formatMeasuredWeight } from "@/lib/weightCalc";
 
-const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Perumal Jewellery";
+const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 
 export interface BillOrder {
   id?: string;

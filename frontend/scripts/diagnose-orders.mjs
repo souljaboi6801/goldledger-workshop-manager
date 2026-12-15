@@ -7,7 +7,10 @@ const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
 
 console.log("=== CUSTOMER CHECK ===");
-const customer = await prisma.customer.findFirst({ where: { name: { contains: "NITESH" } } });
+// Usage: node scripts/diagnose-orders.mjs "<customer name or part of it>"
+const nameQuery = process.argv[2];
+if (!nameQuery) { console.error("Usage: node scripts/diagnose-orders.mjs \"<customer name>\""); process.exit(1); }
+const customer = await prisma.customer.findFirst({ where: { name: { contains: nameQuery, mode: "insensitive" } } });
 console.log("Customer found:", customer ? { id: customer.id, code: customer.customerCode, name: customer.name } : null);
 
 if (customer) {

@@ -72,7 +72,7 @@ function FilterBar({ search, setSearch, from, setFrom, to, setTo, rightSlot }: {
 }
 
 /* ─── Reusable bill list: View + Print only, whole row clickable ──── */
-const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Perumal Jewellery";
+const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 
 function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tabName = "Orders", showStatus = true, printColumns, showPrintAll = true, givenFinished = false }: {
   orders: ReportRow[]; isLoading: boolean; emptyText?: string; tabName?: string; showStatus?: boolean;

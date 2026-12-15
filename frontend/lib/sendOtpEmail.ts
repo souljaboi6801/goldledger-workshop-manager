@@ -5,7 +5,8 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 // Resend requires a verified domain for the `from` address. Until the client has
 // a custom domain, Resend's shared sandbox sender (onboarding@resend.dev) works.
 // Override with RESEND_FROM once a domain is verified.
-const FROM = process.env.RESEND_FROM ?? "Perumal Jewellery Works <onboarding@resend.dev>";
+const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
+const FROM = process.env.RESEND_FROM ?? `${SHOP_NAME} <onboarding@resend.dev>`;
 
 /**
  * Send the 6-digit login OTP to the fixed admin inbox (ADMIN_2FA_EMAIL).
@@ -23,7 +24,7 @@ export async function sendOtpEmail(loginEmail: string, otp: string) {
     to,
     subject: `Login Verification Code — ${otp}`,
     html: `
-      <h2>Perumal Jewellery Works — Login Alert</h2>
+      <h2>${SHOP_NAME} — Login Alert</h2>
       <p>Someone is trying to log in with: <strong>${loginEmail}</strong></p>
       <p>Verification code:</p>
       <h1 style="font-size:48px;letter-spacing:8px;color:#2d6a9f">
@@ -32,7 +33,7 @@ export async function sendOtpEmail(loginEmail: string, otp: string) {
       <p>This code expires in <strong>10 minutes</strong>.</p>
       <p>If you do not recognise this login attempt,
       ignore this email — they will not get in.</p>
-      <p>Perumal Jewellery Works Admin Panel</p>
+      <p>${SHOP_NAME} Admin Panel</p>
     `,
   });
 
