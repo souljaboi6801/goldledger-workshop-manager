@@ -325,3 +325,20 @@ decision changes, add a new entry that says which one it replaces.
 - **Why:** what you see on screen is what prints, and most bills now fit on one page. A wrong
   click could remove an employee or send a message to a customer.
 - **Trade-offs:** one more click for each delete or reminder.
+
+## 35. Two Vercel projects, not one
+- **Date:** 2026-12-16
+- **Decision:** The frontend and the backend are separate Vercel projects from the same repository,
+  with the root folders `frontend/` and `backend/`.
+- **Options considered:** one project with Vercel Services, which puts the API under `/api`.
+- **Why:** Services is still in beta, and the demo link has to work every time.
+- **Trade-offs:** two addresses, so CORS and the API URL must be set correctly, and the two deploys
+  can finish at different times.
+
+## 36. Tests never depend on the shared demo database
+- **Date:** 2026-12-16
+- **Decision:** The weight test saves its own bills in a throwaway Postgres and compares them with
+  weights recorded from v1. Only connection and schema checks still read gold-due-dev.
+- **Options considered:** keep checking the rows in gold-due-dev; reset the database before testing.
+- **Why:** one bill saved by hand, before the form was fixed, made the test fail for days.
+- **Trade-offs:** a wrong weight that someone saves in the demo database is no longer noticed.

@@ -121,7 +121,7 @@ Done when: I sign off.
 Done when: every screen is redesigned, all flows still work, and I sign off.
 
 ## Phase 9 — Deployment (portfolio)
-- [ ] Demo seed ported to Python (backend/scripts/seed_demo.py), since Prisma is gone;
+- [x] Demo seed ported to Python (backend/scripts/seed_demo.py), since Prisma is gone;
       it refuses to run on any DB other than gold-due-dev
 - [ ] Demo access (recruiters never log in):
       • Login page has TWO ways in:
@@ -160,7 +160,7 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
         reminders and waits for approval; nothing is sent automatically. Approved
         messages go only to DEMO_OWNER_PHONE
 - [ ] Alembic migrations run before each backend deploy
-- [ ] Vercel setup for frontend + backend; CORS limited to the frontend URL;
+- [ ] Two Vercel projects, frontend/ and backend/ (decision 35); CORS limited to the frontend URL;
       NEXT_PUBLIC_API_URL points to the backend URL
 - [ ] Production smoke test with Playwright MCP: demo login, dashboard, create an order,
       due page, WhatsApp preview, bill print view — screenshots saved

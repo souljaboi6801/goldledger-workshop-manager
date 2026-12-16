@@ -89,6 +89,8 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
 
   // Load the selected order's data into the form.
   useEffect(() => {
+    // The form is an editable copy of the picked order, so it is filled after the pick.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!selected) { setF({}); setBillNoError(null); return; }
     setF({
       billNo: selected.billNo,

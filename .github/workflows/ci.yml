@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Placeholders: the tests build their own Postgres and never reach the internet.
+      DATABASE_URL: postgresql://ci:ci@localhost:6543/postgres
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/postgres
+      SUPABASE_URL: https://ci.example.com
+      SUPABASE_JWKS_URL: https://ci.example.com/jwks
+      FRONTEND_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          working-directory: backend
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      # "db" tests read the real demo database, so they only run on a developer's computer.
+      - run: uv run pytest -q -m "not db"
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://ci.example.com
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci
+      NEXT_PUBLIC_API_URL: https://ci.example.com
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
