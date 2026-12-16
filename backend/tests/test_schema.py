@@ -50,3 +50,26 @@ def test_updated_at_is_set_by_python_on_insert_and_update():
         column = model.__table__.c.updated_at
         assert column.default is not None
         assert column.onupdate is not None
+
+
+def test_public_api_roles_cannot_touch_any_table(local_engine):
+    """Migration 0004, on the local Postgres."""
+    with local_engine.connect() as conn:
+        tables = conn.scalars(
+            text(
+                "SELECT oid::regclass::text FROM pg_class "
+                "WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace"
+            )
+        ).all()
+        assert len(tables) >= len(Base.metadata.tables)
+        open_tables = [
+            (role, table)
+            for role in ("anon", "authenticated")
+            for table in tables
+            if conn.scalar(
+                text("SELECT has_table_privilege(:role, :table, 'select,insert,update,delete')"),
+                {"role": role, "table": table},
+            )
+        ]
+        assert open_tables == []
+        assert conn.scalar(text("SELECT count(*) FROM pg_policies")) == 0

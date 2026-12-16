@@ -54,15 +54,16 @@ decision changes, add a new entry that says which one it replaces.
 ## 6. RLS + sign-up lockdown
 - **Date:** 2026-12-15
 - **Decision:** Row Level Security on every table, no access for the `anon` role, and no API access
-  at all to the login and system tables. Public sign-up is to be switched off in Supabase Auth.
+  at all to the login and system tables. Public sign-up is switched off in Supabase Auth.
 - **Options considered:** rely on the backend alone; RLS as a second layer.
 - **Why:** Supabase's Data API is reachable with the public key, so the tables need their own
   protection.
 - **Trade-offs:** the backend connects as `postgres`, which bypasses RLS, so RLS does not protect
   against backend mistakes.
-- **Status (checked 2026-12-16):** RLS is on for all tables. **Still open on gold-due-dev:** public
-  sign-up is enabled, and the `authenticated` role can read and write the business tables directly,
-  without 2FA. Both must be closed before v1 is public.
+- **Status (checked 2026-12-16):** RLS is on for all tables, and public sign-up is off on
+  gold-due-dev. **Still open:** the `authenticated` role can read and write the business tables
+  directly, without 2FA. Migration `0004` closes this. It is written and waiting for review, and
+  must be applied before v1 is public.
 
 ## 7. Alembic baseline
 - **Date:** 2026-12-15
@@ -99,9 +100,10 @@ decision changes, add a new entry that says which one it replaces.
 ## 10. LLM provider — PENDING
 - **Date:** opened 2026-12-16
 - **Decision:** not made yet.
-- **Options considered:** Gemini and Groq, to be compared.
+- **Options considered:** Gemini and Groq, to be compared in a small test at the start of Phase 10.
 - **Why:** to be filled in from the comparison.
-- **Trade-offs:** to be filled in. Model names stay in config, so the choice can change later.
+- **Trade-offs:** to be filled in. The provider is set by `LLM_PROVIDER` and `LLM_MODEL`, so the
+  choice can change later.
 
 ## 11. LangSmith for tracing and evals
 - **Date:** 2026-12-16

@@ -98,7 +98,8 @@ Done when: test messages arrive on my number only.
 
 ## Phase 7 — Cleanup + go-live readiness
 - [ ] Remove frontend/app/api/*, Prisma, Zod and unused npm packages
-- [ ] Dockerfile + Render/Railway config for backend; NEW Vercel project for frontend
+- [ ] Frontend and backend ready for Vercel (FastAPI on the Python runtime, no Dockerfile);
+      the deployment itself is Phase 9
 - [ ] Full side-by-side check: old app vs new app on the same data
 - [ ] Cut-over plan written (and NOT executed without my approval)
 Done when: I sign off.
@@ -153,6 +154,8 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       NEXT_PUBLIC_API_URL points to the backend URL
 - [ ] Production smoke test with Playwright MCP: demo login, dashboard, create an order,
       due page, WhatsApp preview, bill print view — screenshots saved
+- [ ] Migration 0004: remove the authenticated role's direct access to the business tables.
+      Written, NOT applied. I review it first; must be applied before v1 is public
 - [ ] Security check: RLS on all tables, no secrets in repo, security headers set
 - [ ] Sentry (free tier) error tracking on backend and frontend; alerts to my email;
       no personal data sent
@@ -161,6 +164,11 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
 - [ ] Uptime monitor on the live demo URL with email alerts
 - [ ] Portfolio README: live demo link, short description, architecture diagram
       (Mermaid), tech stack, screenshot gallery, how to run locally, what I learned
+- [ ] Pre-public checklist (before the squash below):
+      - STOP and remind me to save a private copy of docs/known-issues-original-app.md.
+        Wait until I confirm that I have it
+      - Remove docs/known-issues-original-app.md and confirm the history squash removes it
+        from git history
 - [ ] Git history squashed into a fresh history and repo made public — ONLY after
       I approve
 Done when: the live demo link works from a fresh browser and I sign off.
@@ -170,6 +178,8 @@ Design principle: use the simplest design that works. ONE tool-calling agent whe
 requests are open-ended (chat/voice); a deterministic LangGraph WORKFLOW where the steps
 are fixed (morning run). No router, no multi-agent in the main build.
 
+- [ ] FIRST: choose the LLM provider with a small comparison test, Gemini vs Groq. The result
+      goes into docs/decisions.md. The provider stays configurable (LLM_PROVIDER, LLM_MODEL)
 - [ ] Shared tool layer: search_customer, get_customer_dues, get_order, list_orders
       (status/date filters), get_daily_summary, create_order_draft — typed, wrapping
       existing services, with unit tests
@@ -204,8 +214,9 @@ are fixed (morning run). No router, no multi-agent in the main build.
       fields, LLM judge for tone and explanations; results table + screenshots saved for
       the README
 - [ ] Guardrails: one total daily cost cap across ALL sessions (demo + admin), rate limits, demo-mode rules, activity_logs entries
-- [ ] New env vars added to .env.example: ANTHROPIC_API_KEY, LANGSMITH_TRACING,
-      LANGSMITH_API_KEY, LANGSMITH_PROJECT, AI_DAILY_BUDGET_USD
+- [ ] New env vars added to .env.example: LLM_PROVIDER, LLM_MODEL, GOOGLE_API_KEY and/or
+      GROQ_API_KEY, LANGSMITH_TRACING, LANGSMITH_API_KEY, LANGSMITH_PROJECT,
+      AI_DAILY_BUDGET_USD
 - [ ] Portfolio hero flow (2-min video script in docs/): voice note → order draft →
       confirm → bill → next morning report with loss alert → approve reminder → sent
 - [ ] Optional experiment (last): build a supervisor multi-agent version of the morning

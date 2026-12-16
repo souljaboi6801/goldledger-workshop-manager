@@ -12,7 +12,8 @@ The React frontend stays; only its API calls change.
   Recharts, jsPDF (unchanged screens). Read frontend/AGENTS.md before touching it.
 - backend/: Python 3.12, uv, FastAPI + Uvicorn, Pydantic v2 + pydantic-settings,
   SQLAlchemy 2.0, psycopg 3, Alembic, httpx, twilio, resend, APScheduler, PyJWT,
-  pytest, Ruff. Hosting: Render or Railway (Docker).
+  pytest, Ruff.
+- Hosting: Vercel for both (FastAPI on the Python runtime). No Dockerfile.
 - Database: Supabase Postgres (the DEV project gold-due-dev only). Auth: Supabase Auth.
 
 ## SAFETY RULES (never break)
@@ -75,8 +76,10 @@ The React frontend stays; only its API calls change.
   - Morning Shop Workflow: a deterministic LangGraph WORKFLOW, not an agent. Summary, loss
     check and reminders run in parallel → one morning report → owner approval (interrupt)
     → reminders sent. It replaces the automatic due-reminders job.
-- Stack: LangGraph + LangChain, Claude via the Anthropic API (keep model names in
-  config; check current models via Context7), Pydantic structured output, MCP Python SDK,
+- LLM provider is configurable (LLM_PROVIDER, LLM_MODEL). Gemini vs Groq is decided by a
+  small comparison test at the start of Phase 10. Keys: GOOGLE_API_KEY and/or GROQ_API_KEY.
+- Stack: LangGraph + LangChain (check current models via Context7), Pydantic structured
+  output, MCP Python SDK,
   LangSmith for tracing and evals. Speech-to-text provider: chosen by comparing 2–3 on
   Tamil/Tanglish samples.
 - The AI NEVER calculates weights, dues, totals or loss figures. Python computes every
