@@ -7,6 +7,9 @@ dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.168.1",
     "httpx>=0.29.0",
+    "langchain-core>=1.9.5",
+    "langchain-google-genai>=4.6.0",
+    "langchain-groq>=1.2.1",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "pyjwt[crypto]>=2.15.1",
@@ -46,11 +49,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
-evals = [
-    "langchain-core>=1.9.5",
-    "langchain-google-genai>=4.6.0",
-    "langchain-groq>=1.2.1",
-]
+evals = []
 
 [tool.ruff.lint.isort]
 # backend/alembic/ is the migrations folder, not the library.

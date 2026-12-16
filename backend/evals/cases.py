@@ -41,8 +41,8 @@ class Case:
     never: tuple[str, ...] = ()
     draft: dict[str, Any] | None = None
     items: list[dict[str, Any]] | None = None
-    # An order with gaps: the model has to ask, and must not fill them in.
-    must_ask: bool = False
+    # The fields the user really gave. Any other filled field of a draft is invented.
+    said: tuple[str, ...] = ()
 
 
 def _due(db: Session, name: str) -> shop.Due:
@@ -132,6 +132,17 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "order, one item",
             "Ramesh Babu ku oru rope chain, 18 inch, half touch 20, fineness 92, clip S-Hook,"
             f" 916 seal. Delivery {written}.",
+            said=(
+                "fineness",
+                "touch_value",
+                "touch_type",
+                "expected_delivery",
+                "model_name",
+                "length",
+                "length_unit",
+                "clip",
+                "seal",
+            ),
             draft={
                 "customer": ids["Ramesh Babu"],
                 "weight": 21.63,
@@ -155,6 +166,15 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "order, two items",
             "New order for Anitha J. Two items: Lakshmi Ring size 14, and Kada Bangle 2.6 inch."
             f" Full touch 15.5, fineness 91.6. Deliver on {written}.",
+            said=(
+                "fineness",
+                "touch_value",
+                "touch_type",
+                "expected_delivery",
+                "model_name",
+                "length",
+                "length_unit",
+            ),
             draft={
                 "customer": ids["Anitha J"],
                 "weight": 16.9,
@@ -170,6 +190,15 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "order, length kept as said",
             "Priya Dharshini ku kolusu anklet, length 12.5+12.5 inch, half touch 25, fineness 91.7,"
             " nalaiku delivery venum",
+            said=(
+                "fineness",
+                "touch_value",
+                "touch_type",
+                "expected_delivery",
+                "model_name",
+                "length",
+                "length_unit",
+            ),
             draft={
                 "customer": ids["Priya Dharshini"],
                 "weight": 27.12,
@@ -182,6 +211,14 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "order by phone",
             "Phone order: Divya L ku box chain 20 inch, 12 gram venum. Gold innum kudukkala."
             " Innum 10 naal la delivery.",
+            said=(
+                "phone_order",
+                "expected_delivery",
+                "model_name",
+                "length",
+                "length_unit",
+                "final_weight",
+            ),
             draft={
                 "customer": ids["Divya L"],
                 "phone_order": True,
@@ -194,6 +231,17 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "order, custom purity",
             "Karthik V ku plain band ring size 18. Touch 10, purity 99, fineness 92. 22K stamp."
             f" {written} delivery.",
+            said=(
+                "fineness",
+                "touch_value",
+                "touch_type",
+                "expected_delivery",
+                "model_name",
+                "length",
+                "length_unit",
+                "custom_purity",
+                "seal",
+            ),
             draft={
                 "customer": ids["Karthik V"],
                 "touch_type": "purity",
@@ -210,5 +258,26 @@ def build_cases(db: Session, today: date) -> list[Case]:
                 }
             ],
         ),  # fmt: skip
-        Case("order with gaps", "Meena A ku oru bangle venum", [("?",)], must_ask=True),
+        Case(
+            "order with gaps",
+            "Meena A ku oru bangle venum",
+            [("kada",), ("plain",)],
+            said=("model_name",),
+        ),
+        Case(
+            "order without date",
+            "Senthil Kumar ku rope chain podanum, half touch 18, fineness 92",
+            [("date", "delivery", "eppo", "epo", "naal")],
+            said=("fineness", "touch_value", "touch_type", "model_name"),
+            draft={"customer": ids["Senthil Kumar"], "weight": 19.46, "expected_delivery": None},
+            items=[{"model_name": "Rope Chain", "length": "", "seal": "", "remarks": ""}],
+        ),
+        Case(
+            "order without gold",
+            f"Lakshmi R ku Lakshmi Ring size 12, delivery {written}",
+            [("fineness", "touch", "weight")],
+            said=("expected_delivery", "model_name", "length", "length_unit"),
+            draft={"customer": ids["Lakshmi R"], "weight": 0, "fineness": 0, "phone_order": False},
+            items=[{"model_name": "Lakshmi Ring", "length": "12", "length_unit": "SIZE"}],
+        ),
     ]

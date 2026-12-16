@@ -25,23 +25,19 @@ class _Input(BaseModel):
 
 
 class DraftItemInput(_Input):
-    model_name: str | None = Field(None, description="Jewellery model, such as Chain or Ring")
-    length: str | None = Field(None, description='As said, such as "12.5+12.5". Never add it up')
+    model_name: str | None = Field(None, description="Jewellery model")
+    length: str | None = Field(None, description="As said, e.g. 12.5+12.5. Never add it up")
     length_unit: LengthUnit = "INCH"
     clip: str | None = None
-    seal: str | None = Field(None, description='Stamp or karat, such as "916" or "22K"')
-    final_weight: float | None = Field(None, gt=0, description="Wanted weight in grams, if said")
+    seal: str | None = Field(None, description="Stamp or karat")
+    final_weight: float | None = Field(None, gt=0, description="Wanted grams, if said")
     remarks: str | None = None
 
 
 class OrderDraftInput(_Input):
-    customer_id: str | None = Field(None, description="From search_customer. Never invent one")
-    phone_order: bool = Field(
-        False, description="Only true if the order came by phone and no gold was given yet"
-    )
-    weight: float | None = Field(
-        None, gt=0, description="Gold received in grams, only if said. Else worked out from touch"
-    )
+    customer_id: str | None = Field(None, description="From search_customer")
+    phone_order: bool = Field(False, description="Only if said: ordered by phone, no gold yet")
+    weight: float | None = Field(None, gt=0, description="Gold received in grams, only if said")
     fineness: float | None = Field(None, gt=0, le=100)
     touch_value: float | None = Field(None, gt=0)
     touch_type: TouchType = "half"
