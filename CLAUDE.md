@@ -63,6 +63,9 @@ The React frontend stays; only its API calls change.
   I must set; I'll enter the values myself. Never print secrets.
 - Any action on my Vercel/GitHub accounts (login, creating projects, making the repo
   public, domains): ASK me first.
+- Public demo: recruiters enter through "Try the live demo" with no sign-up or OTP.
+  Demo sessions are rate-limited, AI-capped and can never send real messages. Admin
+  login always keeps server-side 2FA.
 
 ## AI agents (Phase 10)
 - Design principle: the simplest design that works. No router, no multi-agent in the main

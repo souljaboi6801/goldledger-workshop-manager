@@ -100,6 +100,8 @@ Done when: I sign off.
 - [ ] Design direction proposed in Figma — I approve
 - [ ] Design system and shared components
 - [ ] App shell, login + 2FA, dashboard
+- [ ] Login page redesign with the two-entry layout (see Phase 9, Demo access): the demo
+      button is the clear main action; the admin login is visible but secondary.
 - [ ] Orders (all 7 tabs), edit orders, due, expense, reports
 - [ ] Masters and bill/print views
 - [ ] Responsive and accessibility check, screenshot gallery in docs/screenshots/
@@ -109,10 +111,24 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
 ## Phase 9 — Deployment (portfolio)
 - [ ] Demo seed ported to Python (backend/scripts/seed_demo.py), since Prisma is gone;
       it refuses to run on any DB other than gold-due-dev
-- [ ] Demo mode: "Try the demo" button on login → logs into a demo account; 2FA skipped
-      ONLY for that account; WhatsApp/email sending blocked for demo users (preview
-      only); a visible "Demo mode" banner; rate limiting on auth and demo endpoints.
-      My admin account keeps full 2FA.
+- [ ] Demo access (recruiters never log in):
+      • Login page has TWO ways in:
+        - Primary: a big "Try the live demo" button with "No sign-up needed" under it.
+          One click creates a demo session and opens the dashboard.
+        - Secondary: a smaller "Admin login (email + 2FA)" section below an "or"
+          divider. Admin keeps full server-side 2FA.
+      • Demo session: a dedicated demo user/role; 2FA skipped ONLY for it; session
+        expires after a few hours; rate limits and the daily AI cap are applied per
+        demo session.
+      • Demo rules: WhatsApp/email never actually sent (preview only); everything can
+        be tried; data resets nightly.
+      • A slim "Demo mode — data resets every night" banner on every page, with a link
+        to the 2-minute video and the GitHub repo.
+      • A short welcome hint on first visit, e.g. "Try asking: How much gold is due from
+        Ramesh?" or tap 🎤 and speak an order.
+      • Friendly message when the daily AI limit is reached: "Today's AI demo limit is
+        reached — watch the 2-minute video instead" with the video link.
+      • Works on mobile.
 - [ ] Protected job endpoints: /jobs/reset-demo, /jobs/morning-run, /health
 - [ ] GitHub Actions:
       - ci.yml: ruff + pytest (backend), lint + build (frontend) on every push/PR
