@@ -120,6 +120,8 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       • Demo session: a dedicated demo user/role; 2FA skipped ONLY for it; session
         expires after a few hours; rate limits and the daily AI cap are applied per
         demo session.
+      • Abuse limits: new demo sessions are also limited per IP address, so clicking the
+        button again does not give unlimited AI use.
       • Demo rules: WhatsApp/email never actually sent (preview only); everything can
         be tried; data resets nightly.
       • A slim "Demo mode — data resets every night" banner on every page, with a link
@@ -129,6 +131,8 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       • Friendly message when the daily AI limit is reached: "Today's AI demo limit is
         reached — watch the 2-minute video instead" with the video link.
       • Works on mobile.
+- [ ] Rate limiting on the auth endpoints (request-otp, verify-otp) and on demo session
+      creation
 - [ ] Protected job endpoints: /jobs/reset-demo, /jobs/morning-run, /health
 - [ ] GitHub Actions:
       - ci.yml: ruff + pytest (backend), lint + build (frontend) on every push/PR
@@ -187,7 +191,7 @@ are fixed (morning run). No router, no multi-agent in the main build.
       samples, ~15 reminder drafts, ~15 loss-checker cases; code checks for numbers and
       fields, LLM judge for tone and explanations; results table + screenshots saved for
       the README
-- [ ] Guardrails: daily cost cap, rate limits, demo-mode rules, activity_logs entries
+- [ ] Guardrails: one total daily cost cap across ALL sessions (demo + admin), rate limits, demo-mode rules, activity_logs entries
 - [ ] New env vars added to .env.example: ANTHROPIC_API_KEY, LANGSMITH_TRACING,
       LANGSMITH_API_KEY, LANGSMITH_PROJECT, AI_DAILY_BUDGET_USD
 - [ ] Portfolio hero flow (2-min video script in docs/): voice note → order draft →
