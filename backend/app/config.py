@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     whatsapp_allowed_numbers: str = ""
     # Switches "Try the live demo" off. It only ever works on gold-due-dev.
     demo_enabled: bool = True
+    # GitHub Actions sends this to start the /jobs endpoints. Empty: they stay closed.
+    cron_secret: SecretStr | None = None
     vercel: bool = False  # set by Vercel itself
 
     @property

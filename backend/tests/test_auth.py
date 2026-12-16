@@ -19,6 +19,7 @@ from tests.conftest import EMAIL
 
 OPEN_ENDPOINTS = {"/health", "/auth/demo"}
 PASSWORD_STEP_ENDPOINTS = {"/auth/request-otp", "/auth/verify-otp"}
+CRON_ENDPOINTS = {"/jobs/reset-demo"}  # tests/test_jobs.py
 
 
 @pytest.fixture
@@ -73,7 +74,7 @@ def test_every_other_endpoint_requires_two_factor(api, auth):
     """Guards later phases: an endpoint added without require_user fails here."""
     closed = set()
     for path, methods in app.openapi()["paths"].items():
-        if path in OPEN_ENDPOINTS | PASSWORD_STEP_ENDPOINTS:
+        if path in OPEN_ENDPOINTS | PASSWORD_STEP_ENDPOINTS | CRON_ENDPOINTS:
             continue
         url = re.sub(r"{.*?}", "1", path)
         for method in methods:

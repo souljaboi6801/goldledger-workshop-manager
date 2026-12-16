@@ -1,0 +1,32 @@
+name: Reset the demo
+
+# Puts the demo shop back to its first state every night.
+# Needs the variable API_URL (the backend address) and the secret CRON_SECRET (the same value as
+# in the backend). Without API_URL the job is skipped.
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+      timezone: "Asia/Kolkata"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: reset-demo
+
+jobs:
+  reset:
+    if: ${{ vars.API_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Repeating is safe: each reset is one transaction, so it happens fully or not at all.
+      - name: Ask the backend to reset the demo shop
+        env:
+          API_URL: ${{ vars.API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --proto '=https' --max-time 90 \
+            --retry 3 --retry-delay 20 --retry-all-errors \
+            --request POST --header "X-Cron-Secret: $CRON_SECRET" "${API_URL%/}/jobs/reset-demo"

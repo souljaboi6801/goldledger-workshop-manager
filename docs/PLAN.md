@@ -150,12 +150,13 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       generated data, links to the video, GitHub and decisions log
 - [x] Rate limiting on the auth endpoints (request-otp, verify-otp) and on demo session
       creation
-- [ ] Protected job endpoints: /jobs/reset-demo, and /jobs/morning-run (v2.1). /health stays
+- [ ] Protected job endpoints: /jobs/reset-demo (done), and /jobs/morning-run (v2.1). /health stays
       public for the uptime monitor and shows only ok/not ok
 - [ ] GitHub Actions:
       - ci.yml: ruff + pytest (backend), lint + build (frontend) on every push/PR
       - keepalive: weekly call to /health so Supabase never pauses
-      - reset-demo: nightly call to /jobs/reset-demo (re-seeds demo data)
+      - reset-demo: nightly call to /jobs/reset-demo (written; starts after the deploy, when
+        API_URL and CRON_SECRET are set in GitHub)
       - morning-run (v2.1): daily, starts the Phase 10 morning workflow. It drafts the due
         reminders and waits for approval; nothing is sent automatically. Approved
         messages go only to DEMO_OWNER_PHONE

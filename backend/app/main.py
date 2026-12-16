@@ -12,6 +12,7 @@ from app.routers import (
     expenses,
     gold_rate,
     health,
+    jobs,
     models,
     orders,
     rates,
@@ -32,6 +33,7 @@ register_error_handlers(app)
 
 app.include_router(health.router)
 app.include_router(auth.router)
+app.include_router(jobs.router)  # checks its own secret
 
 # Everything else needs a login that has passed 2FA. tests/test_auth.py fails if any
 # endpoint is left open.

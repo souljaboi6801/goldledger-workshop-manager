@@ -365,3 +365,14 @@ decision changes, add a new entry that says which one it replaces.
   there.
 - **Trade-offs:** one more small write for each counted request. People behind one shared address
   also share its limit.
+
+## 39. GitHub resets the demo every night
+- **Date:** 2026-12-16
+- **Decision:** A GitHub Actions job calls `POST /jobs/reset-demo` at 2:17 am Indian time with a
+  shared secret (`CRON_SECRET`, at least 32 characters). Without the secret the endpoint is closed,
+  and it refuses every database except gold-due-dev. An admin login cannot start it.
+- **Options considered:** Vercel's own schedules; a database job in Supabase.
+- **Why:** the reset is one transaction, so it happens fully or not at all and can be repeated. The
+  backend does the work, so GitHub never gets a database password.
+- **Trade-offs:** GitHub can start a job late, and in a public repository it stops schedules after
+  60 days without activity. Everything in the shop tables goes, also what the admin added.
