@@ -3,6 +3,9 @@ import { createServerClient } from "@supabase/ssr";
 import { DEMO_COOKIE } from "@/lib/demo";
 
 export async function proxy(request: NextRequest) {
+  // Open to everybody, logged in or not.
+  if (request.nextUrl.pathname === "/about") return NextResponse.next({ request });
+
   // A demo visitor has no Supabase login. A made-up cookie opens only an empty screen: every
   // number comes from the API, which checks the pass.
   if (request.cookies.has(DEMO_COOKIE)) {

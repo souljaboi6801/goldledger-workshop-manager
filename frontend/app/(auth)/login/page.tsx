@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -237,8 +238,16 @@ export default function LoginPage() {
               </Button>
               <p className="mt-3 text-center font-medium">No sign-up needed</p>
               <p className="text-center text-[15px] text-muted-foreground">Portfolio demo · fictional shop and data</p>
+              <p className="mt-1 text-center">
+                <Link
+                  href="/about"
+                  className="inline-flex min-h-11 items-center rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  About this project
+                </Link>
+              </p>
 
-              <div className="my-8 flex items-center gap-4 text-[15px] text-muted-foreground">
+              <div className="mb-7 mt-4 flex items-center gap-4 text-[15px] text-muted-foreground">
                 <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
               </div>
 

@@ -144,10 +144,10 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
         reached — watch the 2-minute video instead" with the video link.
       • Works on mobile.
 - [x] Label under the demo button: "Portfolio demo · fictional shop and data"
-- [ ] "About this project" page in the app (linked from the login page and the demo
+- [x] "About this project" page in the app (linked from the login page and the demo
       banner), in first person: what the app does, that v1 was built for a real
       workshop, why v2 was rebuilt, that the demo uses a fictional shop and
-      generated data, links to the video, GitHub and decisions log
+      generated data, links to GitHub and the decisions log (the video link follows in v2.1)
 - [x] Rate limiting on the auth endpoints (request-otp, verify-otp) and on demo session
       creation
 - [ ] Protected job endpoints: /jobs/reset-demo (done), and /jobs/morning-run (v2.1). /health stays
