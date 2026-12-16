@@ -114,7 +114,7 @@ Done when: I sign off.
 - [x] App shell, login + 2FA, dashboard
 - [ ] Login page redesign with the two-entry layout (see Phase 9, Demo access): the demo
       button is the clear main action; the admin login is visible but secondary.
-- [ ] Orders (all 7 tabs), edit orders, due, expense, reports
+- [x] Orders (all 7 tabs), edit orders, due, expense, reports
 - [ ] Masters and bill/print views
 - [ ] Responsive and accessibility check, screenshot gallery in docs/screenshots/
       for the portfolio README

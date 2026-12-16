@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Eye, Printer, Download, ChevronRight, ChevronDown } from "lucide-react";
+import { Eye, Printer, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -14,7 +14,7 @@ import { PrintArea } from "@/components/print-area";
 import { PrintOrderTable, PRINT_COLUMNS } from "@/components/print-order-table";
 import { groupOrdersByBill } from "@/lib/group-orders-by-bill";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
-import { Cell, DueKey, ListState, PanelHeading, RowsTable, SearchBox, StatusBadge, dueTone, fieldClass } from "@/components/screen-parts";
+import { Cell, DateRange, DueKey, ItemsToggle, ListState, PanelHeading, RowsTable, SearchBox, StatusBadge, dueTone } from "@/components/screen-parts";
 import { cn } from "@/lib/utils";
 import { apiFetch } from "@/lib/api";
 
@@ -94,11 +94,7 @@ export function HistoryTab() {
     <section aria-label="Order history">
       <PanelHeading title="Order history" count={groups.length}>
         <SearchBox value={search} onChange={setSearch} placeholder="Search by customer or order..." className="sm:w-64" />
-        <div className="flex w-full items-center gap-2 sm:w-auto">
-          <input type="date" aria-label="From date" title="From date" value={from} onChange={(e) => setFrom(e.target.value)} className={fieldClass} />
-          <span className="text-muted-foreground">to</span>
-          <input type="date" aria-label="To date" title="To date" value={to} onChange={(e) => setTo(e.target.value)} className={fieldClass} />
-        </div>
+        <DateRange from={from} setFrom={setFrom} to={to} setTo={setTo} />
         <Button variant="outline" className="flex-1 sm:flex-none" onClick={exportCSV}><Download /> Export CSV</Button>
         <Button variant="outline" className="flex-1 sm:flex-none" onClick={handlePrintAll} disabled={orders.length === 0}>
           <Printer /> Print All History
@@ -143,18 +139,7 @@ export function HistoryTab() {
                     <Cell label="Date" className="whitespace-nowrap tabular-nums">{format(new Date(p.recDate), "dd/MM/yy")}</Cell>
                     <Cell label="Model" sub={p.employee?.name ?? "—"}>
                       {p.model?.name ?? "—"}{multi ? ` +${grp.items.length - 1} more` : ""}
-                      {multi && (
-                        <button
-                          type="button"
-                          aria-expanded={isOpen}
-                          onClick={(e) => { e.stopPropagation(); toggle(grp.key); }}
-                          title={isOpen ? "Collapse items" : "Expand items"}
-                          className="mt-0.5 flex items-center gap-1 whitespace-nowrap rounded-sm bg-muted px-2 py-0.5 text-[13px] font-medium text-accent-foreground outline-none hover:bg-border focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {grp.items.length} items
-                          {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                        </button>
-                      )}
+                      {multi && <ItemsToggle count={grp.items.length} open={isOpen} onToggle={() => toggle(grp.key)} />}
                     </Cell>
                     <Cell label="Weight" num className="font-semibold text-gold">{formatMeasuredWeight(p.weight)}</Cell>
                     <Cell label="Final Wg" num>{finalSum.toFixed(3)}</Cell>

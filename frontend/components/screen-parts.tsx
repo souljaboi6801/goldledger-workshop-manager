@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { Package, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, MousePointerClick, Package, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { inputClassName } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,12 +46,12 @@ export function StageTabs<T extends string>({ label, tabs, others = [], active, 
     </button>
   );
   return (
-    <nav aria-label={label} className="mb-7 flex flex-col gap-2 md:flex-row md:gap-6">
-      <div className="grid flex-1 grid-cols-6 gap-[3px] overflow-hidden rounded-md md:grid-cols-5">
+    <nav aria-label={label} className={cn("mb-7 flex flex-col gap-2", others.length > 2 ? "xl:flex-row xl:gap-6" : "md:flex-row md:gap-6")}>
+      <div className={cn("grid flex-1 gap-[3px] overflow-hidden rounded-md", tabs.length === 5 ? "grid-cols-6 md:grid-cols-5" : "grid-cols-2 md:grid-cols-[repeat(4,auto)]")}>
         {tabs.map((tab, i) => tabButton(tab, cn(
           tab.value !== active && "bg-muted hover:bg-border",
-          // Phones: three steps, then two
-          i < 3 ? "col-span-2 md:col-span-1" : "col-span-3 md:col-span-1"
+          // Five steps on a phone: three, then two
+          tabs.length !== 5 ? "" : i < 3 ? "col-span-2 md:col-span-1" : "col-span-3 md:col-span-1"
         )))}
       </div>
       {others.length > 0 && (
@@ -65,7 +65,7 @@ export function PanelHeading({ title, count, children }: {
   title: React.ReactNode; count?: number; children?: React.ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+    <div className="mb-4 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <h2 className="text-xl font-semibold">
         {title}
         {count !== undefined && <span className="ml-2 font-medium tabular-nums text-muted-foreground">{count}</span>}
@@ -89,6 +89,47 @@ export function SearchBox({ value, onChange, placeholder = "Search by customer n
         onChange={(e) => onChange(e.target.value)}
         className={cn(fieldClass, "pl-9")}
       />
+    </div>
+  );
+}
+
+/** Two dates, from and to. */
+export function DateRange({ label, from, setFrom, to, setTo, disabled = false }: {
+  label?: string; from: string; setFrom: (v: string) => void; to: string; setTo: (v: string) => void; disabled?: boolean;
+}) {
+  const name = (end: string) => (label ? `${label} ${end.toLowerCase()}` : end);
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+      {label && <span className="w-full text-[15px] font-medium sm:w-auto">{label}</span>}
+      <input type="date" aria-label={name("From date")} title="From date" value={from} disabled={disabled}
+        onChange={(e) => setFrom(e.target.value)} className={cn(fieldClass, "w-auto min-w-0 flex-1")} />
+      <span className="text-muted-foreground">to</span>
+      <input type="date" aria-label={name("To date")} title="To date" value={to} disabled={disabled}
+        onChange={(e) => setTo(e.target.value)} className={cn(fieldClass, "w-auto min-w-0 flex-1")} />
+    </div>
+  );
+}
+
+/** A few joined choices. `value` is null when none of them is on. */
+export function Segmented<T extends string>({ label, options, value, onChange }: {
+  label: string; options: readonly { value: T; label: string }[]; value: T | null; onChange: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex w-full gap-[3px] overflow-hidden rounded-md sm:w-auto">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "min-h-10 flex-1 whitespace-nowrap px-3 text-[15px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4",
+            o.value === value ? "bg-primary text-primary-foreground" : "bg-muted text-accent-foreground hover:bg-border"
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -194,6 +235,55 @@ export function Cell({ label, sub, num = false, className, children, ...rest }: 
       {sub != null && <span className="block text-sm font-normal text-muted-foreground">{sub}</span>}
     </td>
   );
+}
+
+/** A due is never shown without its direction. `quiet` is for a past due that no longer counts. */
+export function DueCell({ label, due, quiet = false }: { label: string; due: number; quiet?: boolean }) {
+  const { grams, label: side } = describeDue(due);
+  return (
+    <Cell label={label} num className={quiet ? undefined : cn("font-semibold", dueTone(due))} sub={side}>{grams}</Cell>
+  );
+}
+
+/** The name in a clickable row, so the row opens with the keyboard too. The click reaches the row. */
+export function RowButton({ children }: { children: React.ReactNode }) {
+  return (
+    <button type="button" className="rounded-sm text-left font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {children}
+    </button>
+  );
+}
+
+/** Opens the items of a bill that has several. */
+export function ItemsToggle({ count, open, onToggle }: { count: number; open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={(e) => { e.stopPropagation(); onToggle(); }}
+      title={open ? "Collapse items" : "Expand items"}
+      className="mt-0.5 flex items-center gap-1 whitespace-nowrap rounded-sm bg-muted px-2 py-0.5 text-[13px] font-medium text-accent-foreground outline-none hover:bg-border focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {count} items
+      {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+    </button>
+  );
+}
+
+/** Fills the space beside a list until a row is picked. */
+export function PickOne({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-center rounded-md bg-muted px-4 py-12 text-center">
+      <MousePointerClick aria-hidden className="mb-3 h-8 w-8 text-muted-foreground" strokeWidth={1.5} />
+      <p className="text-[17px] font-medium">{children}</p>
+    </div>
+  );
+}
+
+/** Small screens show the details under the list, so bring them into view after a pick. */
+export function showPanel(panel: React.RefObject<HTMLElement | null>) {
+  if (window.matchMedia("(min-width: 80rem)").matches) return;
+  setTimeout(() => panel.current?.scrollIntoView({ block: "start" }), 50);
 }
 
 export function StatusBadge({ status }: { status: string }) {

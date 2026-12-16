@@ -7,11 +7,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Receipt, Loader2, Printer, Pencil, Trash2 } from "lucide-react";
+import { Plus, Loader2, Printer, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
-import { DataTable } from "@/components/data-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -23,21 +21,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input, inputClassName } from "@/components/ui/input";
+import { Form, FormField } from "@/components/ui/form";
+import { Skeleton } from "@/components/ui/skeleton";
 import { DecimalInput } from "@/components/ui/decimal-input";
 import { Combobox } from "@/components/ui/combobox";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CategoryBars, SpendingChart } from "@/components/expense-charts";
+import { Cell, DateRange, Field, ListState, PanelHeading, RowsTable, SearchBox, Segmented, fieldClass } from "@/components/screen-parts";
 import { PrintArea } from "@/components/print-area";
 import { apiFetch, readError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { EXPENSE_CATEGORIES } from "@/types";
 import type { Expense } from "@/types";
 import { format } from "date-fns";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer,
-} from "recharts";
 
 const expenseSchema = z.object({
   category: z.string().min(1, "Category required"),
@@ -49,8 +44,6 @@ type ExpenseForm = z.infer<typeof expenseSchema>;
 
 interface ExpenseType { id: string; name: string; }
 
-const PIE_COLORS = ["var(--c-primary)", "#B8860B", "#DAA520", "#CD853F", "#D2691E", "#8B6914", "#F0A500", "#4f93c4"];
-const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 type View = "daily" | "monthly" | "yearly";
 
 export default function ExpensePage() {
@@ -59,6 +52,7 @@ export default function ExpensePage() {
   const [view, setView] = useState<View>("monthly");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [search, setSearch] = useState("");
   const [printing, setPrinting] = useState(false);
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
@@ -258,263 +252,147 @@ export default function ExpensePage() {
     setEditTarget(expense);
   };
 
-  const columns: ColumnDef<Expense>[] = [
-    { accessorKey: "date", header: "Date", cell: ({ row }) => formatDate(row.original.date) },
-    { accessorKey: "category", header: "Category" },
-    { accessorKey: "amount", header: "Amount", cell: ({ row }) => formatCurrency(row.original.amount) },
-    { accessorKey: "note", header: "Note", cell: ({ row }) => row.original.note ?? "—" },
-    { accessorKey: "createdBy", header: "By", cell: ({ row }) => row.original.createdBy ?? "—" },
-    {
-      id: "actions",
-      header: "Actions",
-      cell: ({ row }) => (
-        <div style={{ display: "flex", gap: "4px" }}>
-          <button
-            type="button"
-            onClick={() => openEdit(row.original)}
-            title="Edit"
-            style={{ background: "transparent", border: "none", borderRadius: "6px", padding: "6px", color: "var(--c-primary)", cursor: "pointer", display: "inline-flex" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--c-primary-light)")}
-            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-          >
-            <Pencil size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setDeleteTarget(row.original)}
-            title="Delete"
-            style={{ background: "transparent", border: "none", borderRadius: "6px", padding: "6px", color: "#dc2626", cursor: "pointer", display: "inline-flex" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = "#fef2f2")}
-            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-          >
-            <Trash2 size={16} />
-          </button>
-        </div>
-      ),
-    },
-  ];
-
-  const toggleBtn = (v: View, label: string) => (
-    <button key={v} type="button" onClick={() => setView(v)}
-      style={{
-        padding: "6px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer",
-        background: view === v ? "var(--c-primary)" : "white",
-        color: view === v ? "white" : "#64748b",
-        border: "1px solid #e2e8f0", borderLeft: v === "daily" ? "1px solid #e2e8f0" : "none",
-        borderRadius: v === "daily" ? "6px 0 0 6px" : v === "yearly" ? "0 6px 6px 0" : "0",
-      }}>
-      {label}
-    </button>
+  const expenseForm = (which: typeof form, onSave: (v: ExpenseForm) => void, onCancel: () => void, saving: boolean, saveLabel: string) => (
+    <Form {...which}>
+      <form onSubmit={which.handleSubmit(onSave)} className="space-y-4">
+        <FormField control={which.control} name="category" render={({ field, fieldState }) => (
+          <Field label="Category *" group error={fieldState.error?.message}>
+            <Combobox
+              options={categoryOptions}
+              value={field.value}
+              onValueChange={field.onChange}
+              placeholder="Select or type a category..."
+              searchPlaceholder="Search or type new..."
+              emptyMessage="Type a name to create it"
+              onCreateNew={(name) => handleCreateExpenseType(name, field.onChange)}
+            />
+          </Field>
+        )} />
+        <FormField control={which.control} name="amount" render={({ field, fieldState }) => (
+          <Field label="Amount (₹) *" error={fieldState.error?.message}>
+            <DecimalInput className={fieldClass} placeholder="0" value={field.value} onChange={(n) => field.onChange(n)} />
+          </Field>
+        )} />
+        <FormField control={which.control} name="date" render={({ field }) => (
+          <Field label="Date"><input type="date" className={fieldClass} {...field} /></Field>
+        )} />
+        <FormField control={which.control} name="note" render={({ field }) => (
+          <Field label="Note"><input className={fieldClass} placeholder="Optional note..." {...field} /></Field>
+        )} />
+        <DialogFooter className="gap-2">
+          <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
+          <Button type="submit" disabled={saving}>{saving && <Loader2 className="animate-spin" />} {saveLabel}</Button>
+        </DialogFooter>
+      </form>
+    </Form>
   );
 
+  const rows = dateFiltered.filter((e) => e.category.toLowerCase().includes(search.trim().toLowerCase()));
+  const rangeNote = filterActive ? " (filtered range)" : "";
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Receipt className="h-6 w-6 text-[var(--c-primary)]" /> Expenses
-          </h2>
-          <p className="text-muted-foreground text-sm mt-1">Track all business expenses</p>
-        </div>
+    <div>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-[32px] font-semibold leading-tight">Expenses</h1>
         <Button
           onClick={() => { form.reset({ category: "", amount: 0, note: "", date: new Date().toISOString().split("T")[0] }); setDialogOpen(true); }}
-          className="bg-[var(--c-primary)] hover:bg-[var(--c-primary-dark)] text-white"
+          className="w-full sm:w-auto"
         >
-          <Plus className="mr-2 h-4 w-4" /> Add Expense
+          <Plus /> Add Expense
         </Button>
       </div>
 
-      {/* Spending chart with Daily / Monthly / Yearly toggle */}
-      <div style={{ background: "#fff", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "24px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
-          <h3 style={{ color: "#0f172a", fontSize: "15px", fontWeight: 600, margin: 0 }}>
-            Expense Spending{filterActive ? " (filtered range)" : ""}
-          </h3>
-          <div style={{ display: "flex" }}>
-            {toggleBtn("daily", "Daily")}
-            {toggleBtn("monthly", "Monthly")}
-            {toggleBtn("yearly", "Yearly")}
-          </div>
-        </div>
+      {/* The dates drive the charts, the list and the print together */}
+      <div className="mb-8 flex flex-wrap items-center gap-2">
+        <DateRange from={fromDate} setFrom={setFromDate} to={toDate} setTo={setToDate} />
+        {filterActive && <Button variant="ghost" onClick={() => { setFromDate(""); setToDate(""); }}>Clear Filter</Button>}
+      </div>
 
-        {isLoading ? (
-          <div className="h-[280px] w-full animate-pulse bg-slate-100 rounded" />
-        ) : chartData.length === 0 ? (
-          <div style={{ height: "200px", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: "14px" }}>No expense data for this period</div>
-        ) : (
-          <>
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={chartData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} interval="preserveStartEnd" />
-                <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v) => `₹${Number(v).toLocaleString("en-IN")}`} />
-                <Tooltip formatter={(value) => [formatCurrency(Number(value)), "Spent"]} contentStyle={{ fontSize: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }} />
-                <Bar dataKey="amount" name="Spent" fill="var(--c-primary)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-            <p style={{ color: "#475569", fontSize: "13px", marginTop: "12px", textAlign: "center" }}>
-              <strong>Total:</strong> {formatCurrency(chartTotal)} across {chartData.length} {periodWord}
-              &nbsp;·&nbsp; <strong>Average:</strong> {formatCurrency(avg)} per {periodWord.slice(0, -1)}
-            </p>
-          </>
+      <div className="mb-10 grid gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <section aria-label="Expense spending" className="min-w-0">
+          <PanelHeading title={`Expense spending${rangeNote}`}>
+            <Segmented label="Group by" value={view} onChange={setView}
+              options={[{ value: "daily", label: "Daily" }, { value: "monthly", label: "Monthly" }, { value: "yearly", label: "Yearly" }]} />
+          </PanelHeading>
+          {isLoading ? (
+            <Skeleton className="h-[320px] w-full" />
+          ) : chartData.length === 0 ? (
+            <ListState loading={false} empty title="No expense data for this period">{null}</ListState>
+          ) : (
+            <>
+              <dl className="mb-4 flex flex-wrap gap-x-10 gap-y-2">
+                <div>
+                  <dt className="text-[15px] text-muted-foreground">Total across {chartData.length} {chartData.length === 1 ? periodWord.slice(0, -1) : periodWord}</dt>
+                  <dd className="text-[30px] font-semibold leading-tight tabular-nums">{formatCurrency(chartTotal)}</dd>
+                </div>
+                <div>
+                  <dt className="text-[15px] text-muted-foreground">Average per {periodWord.slice(0, -1)}</dt>
+                  <dd className="text-[30px] font-semibold leading-tight tabular-nums">{formatCurrency(avg)}</dd>
+                </div>
+              </dl>
+              <SpendingChart data={chartData} />
+            </>
+          )}
+        </section>
+
+        {categoryTotals.length > 0 && (
+          <section aria-label="Breakdown by category" className="min-w-0">
+            <PanelHeading title={`Breakdown by category${rangeNote}`} />
+            <CategoryBars data={categoryTotals} />
+          </section>
         )}
       </div>
 
-      {/* Category breakdown for the selected period */}
-      {categoryTotals.length > 0 && (
-        <Card>
-          <CardHeader><CardTitle className="text-base">Breakdown by Category{filterActive ? " (filtered range)" : ""}</CardTitle></CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={220}>
-              <PieChart>
-                <Pie data={categoryTotals} cx="50%" cy="50%" outerRadius={75} dataKey="value" nameKey="name">
-                  {categoryTotals.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
-                </Pie>
-                <Tooltip formatter={(v) => formatCurrency(Number(v))} />
-                <Legend wrapperStyle={{ fontSize: "12px" }} />
-              </PieChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      )}
+      <section aria-label="Expense list">
+        <PanelHeading title="All expenses" count={rows.length}>
+          <SearchBox value={search} onChange={setSearch} placeholder="Search by category..." />
+          <Button variant="outline" onClick={handlePrint} disabled={dateFiltered.length === 0}><Printer /> Print All Expenses</Button>
+        </PanelHeading>
+        <ListState loading={isLoading} empty={rows.length === 0} title="No expenses found"
+          hint={search || filterActive ? "Try a different search or date" : "Use Add Expense to record the first one"}>
+          <RowsTable cardsBelow={640}>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Category</th>
+                <th className="num">Amount</th>
+                <th className="after-num">Note</th>
+                <th>By</th>
+                <th><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((e) => (
+                <tr key={e.id}>
+                  <Cell label="Date" className="whitespace-nowrap tabular-nums">{formatDate(e.date)}</Cell>
+                  <Cell label="Category" className="font-medium">{e.category}</Cell>
+                  <Cell label="Amount" num className="font-semibold">{formatCurrency(e.amount)}</Cell>
+                  <Cell label="Note" className="after-num break-words text-muted-foreground">{e.note || "—"}</Cell>
+                  <Cell label="By" className="break-words text-muted-foreground">{e.createdBy ?? "—"}</Cell>
+                  <td>
+                    <div className="flex justify-end">
+                      <Button variant="ghost" size="icon" title="Edit" aria-label={`Edit ${e.category} expense`} onClick={() => openEdit(e)}><Pencil /></Button>
+                      <Button variant="ghost" size="icon" title="Delete" aria-label={`Delete ${e.category} expense`} className="hover:text-destructive" onClick={() => setDeleteTarget(e)}><Trash2 /></Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </RowsTable>
+        </ListState>
+      </section>
 
-      {/* Date range filter + print (drives table + charts) */}
-      <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-        <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="w-40" title="From date" />
-        <span style={{ color: "#94a3b8" }}>–</span>
-        <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="w-40" title="To date" />
-        {filterActive && (
-          <button type="button" onClick={() => { setFromDate(""); setToDate(""); }}
-            style={{ fontSize: "12px", color: "var(--c-primary)", background: "none", border: "none", textDecoration: "underline", cursor: "pointer" }}>
-            Clear Filter
-          </button>
-        )}
-        <button type="button" onClick={handlePrint} disabled={dateFiltered.length === 0}
-          style={{ marginLeft: "auto", background: "white", border: "1px solid var(--c-primary)", color: "var(--c-primary)", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: dateFiltered.length === 0 ? "not-allowed" : "pointer", opacity: dateFiltered.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
-          <Printer size={15} /> Print All Expenses
-        </button>
-      </div>
-
-      <DataTable columns={columns} data={dateFiltered} searchKey="category" searchPlaceholder="Search by category..." isLoading={isLoading} />
-
-      {/* Add Expense dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Add Expense</DialogTitle></DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit((v) => createMutation.mutate(v))} className="space-y-4">
-              <FormField control={form.control} name="category" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Category *</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={categoryOptions}
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      placeholder="Select or type a category..."
-                      searchPlaceholder="Search or type new..."
-                      emptyMessage="Type a name to create it"
-                      onCreateNew={(name) => handleCreateExpenseType(name, field.onChange)}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="amount" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Amount (₹) *</FormLabel>
-                  <FormControl>
-                    <DecimalInput className={inputClassName} placeholder="0" value={field.value} onChange={(n) => field.onChange(n)} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="date" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Date</FormLabel>
-                  <FormControl><Input type="date" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="note" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Note</FormLabel>
-                  <FormControl><Input placeholder="Optional note..." {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" className="bg-[var(--c-primary)] hover:bg-[var(--c-primary-dark)] text-white" disabled={createMutation.isPending}>
-                  {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
+          {expenseForm(form, (v) => createMutation.mutate(v), () => setDialogOpen(false), createMutation.isPending, "Save")}
         </DialogContent>
       </Dialog>
 
-      {/* Edit Expense dialog */}
       <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Edit Expense</DialogTitle></DialogHeader>
-          <Form {...editForm}>
-            <form
-              onSubmit={editForm.handleSubmit((v) => {
-                if (editTarget) updateMutation.mutate({ ...v, id: editTarget.id });
-              })}
-              className="space-y-4"
-            >
-              <FormField control={editForm.control} name="category" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Category *</FormLabel>
-                  <FormControl>
-                    <Combobox
-                      options={categoryOptions}
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      placeholder="Select or type a category..."
-                      searchPlaceholder="Search or type new..."
-                      emptyMessage="Type a name to create it"
-                      onCreateNew={(name) => handleCreateExpenseType(name, field.onChange)}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={editForm.control} name="amount" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Amount (₹) *</FormLabel>
-                  <FormControl>
-                    <DecimalInput className={inputClassName} placeholder="0" value={field.value} onChange={(n) => field.onChange(n)} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={editForm.control} name="date" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Date</FormLabel>
-                  <FormControl><Input type="date" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={editForm.control} name="note" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Note</FormLabel>
-                  <FormControl><Input placeholder="Optional note..." {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
-                <Button type="submit" className="bg-[var(--c-primary)] hover:bg-[var(--c-primary-dark)] text-white" disabled={updateMutation.isPending}>
-                  {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save Changes
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
+          {expenseForm(editForm, (v) => { if (editTarget) updateMutation.mutate({ ...v, id: editTarget.id }); }, () => setEditTarget(null), updateMutation.isPending, "Save Changes")}
         </DialogContent>
       </Dialog>
 
@@ -538,9 +416,9 @@ export default function ExpensePage() {
                 e.preventDefault();
                 if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
               }}
-              style={{ background: "#dc2626", color: "white" }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteMutation.isPending ? <Loader2 size={14} className="animate-spin mr-2" /> : null}
+              {deleteMutation.isPending && <Loader2 size={14} className="mr-2 animate-spin" />}
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>

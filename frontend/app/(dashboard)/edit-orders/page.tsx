@@ -6,13 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Save, Loader2, Plus, X, PencilLine, RotateCcw, Trash2 } from "lucide-react";
+import { Save, Loader2, Plus, X, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { DecimalInput } from "@/components/ui/decimal-input";
 import {
-  Cell, DueKey, Fact, Field, ListState, PanelHeading, RowsTable, SearchBox, StageTabs, dueTone, fieldClass, readOnlyClass,
+  Cell, DueKey, Fact, Field, ListState, PanelHeading, PickOne, RowButton, RowsTable, SearchBox, StageTabs, dueTone, fieldClass, readOnlyClass, showPanel,
 } from "@/components/screen-parts";
 import { cn } from "@/lib/utils";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
@@ -276,10 +276,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
   const formRef = useRef<HTMLElement>(null);
   const pick = (id: string) => {
     setSelectedId(id);
-    // Small screens show the form under the list, so bring it into view
-    if (!window.matchMedia("(min-width: 80rem)").matches) {
-      setTimeout(() => formRef.current?.scrollIntoView({ block: "start" }), 50);
-    }
+    showPanel(formRef);
   };
 
   const number = (key: string, label: string) => (
@@ -300,10 +297,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
       <section ref={formRef} aria-label={stage.title} className="order-2 min-w-0 xl:order-1">
         <PanelHeading title={stage.title} />
         {!selected ? (
-          <div className="flex flex-col items-center rounded-md bg-muted px-4 py-12 text-center">
-            <PencilLine aria-hidden className="mb-3 h-8 w-8 text-muted-foreground" strokeWidth={1.5} />
-            <p className="text-[17px] font-medium">Select an order from the list to edit</p>
-          </div>
+          <PickOne>Select an order from the list to edit</PickOne>
         ) : (
           <>
             {/* Who and when: shown, never edited here */}
@@ -498,8 +492,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
               {filtered.map((o) => (
                 <tr key={o.id} onClick={() => pick(o.id)} data-selected={o.id === selectedId} className="cursor-pointer">
                   <Cell label="Bill No" className="whitespace-nowrap" sub={<>Token {o.tokenNo}{o.phoneOrder && <span className="block">Phone order</span>}</>}>
-                    {/* A real button, so the row can be opened with the keyboard. The click reaches the row. */}
-                    <button type="button" className="rounded-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{o.billNo}</button>
+                    <RowButton>{o.billNo}</RowButton>
                   </Cell>
                   <Cell label="Customer" sub={!showCompletion && (
                     <>{o.customer.city ?? "—"}{stage.key !== "receiving" && <span className="block tabular-nums">{o.customer.phone ?? "—"}</span>}</>

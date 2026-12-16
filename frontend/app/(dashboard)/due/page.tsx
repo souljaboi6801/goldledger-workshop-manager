@@ -4,149 +4,136 @@ export const dynamic = "force-dynamic";
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MessageSquare, Loader2, AlertCircle, SendHorizonal } from "lucide-react";
+import { format } from "date-fns";
+import { Loader2, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
-import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
-import { DataTable } from "@/components/data-table";
-import { formatCurrency, formatDate } from "@/lib/utils";
-import { Card, CardContent } from "@/components/ui/card";
-import type { Order } from "@/types";
-import { apiFetch } from "@/lib/api";
 import { useBulkAlert } from "@/components/bulk-alert";
+import { Cell, ListState, PanelHeading, RowsTable, SearchBox, dueTone } from "@/components/screen-parts";
+import { WhatsAppPreviewDialog } from "@/components/whatsapp-preview-dialog";
+import { apiFetch } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { sendAlert } from "@/lib/whatsapp-result";
 
-type DueEntry = {
-  customerId: string;
-  customerName: string;
-  phone: string;
-  totalDue: number;
-  orderCount: number;
-  lastOrder: Date;
-};
+interface Customer { id: string; name: string; phone: string | null; totalDue: number }
+interface OrderDate { customerId: string; recDate: string }
 
 export default function DuePage() {
-  const [sendingAlert, setSendingAlert] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [target, setTarget] = useState<Customer | null>(null);
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
   const bulkAlert = useBulkAlert();
 
-  const { data: dueOrders, isLoading } = useQuery({
-    queryKey: ["orders-due"],
+  // The customer's own total is the live due, the same number the Dashboard shows
+  const { data: customers = [], isLoading } = useQuery({
+    queryKey: ["customers-all"],
     queryFn: async () => {
-      const res = await apiFetch("/orders?status=due&pageSize=500");
-      return (await res.json()).data as Order[];
+      const res = await apiFetch("/customers?pageSize=500");
+      return (await res.json()).data as Customer[];
+    },
+  });
+  const { data: orders = [] } = useQuery({
+    queryKey: ["orders", "due-page"],
+    queryFn: async () => {
+      const res = await apiFetch("/orders");
+      return (await res.json()).data as OrderDate[];
     },
   });
 
-  const dueByCustomer: DueEntry[] = Object.values(
-    (dueOrders ?? []).reduce<Record<string, DueEntry>>((acc, order) => {
-      const key = order.customerId;
-      if (!acc[key]) {
-        acc[key] = {
-          customerId: key,
-          customerName: order.customer?.name ?? "Unknown",
-          phone: order.customer?.phone ?? "",
-          totalDue: 0,
-          orderCount: 0,
-          lastOrder: new Date(order.orderDate),
-        };
-      }
-      acc[key].totalDue += order.dueAmount;
-      acc[key].orderCount++;
-      const orderDate = new Date(order.orderDate);
-      if (orderDate > acc[key].lastOrder) acc[key].lastOrder = orderDate;
-      return acc;
-    }, {})
-  );
+  const due = customers.filter((c) => c.totalDue > 0).sort((a, b) => b.totalDue - a.totalDue);
+  const total = due.reduce((s, c) => s + c.totalDue, 0);
+  const rows = due.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()));
 
-  const totalDueAmount = dueByCustomer.reduce((s, d) => s + d.totalDue, 0);
-
-  const remind = async (entry: DueEntry) => {
-    setSendingAlert(entry.customerId);
+  const openPreview = async (customer: Customer) => {
+    setMessage("");
+    setTarget(customer);
     try {
-      const { skipped } = await sendAlert<{ skipped?: boolean }>({ customerId: entry.customerId });
-      if (skipped) toast.error(`${entry.customerName} has no phone number on file`);
-      else toast.success(`Alert sent to ${entry.customerName}`);
+      setMessage((await sendAlert<{ message: string }>({ customerId: customer.id, preview: true })).message);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to send");
-    } finally {
-      setSendingAlert(null);
+      toast.error(e instanceof Error ? e.message : "Failed to build preview");
+      setTarget(null);
     }
   };
 
-  const columns: ColumnDef<DueEntry>[] = [
-    { accessorKey: "customerName", header: "Customer" },
-    { accessorKey: "phone", header: "Phone" },
-    { accessorKey: "orderCount", header: "Orders" },
-    {
-      accessorKey: "totalDue",
-      header: "Total Due",
-      cell: ({ row }) => (
-        <span className="text-destructive font-bold text-base">{formatCurrency(row.original.totalDue)}</span>
-      ),
-    },
-    {
-      accessorKey: "lastOrder",
-      header: "Last Order",
-      cell: ({ row }) => formatDate(row.original.lastOrder),
-    },
-    {
-      id: "actions",
-      cell: ({ row }) => (
-        <Button
-          size="sm"
-          className="bg-green-600 hover:bg-green-700 text-white gap-2"
-          onClick={() => remind(row.original)}
-          disabled={sendingAlert === row.original.customerId}
-        >
-          {sendingAlert === row.original.customerId ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <MessageSquare className="h-4 w-4" />
-          )}
-          WhatsApp
-        </Button>
-      ),
-    },
-  ];
+  const send = async (customMessage?: string) => {
+    if (!target) return;
+    setSending(true);
+    try {
+      const { skipped } = await sendAlert<{ skipped?: boolean }>({ customerId: target.id, customMessage });
+      if (skipped) toast.error(`${target.name} has no phone number on file`);
+      else toast.success(`Alert sent to ${target.name}`);
+      setTarget(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to send");
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold flex items-center gap-2">
-            <AlertCircle className="h-6 w-6 text-destructive" /> Due Customers
-          </h2>
-          <p className="text-muted-foreground text-sm mt-1">
-            {dueByCustomer.length} customer{dueByCustomer.length !== 1 ? "s" : ""} with pending dues
-          </p>
-        </div>
-        <Button
-          onClick={bulkAlert.openPreview}
-          disabled={bulkAlert.busy || dueByCustomer.length === 0}
-          className="bg-green-600 hover:bg-green-700 text-white gap-2"
-        >
-          {bulkAlert.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizonal className="h-4 w-4" />}
-          Send All Reminders
-        </Button>
+    <div>
+      <h1 className="mb-5 text-[32px] font-semibold leading-tight">Due Customers</h1>
+      <div className="mb-8">
+        <p className="text-[17px] font-medium text-muted-foreground">
+          {due.length} customer{due.length !== 1 ? "s" : ""} with pending dues
+        </p>
+        <p className={cn("text-[52px] font-semibold leading-[1.1] tabular-nums", dueTone(total))}>{total.toFixed(3)} g</p>
       </div>
 
-      {totalDueAmount > 0 && (
-        <Card className="border-destructive/30 bg-destructive/5">
-          <CardContent className="pt-6">
-            <p className="text-sm text-muted-foreground">Total Outstanding</p>
-            <p className="text-3xl font-bold text-destructive">{formatCurrency(totalDueAmount)}</p>
-          </CardContent>
-        </Card>
-      )}
+      <PanelHeading title="Customers" count={rows.length}>
+        <SearchBox value={search} onChange={setSearch} placeholder="Search customers..." />
+        <Button onClick={bulkAlert.openPreview} disabled={bulkAlert.busy || due.length === 0}>
+          {bulkAlert.busy ? <Loader2 className="animate-spin" /> : <MessageSquare />} Send All Reminders
+        </Button>
+      </PanelHeading>
+      <ListState
+        loading={isLoading}
+        empty={rows.length === 0}
+        title={search ? "No customers found" : "No customer owes the shop"}
+        hint={search ? "Try a different name" : undefined}
+      >
+        <RowsTable cardsBelow={720}>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Phone</th>
+              <th className="num">Orders</th>
+              <th className="num">Total Due</th>
+              <th className="after-num">Last Order</th>
+              <th><span className="sr-only">Reminder</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((c) => {
+              const dates = orders.filter((o) => o.customerId === c.id).map((o) => o.recDate).sort();
+              return (
+                <tr key={c.id}>
+                  <Cell label="Customer" className="font-medium">{c.name}</Cell>
+                  <Cell label="Phone" className="tabular-nums">{c.phone || "No phone"}</Cell>
+                  <Cell label="Orders" num>{dates.length}</Cell>
+                  <Cell label="Total Due" num className="font-semibold text-gold">{c.totalDue.toFixed(3)} g</Cell>
+                  <Cell label="Last Order" className="after-num tabular-nums">
+                    {dates.length ? format(new Date(dates[dates.length - 1]), "dd/MM/yy") : "—"}
+                  </Cell>
+                  <td className="text-right">
+                    <Button variant="outline" onClick={() => openPreview(c)} disabled={!c.phone}><MessageSquare /> WhatsApp</Button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </RowsTable>
+      </ListState>
 
-      <DataTable
-        columns={columns}
-        data={dueByCustomer}
-        searchKey="customerName"
-        searchPlaceholder="Search customers..."
-        isLoading={isLoading}
+      <WhatsAppPreviewDialog
+        open={!!target}
+        onOpenChange={(open) => !open && setTarget(null)}
+        message={message}
+        loading={!!target && !message}
+        sending={sending}
+        onSend={send}
       />
-
       {bulkAlert.dialog}
     </div>
   );

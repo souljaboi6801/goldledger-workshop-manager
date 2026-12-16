@@ -2,22 +2,23 @@
 
 export const dynamic = "force-dynamic";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  FileText, Users, Package, Truck, ChevronDown, ChevronRight, Search, Eye, Printer,
-  IndianRupee, Inbox, Clock, Cog, CheckCircle, CalendarDays,
-} from "lucide-react";
+import { format } from "date-fns";
+import { Eye, Printer } from "lucide-react";
 import { groupOrdersByBill } from "@/lib/group-orders-by-bill";
 import { describeDue, dueTimeline, getOrderCurrentDue } from "@/lib/order-due";
 import { apiFetch } from "@/lib/api";
 import { CustomerOrdersPrintSection, EmployeeOrdersPrintSection } from "@/components/customer-orders-print";
 import { PrintOrderTable, PRINT_COLUMNS, type PrintCol } from "@/components/print-order-table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
-import { formatDate } from "@/lib/utils";
+import {
+  Cell, DateRange, DueCell, Fact, ItemsToggle, ListState, PanelHeading, PickOne, RowButton, RowsTable, SearchBox,
+  Segmented, StageTabs, StatusBadge, dueTone, fieldClass, showPanel,
+} from "@/components/screen-parts";
+import { cn, formatDate } from "@/lib/utils";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
 import { type BillOrder } from "@/components/order-bill";
 import { OrderBillView } from "@/components/order-bill-view";
@@ -25,23 +26,10 @@ import { PrintArea } from "@/components/print-area";
 
 type ReportRow = BillOrder & { id: string };
 
-const orderBadge: Record<string, { bg: string; color: string; label: string }> = {
-  receiving:  { bg: "#dbeafe", color: "#1e40af", label: "Receiving" },
-  pending:    { bg: "#fef3c7", color: "#92400e", label: "Pending" },
-  processing: { bg: "#ede9fe", color: "#5b21b6", label: "Processing" },
-  completed:  { bg: "#dcfce7", color: "#14532d", label: "Completed" },
-  delivered:  { bg: "#f1f5f9", color: "#475569", label: "Delivered" },
-  rework:     { bg: "#fee2e2", color: "#991b1b", label: "Rework" },
+const shortDate = (d?: string | Date | null) => {
+  const date = d ? new Date(d) : null;
+  return date && !isNaN(date.getTime()) ? format(date, "dd/MM/yy") : "—";
 };
-
-function MiniStatus({ status }: { status: string }) {
-  const s = orderBadge[status] ?? { bg: "#f1f5f9", color: "#475569", label: status };
-  return (
-    <span style={{ background: s.bg, color: s.color, fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "20px", whiteSpace: "nowrap" }}>
-      {s.label}
-    </span>
-  );
-}
 
 /* ─── Shared search + date-range filter bar ──────────────────────── */
 function filterByDateAndName(o: ReportRow, search: string, from: string, to: string): boolean {
@@ -52,34 +40,32 @@ function filterByDateAndName(o: ReportRow, search: string, from: string, to: str
   return true;
 }
 
-function FilterBar({ search, setSearch, from, setFrom, to, setTo, rightSlot }: {
+function FilterBar({ search, setSearch, from, setFrom, to, setTo }: {
   search: string; setSearch: (v: string) => void;
   from: string; setFrom: (v: string) => void;
   to: string; setTo: (v: string) => void;
-  rightSlot?: React.ReactNode;
 }) {
   return (
-    <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-      <div style={{ position: "relative", width: "280px", maxWidth: "100%" }}>
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by customer name..." className="pl-9" />
-      </div>
-      <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" title="From date" />
-      <span style={{ color: "#94a3b8" }}>–</span>
-      <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" title="To date" />
-      {rightSlot}
-    </div>
+    <>
+      <SearchBox value={search} onChange={setSearch} />
+      <DateRange from={from} setFrom={setFrom} to={to} setTo={setTo} />
+    </>
   );
 }
 
 /* ─── Reusable bill list: View + Print only, whole row clickable ──── */
 const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 
-function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tabName = "Orders", showStatus = true, printColumns, showPrintAll = true, givenFinished = false }: {
-  orders: ReportRow[]; isLoading: boolean; emptyText?: string; tabName?: string; showStatus?: boolean;
-  printColumns?: PrintCol[]; showPrintAll?: boolean;
+function BillOrdersTable({
+  orders, isLoading, title, controls, filtered = false, emptyText = "No orders found", tabName = "Orders",
+  printColumns, showPrintAll = true, givenFinished = false, hideCustomer = false,
+}: {
+  orders: ReportRow[]; isLoading: boolean; title: React.ReactNode; controls?: React.ReactNode; filtered?: boolean;
+  emptyText?: string; tabName?: string; printColumns?: PrintCol[]; showPrintAll?: boolean;
   /* Delivery tab: split the single "Weight" column into "Given Weight" + "Finished Weight". */
   givenFinished?: boolean;
+  /* One customer's orders: the heading already names them. */
+  hideCustomer?: boolean;
 }) {
   const [selected, setSelected] = useState<ReportRow | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
@@ -112,142 +98,94 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
   const printBill = () => { setPrintMode("bill"); setTimeout(() => window.print(), 120); };
   const printAll = () => { setPrintMode("all"); setTimeout(() => window.print(), 120); };
 
-  const th: React.CSSProperties = {
-    background: "#f8fafc", color: "#64748b", fontSize: "11px", fontWeight: 700,
-    letterSpacing: "0.05em", textTransform: "uppercase", textAlign: "left",
-    padding: "10px 14px", whiteSpace: "nowrap",
-  };
-  const td: React.CSSProperties = { padding: "10px 14px", fontSize: "12px", color: "#334155", whiteSpace: "nowrap" };
-  const actBtn: React.CSSProperties = {
-    background: "white", border: "1px solid #e2e8f0", color: "var(--c-primary)",
-    borderRadius: "4px", padding: "4px 10px", fontSize: "11px", fontWeight: 500,
-    cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px",
-  };
   // Resolve a row to its full bill GROUP (all items sharing billNo+tokenNo) so the
   // bill is always consolidated — never a confusing per-item view with 0.000g fields.
   const billGroup = (row: ReportRow): ReportRow[] =>
     orders.filter((o) => o.billNo === row.billNo && o.tokenNo === row.tokenNo);
   const printCols = printColumns ?? PRINT_COLUMNS.delivery;
-  const colCount = givenFinished ? 13 : 10;
-  const headers = givenFinished
-    ? ["Bill No", "Token", "Date", "Customer", "Phone", "Model", "Given Weight", "Finished Weight", "Wastage", "Total Weight", "Status", "Due", "Actions"]
-    : ["Bill No", "Token", "Date", "Customer", "Phone", "Model", "Weight", "Status", "Due", "Actions"];
 
   return (
     <>
-      <div className="rounded-md border overflow-x-auto">
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <PanelHeading title={title} count={isLoading ? undefined : groups.length}>
+        {controls}
+        {/* Print All — same consolidated multi-item format as the Customer report */}
+        {showPrintAll && (
+          <Button variant="outline" onClick={printAll} disabled={isLoading || orders.length === 0}><Printer /> Print All {tabName}</Button>
+        )}
+      </PanelHeading>
+      <ListState loading={isLoading} empty={groups.length === 0} title={emptyText} hint={filtered ? "Try a different name or date" : undefined}>
+        <RowsTable compact cardsBelow={givenFinished ? 980 : hideCustomer ? 605 : 760}>
           <thead>
-            <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-              {headers.map((h) => (
-                <th key={h} style={th}>{h}</th>
-              ))}
+            <tr>
+              <th>Bill No</th>
+              {!hideCustomer && <th>Customer</th>}
+              <th>Date</th>
+              <th>Model</th>
+              <th className="num">{givenFinished ? "Given Weight" : "Weight"}</th>
+              {givenFinished && <><th className="num">Finished Weight</th><th className="num">Wastage</th><th className="num">Total Weight</th></>}
+              <th className="num">Due</th>
+              <th className="after-num">Status</th>
+              <th><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i}>{Array.from({ length: colCount }).map((_, j) => <td key={j} style={{ padding: "10px 14px" }}><Skeleton className="h-5 w-full" /></td>)}</tr>
-              ))
-            ) : groups.length === 0 ? (
-              <tr><td colSpan={colCount} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>{emptyText}</td></tr>
-            ) : (
-              groups.map((grp) => {
-                const p = grp.primary;
-                const multi = grp.items.length > 1;
-                const isOpen = expanded.has(grp.key);
-                const dueInfo = getOrderCurrentDue(grp.items);
-                const dueColor = dueInfo.settled ? "#16a34a" : dueInfo.remaining > 0 ? "#dc2626" : "#2563aa";
-                const dueLabel = dueInfo.settled ? "✓ Clear" : dueInfo.remaining > 0 ? `${dueInfo.remaining.toFixed(3)}g` : `-${Math.abs(dueInfo.remaining).toFixed(3)}g`;
-                const baseBg = multi ? "#f7faff" : "transparent";
-                // Bill-level weights SUM across all items in the group.
-                const sumFinished = grp.items.reduce((s, it) => s + (it.finishedWeight ?? 0), 0);
-                const sumWastage = grp.items.reduce((s, it) => s + (it.wastage ?? 0), 0);
-                const sumTotalW = sumFinished + sumWastage;
-                const anyCompleted = grp.items.some((it) => it.finishedWeight != null);
-                return (
-                  <React.Fragment key={grp.key}>
-                    <tr
-                      onClick={() => openView(p)}
-                      style={{ borderBottom: "1px solid #eef2f7", cursor: "pointer", background: baseBg }}
-                      onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
-                      onMouseOut={(e) => (e.currentTarget.style.background = baseBg)}
-                    >
-                      <td style={{ ...td, color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{grp.billNo}</td>
-                      <td style={{ ...td, color: "#B8860B", fontWeight: 700 }}>{grp.tokenNo}</td>
-                      <td style={td}>{formatDate(p.recDate)}</td>
-                      <td style={{ ...td, color: "#0f172a", fontWeight: 500 }}>{p.customer?.name ?? "—"}</td>
-                      <td style={td}>{p.customer?.phone || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span>}</td>
-                      <td style={td}>
-                        {p.model?.name ?? "—"}{multi ? ` +${grp.items.length - 1} more` : ""}
-                        {multi && (
-                          <span style={{ marginLeft: "6px", background: "var(--c-primary-light)", color: "var(--c-primary)", fontSize: "10px", fontWeight: 700, padding: "1px 7px", borderRadius: "10px" }}>
-                            {grp.items.length} items
-                          </span>
-                        )}
-                      </td>
-                      {givenFinished ? (
-                        <>
-                          <td style={td}>{p.phoneOrder || !p.weight ? "—" : `${formatMeasuredWeight(p.weight)}g`}</td>
-                          <td style={td}>{sumFinished > 0 ? `${sumFinished.toFixed(3)}g` : "—"}</td>
-                          <td style={td}>{anyCompleted ? `${sumWastage.toFixed(3)}g` : "—"}</td>
-                          <td style={td}>{sumTotalW > 0 ? `${sumTotalW.toFixed(3)}g` : "—"}</td>
-                        </>
-                      ) : (
-                        <td style={td}>{p.phoneOrder ? "—" : `${(p.weight ?? 0).toFixed(3)}g`}</td>
-                      )}
-                      <td style={td}>{showStatus ? <MiniStatus status={p.status} /> : "—"}</td>
-                      <td style={{ ...td, color: dueColor, fontWeight: 600 }}>{dueLabel}</td>
-                      <td style={td}>
-                        <div style={{ display: "flex", gap: "6px" }} onClick={(e) => e.stopPropagation()}>
-                          {multi && (
-                            <button type="button" style={actBtn} onClick={() => toggle(grp.key)} title={isOpen ? "Collapse" : "Expand items"}>
-                              {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                            </button>
-                          )}
-                          <button type="button" style={actBtn} onClick={() => openView(p)}
-                            onMouseOver={(e) => (e.currentTarget.style.background = "var(--c-primary-light)")}
-                            onMouseOut={(e) => (e.currentTarget.style.background = "white")}>
-                            <Eye size={14} /> View
-                          </button>
-                          <button type="button" style={actBtn} onClick={() => printRowOnly(p)}
-                            onMouseOver={(e) => (e.currentTarget.style.background = "var(--c-primary-light)")}
-                            onMouseOut={(e) => (e.currentTarget.style.background = "white")}>
-                            <Printer size={14} /> Print
-                          </button>
-                        </div>
+            {groups.map((grp) => {
+              const p = grp.primary;
+              const multi = grp.items.length > 1;
+              const isOpen = expanded.has(grp.key);
+              // Bill-level weights SUM across all items in the group.
+              const sumFinished = grp.items.reduce((s, it) => s + (it.finishedWeight ?? 0), 0);
+              const sumWastage = grp.items.reduce((s, it) => s + (it.wastage ?? 0), 0);
+              const sumTotalW = sumFinished + sumWastage;
+              const anyCompleted = grp.items.some((it) => it.finishedWeight != null);
+              return (
+                <React.Fragment key={grp.key}>
+                  <tr onClick={() => openView(p)} className="cursor-pointer">
+                    <Cell label="Bill No" className="whitespace-nowrap font-semibold" sub={`Token ${grp.tokenNo}`}>{grp.billNo}</Cell>
+                    {!hideCustomer && (
+                      <Cell label="Customer" className="font-medium" sub={p.customer?.phone || "No phone"}>{p.customer?.name ?? "—"}</Cell>
+                    )}
+                    <Cell label="Date" className="whitespace-nowrap tabular-nums">{shortDate(p.recDate)}</Cell>
+                    <Cell label="Model">
+                      {p.model?.name ?? "—"}{multi ? ` +${grp.items.length - 1} more` : ""}
+                      {multi && <ItemsToggle count={grp.items.length} open={isOpen} onToggle={() => toggle(grp.key)} />}
+                    </Cell>
+                    {givenFinished ? (
+                      <>
+                        <Cell label="Given Weight" num className="font-semibold text-gold">{p.phoneOrder || !p.weight ? "—" : formatMeasuredWeight(p.weight)}</Cell>
+                        <Cell label="Finished Weight" num>{sumFinished > 0 ? sumFinished.toFixed(3) : "—"}</Cell>
+                        <Cell label="Wastage" num>{anyCompleted ? sumWastage.toFixed(3) : "—"}</Cell>
+                        <Cell label="Total Weight" num>{sumTotalW > 0 ? sumTotalW.toFixed(3) : "—"}</Cell>
+                      </>
+                    ) : (
+                      <Cell label="Weight" num className="font-semibold text-gold">{p.phoneOrder ? "—" : (p.weight ?? 0).toFixed(3)}</Cell>
+                    )}
+                    <DueCell label="Due" due={getOrderCurrentDue(grp.items).remaining} />
+                    <Cell label="Status" className="after-num"><StatusBadge status={p.status} /></Cell>
+                    <td className={cn("act", hideCustomer && "col-span-full")}>
+                      <div className="flex justify-end">
+                        <Button variant="ghost" size="icon" title="View bill" aria-label={`View bill ${grp.billNo}`}
+                          onClick={(e) => { e.stopPropagation(); openView(p); }}><Eye /></Button>
+                        <Button variant="ghost" size="icon" title="Print this row" aria-label={`Print row for bill ${grp.billNo}`}
+                          onClick={(e) => { e.stopPropagation(); printRowOnly(p); }}><Printer /></Button>
+                      </div>
+                    </td>
+                  </tr>
+                  {multi && isOpen && grp.items.map((it) => (
+                    <tr key={it.id} className="bg-muted">
+                      <td />{!hideCustomer && <td />}<td />
+                      <td colSpan={givenFinished ? 8 : 5}>
+                        <span className="text-muted-foreground">↳</span> {it.model?.name ?? "—"}
+                        {(it.finalWeight ?? 0) > 0 && <span className="text-muted-foreground">, final {(it.finalWeight ?? 0).toFixed(3)} g</span>}
                       </td>
                     </tr>
-                    {multi && isOpen && grp.items.map((it) => (
-                      <tr key={it.id} style={{ background: "#f8fafc", borderBottom: "1px solid #eef2f7" }}>
-                        <td style={td} />
-                        <td style={td} />
-                        <td style={td} colSpan={colCount - 3}>
-                          <span style={{ color: "#94a3b8", marginRight: "6px" }}>↳</span>{it.model?.name ?? "—"}
-                          {(it.finalWeight ?? 0) > 0 ? <span style={{ color: "#94a3b8" }}> — Final: {(it.finalWeight ?? 0).toFixed(3)}g</span> : null}
-                        </td>
-                        <td style={td} />
-                      </tr>
-                    ))}
-                  </React.Fragment>
-                );
-              })
-            )}
+                  ))}
+                </React.Fragment>
+              );
+            })}
           </tbody>
-        </table>
-      </div>
-
-      {/* Print All — same consolidated multi-item format as the Customer report */}
-      {showPrintAll && !isLoading && orders.length > 0 && (
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
-          <button type="button" onClick={printAll}
-            style={{ background: "white", border: "1px solid var(--c-primary)", color: "var(--c-primary)", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
-            onMouseOver={(e) => (e.currentTarget.style.background = "var(--c-primary-light)")}
-            onMouseOut={(e) => (e.currentTarget.style.background = "white")}>
-            <Printer size={15} /> Print All {tabName}
-          </button>
-        </div>
-      )}
+        </RowsTable>
+      </ListState>
 
       {/* Hidden print source (revealed by the @media print rules) */}
       <PrintArea active={printMode !== null}>
@@ -258,22 +196,16 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
 
       {/* View modal */}
       <Dialog open={viewOpen} onOpenChange={setViewOpen}>
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader><DialogTitle>Order Bill</DialogTitle></DialogHeader>
-          <div style={{ maxHeight: "70vh", overflowY: "auto" }}>
-            {selected && <div style={{ border: "1px solid #e2e8f0", borderRadius: "8px" }}><OrderBillView billNo={selected.billNo} tokenNo={selected.tokenNo} fallback={billGroup(selected)} /></div>}
-          </div>
-          <DialogFooter>
-            <div style={{ display: "flex", gap: "8px", width: "100%" }}>
-              <button type="button" onClick={() => setViewOpen(false)}
-                style={{ background: "white", color: "#475569", border: "1px solid #e2e8f0", height: "36px", padding: "0 16px", borderRadius: "6px", fontSize: "13px", fontWeight: 500, cursor: "pointer" }}>
-                Close
-              </button>
-              <button type="button" onClick={printBill}
-                style={{ marginLeft: "auto", background: "var(--c-primary)", color: "white", border: "none", height: "36px", padding: "0 18px", borderRadius: "6px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                <Printer size={14} /> Print Bill
-              </button>
+        <DialogContent className="max-w-[600px]">
+          <DialogHeader><DialogTitle>Order Bill, Token #{selected?.tokenNo}</DialogTitle></DialogHeader>
+          {selected && (
+            <div className="max-h-[70vh] overflow-y-auto rounded-md border">
+              <OrderBillView billNo={selected.billNo} tokenNo={selected.tokenNo} fallback={billGroup(selected)} />
             </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setViewOpen(false)}>Close</Button>
+            <Button onClick={printBill}><Printer /> Print Bill</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -299,10 +231,8 @@ function StatusReportTab({ status, emptyText, tabName }: { status: string; empty
   const isDelivery = status === "delivered";
   const colKey = isDelivery ? "delivery" : status;
   return (
-    <div className="space-y-3">
-      <FilterBar search={search} setSearch={setSearch} from={from} setFrom={setFrom} to={to} setTo={setTo} />
-      <BillOrdersTable orders={rows} isLoading={isLoading} emptyText={emptyText} tabName={tabName} printColumns={PRINT_COLUMNS[colKey]} givenFinished={isDelivery} />
-    </div>
+    <BillOrdersTable title={`${tabName} orders`} controls={<FilterBar search={search} setSearch={setSearch} from={from} setFrom={setFrom} to={to} setTo={setTo} />} filtered={!!(search || from || to)}
+      orders={rows} isLoading={isLoading} emptyText={emptyText} tabName={tabName} printColumns={PRINT_COLUMNS[colKey]} givenFinished={isDelivery} />
   );
 }
 
@@ -321,17 +251,15 @@ function ReceivingPendingReport() {
   });
   const rows = data.filter((o) => filterByDateAndName(o, search, from, to));
   return (
-    <div className="space-y-3">
-      <FilterBar search={search} setSearch={setSearch} from={from} setFrom={setFrom} to={to} setTo={setTo} />
-      <BillOrdersTable orders={rows} isLoading={isLoading} emptyText="No receiving or pending orders" tabName="Receiving & Pending" printColumns={PRINT_COLUMNS.receiving} />
-    </div>
+    <BillOrdersTable title="Receiving and pending orders" controls={<FilterBar search={search} setSearch={setSearch} from={from} setFrom={setFrom} to={to} setTo={setTo} />} filtered={!!(search || from || to)}
+      orders={rows} isLoading={isLoading} emptyText="No receiving or pending orders" tabName="Receiving & Pending" printColumns={PRINT_COLUMNS.receiving} />
   );
 }
 
 /* ─── Orders drill-down table (Customers / Employees) ────────────── */
 function OrdersDrillTable({ url, customer }: {
   url: string;
-  customer?: { name: string; customerCode?: string | null; phone?: string | null; totalDue?: number | null };
+  customer: { name: string; customerCode?: string | null; phone?: string | null; totalDue?: number | null };
 }) {
   const { data = [], isLoading } = useQuery({
     queryKey: ["drill-orders", url],
@@ -352,16 +280,9 @@ function OrdersDrillTable({ url, customer }: {
   const handlePrint = () => { setPrinting(true); setTimeout(() => window.print(), 120); };
 
   return (
-    <div className="space-y-2">
-      <BillOrdersTable orders={data} isLoading={isLoading} tabName="Orders" showPrintAll={false} />
-      {customer && !isLoading && data.length > 0 && (
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
-          <button type="button" onClick={handlePrint}
-            style={{ background: "white", border: "1px solid var(--c-primary)", color: "var(--c-primary)", borderRadius: "6px", padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <Printer size={14} /> Print All Orders
-          </button>
-        </div>
-      )}
+    <div>
+      <BillOrdersTable orders={data} isLoading={isLoading} showPrintAll={false} hideCustomer title={customer.name}
+        controls={<Button variant="outline" onClick={handlePrint} disabled={isLoading || data.length === 0}><Printer /> Print All Orders</Button>} />
       {customer && (
         <PrintArea active={printing}>
           {printing && (
@@ -383,7 +304,7 @@ function OrdersDrillTable({ url, customer }: {
 }
 
 /* ─── Employee drill-down: grouped orders an employee worked on ──── */
-function EmployeeOrdersTable({ url, employeeName }: { url: string; employeeName?: string }) {
+function EmployeeOrdersTable({ url, employeeName }: { url: string; employeeName: string }) {
   const { data = [], isLoading } = useQuery({
     queryKey: ["emp-drill-orders", url],
     queryFn: async () => {
@@ -401,67 +322,55 @@ function EmployeeOrdersTable({ url, employeeName }: { url: string; employeeName?
     return () => window.removeEventListener("afterprint", after);
   }, []);
   const handlePrint = () => { setPrinting(true); setTimeout(() => window.print(), 120); };
-  const eth: React.CSSProperties = { background: "#f8fafc", color: "#64748b", fontSize: "11px", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", textAlign: "left", padding: "8px 12px", whiteSpace: "nowrap" };
-  const etd: React.CSSProperties = { padding: "8px 12px", fontSize: "12px", color: "#334155", whiteSpace: "nowrap", verticalAlign: "top" };
   const fmtTime = (d?: string | null) => {
     if (!d) return "—";
     const dt = new Date(d);
     return isNaN(dt.getTime()) ? "—" : dt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
   };
-  const wt = (v?: number | null, phone?: boolean) => (phone || !v ? "—" : `${v.toFixed(3)}g`);
-
-  if (isLoading) return <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>;
-  if (groups.length === 0) return <p style={{ color: "#94a3b8", fontSize: "13px", padding: "8px" }}>No orders found</p>;
+  const wt = (v?: number | null, phone?: boolean) => (phone || !v ? "—" : v.toFixed(3));
 
   return (
-    <div className="space-y-2">
-    <div className="rounded-md border overflow-x-auto" style={{ background: "white" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead>
-          <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-            {["Bill No", "Token", "Date", "Order Time", "Customer Name", "Mobile No", "Model Name", "Weight", "Final Weight"].map((h) => <th key={h} style={eth}>{h}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {groups.map((grp) => {
-            const p = grp.primary;
-            return grp.items.map((it, idx) => {
-              const first = idx === 0;
-              const last = idx === grp.items.length - 1;
-              const rowStyle: React.CSSProperties = {
-                background: first ? "#f1f5f9" : "#ffffff",
-                borderBottom: last ? "2px solid #cbd5e1" : "1px solid #eef2f7",
-              };
+    <div>
+      <PanelHeading title={employeeName} count={isLoading ? undefined : groups.length}>
+        <Button variant="outline" onClick={handlePrint} disabled={groups.length === 0}><Printer /> Print All Orders</Button>
+      </PanelHeading>
+      <ListState loading={isLoading} empty={groups.length === 0} title="No orders found">
+        <RowsTable compact cardsBelow={560}>
+          <thead>
+            <tr>
+              <th>Bill No</th>
+              <th>Customer</th>
+              <th>Date</th>
+              <th className="num">Weight</th>
+              <th className="after-num">Model, final weight</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((grp) => {
+              const p = grp.primary;
               return (
-                <tr key={it.id} style={rowStyle}>
-                  {first && (
-                    <>
-                      <td style={{ ...etd, color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace" }} rowSpan={grp.items.length}>{grp.billNo}</td>
-                      <td style={{ ...etd, color: "#B8860B", fontWeight: 700 }} rowSpan={grp.items.length}>{grp.tokenNo}</td>
-                      <td style={etd} rowSpan={grp.items.length}>{formatDate(p.recDate)}</td>
-                      <td style={etd} rowSpan={grp.items.length}>{fmtTime(p.recDate)}</td>
-                      <td style={{ ...etd, color: "#0f172a", fontWeight: 500 }} rowSpan={grp.items.length}>{p.customer?.name ?? "—"}</td>
-                      <td style={etd} rowSpan={grp.items.length}>{p.customer?.phone || "—"}</td>
-                    </>
-                  )}
-                  <td style={etd}>{it.model?.name ?? "—"}{grp.items.length > 1 && first ? <span style={{ marginLeft: "6px", background: "var(--c-primary-light)", color: "var(--c-primary)", fontSize: "10px", fontWeight: 700, padding: "1px 6px", borderRadius: "10px" }}>{grp.items.length} items</span> : null}</td>
-                  {first && <td style={etd} rowSpan={grp.items.length}>{wt(p.weight, p.phoneOrder)}</td>}
-                  <td style={etd}>{(it.finalWeight ?? 0) > 0 ? `${(it.finalWeight ?? 0).toFixed(3)}g` : "—"}</td>
+                <tr key={grp.key}>
+                  <Cell label="Bill No" className="whitespace-nowrap font-semibold"
+                    sub={<>Token {grp.tokenNo}{grp.items.length > 1 && <span className="block">{grp.items.length} items</span>}</>}>
+                    {grp.billNo}
+                  </Cell>
+                  <Cell label="Customer" className="font-medium" sub={p.customer?.phone || "—"}>{p.customer?.name ?? "—"}</Cell>
+                  <Cell label="Date" className="whitespace-nowrap tabular-nums" sub={fmtTime(p.recDate)}>{shortDate(p.recDate)}</Cell>
+                  <Cell label="Weight" num className="font-semibold text-gold">{wt(p.weight, p.phoneOrder)}</Cell>
+                  <Cell label="Model, final weight" className="after-num">
+                    {grp.items.map((it) => (
+                      <span key={it.id} className="flex justify-between gap-3">
+                        <span>{it.model?.name ?? "—"}</span>
+                        <span className="tabular-nums">{wt(it.finalWeight)}</span>
+                      </span>
+                    ))}
+                  </Cell>
                 </tr>
               );
-            });
-          })}
-        </tbody>
-      </table>
-    </div>
-      {employeeName && (
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
-          <button type="button" onClick={handlePrint}
-            style={{ background: "white", border: "1px solid var(--c-primary)", color: "var(--c-primary)", borderRadius: "6px", padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <Printer size={14} /> Print All Orders
-          </button>
-        </div>
-      )}
+            })}
+          </tbody>
+        </RowsTable>
+      </ListState>
       {employeeName && (
         <PrintArea active={printing}>
           {printing && (
@@ -489,7 +398,7 @@ interface CustomerRow {
 
 function CustomersReport() {
   const [search, setSearch] = useState("");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const { data = [], isLoading } = useQuery({
     queryKey: ["reports-top-customers"],
     queryFn: async () => {
@@ -533,82 +442,49 @@ function CustomersReport() {
     }
   };
 
+  const detailRef = useRef<HTMLElement>(null);
+  const picked = data.find((c) => (c.customer?.id ?? c.customerId) === selectedId);
+
   return (
-    <div className="space-y-3">
-      <div style={{ display: "flex", gap: "10px", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
-        <div style={{ position: "relative", width: "320px", maxWidth: "100%" }}>
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, phone or customer ID..." className="pl-9" />
-        </div>
-        <button type="button" onClick={handlePrintAllCustomers} disabled={preparing || rows.length === 0}
-          style={{ background: "var(--c-primary)", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: preparing || rows.length === 0 ? "not-allowed" : "pointer", opacity: preparing || rows.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
-          <Printer size={15} /> {preparing ? "Preparing…" : "Print All Customers"}
-        </button>
-      </div>
-      <div className="rounded-md border overflow-hidden">
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
-          <thead>
-            <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
-              {["Customer", "Phone", "Orders", "Due"].map((h, i) => (
-                <th key={h} style={{ textAlign: i === 2 ? "center" : "left", padding: "10px 16px", fontSize: "11px", fontWeight: 700, color: "#64748b", letterSpacing: "0.05em", textTransform: "uppercase" }}>{h}</th>
-              ))}
-              <th aria-label="Expand" style={{ width: "44px" }} />
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i}>{Array.from({ length: 5 }).map((_, j) => <td key={j} style={{ padding: "10px 16px" }}><Skeleton className="h-5 w-full" /></td>)}</tr>
-              ))
-            ) : rows.length === 0 ? (
-              <tr><td colSpan={5} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>No customers found</td></tr>
-            ) : (
-              rows.map((c) => {
+    <div className="grid items-start gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+      <section aria-label="Customers" className="min-w-0">
+        <PanelHeading title="Customers" count={rows.length}>
+          <Button variant="outline" onClick={handlePrintAllCustomers} disabled={preparing || rows.length === 0}>
+            <Printer /> {preparing ? "Preparing…" : "Print All Customers"}
+          </Button>
+        </PanelHeading>
+        <SearchBox value={search} onChange={setSearch} placeholder="Search by name, phone or customer ID..." className="mb-4 sm:w-full" />
+        <ListState loading={isLoading} empty={rows.length === 0} title="No customers found">
+          <RowsTable compact cardsBelow={320} className="max-xl:max-h-[45dvh]">
+            <thead>
+              <tr><th>Customer</th><th className="num">Orders</th><th className="num">Due</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((c) => {
                 const cid = c.customer?.id ?? c.customerId;
-                const isExpanded = expandedId === cid;
-                const due = c.customer?.totalDue ?? 0;
-                const dueNode = due > 0
-                  ? <span style={{ color: "#dc2626", fontWeight: 600 }}>↑ {due.toFixed(3)}g</span>
-                  : due < 0 ? <span style={{ color: "#2563aa", fontWeight: 600 }}>↓ {Math.abs(due).toFixed(3)}g</span>
-                  : <span style={{ color: "#16a34a", fontWeight: 600 }}>✓ Clear</span>;
                 return (
-                  <React.Fragment key={cid}>
-                    <tr
-                      onClick={() => setExpandedId(isExpanded ? null : cid)}
-                      style={{ cursor: "pointer", background: isExpanded ? "var(--ord-row-hover)" : "transparent", borderBottom: isExpanded ? "none" : "1px solid #eef2f7", borderLeft: isExpanded ? "3px solid var(--c-primary)" : "3px solid transparent" }}
-                      onMouseOver={(e) => { if (!isExpanded) e.currentTarget.style.background = "var(--ord-row-hover)"; }}
-                      onMouseOut={(e) => { if (!isExpanded) e.currentTarget.style.background = "transparent"; }}
-                    >
-                      <td style={{ padding: "10px 16px", fontWeight: 500, color: "#0f172a" }}>
-                        {c.customer?.name ?? "—"}{c.customer?.customerCode ? <span style={{ color: "#94a3b8", fontWeight: 400 }}> · ID {c.customer.customerCode}</span> : null}
-                      </td>
-                      <td style={{ padding: "10px 16px", color: "#475569" }}>
-                        {c.customer?.phone || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span>}
-                      </td>
-                      <td style={{ padding: "10px 16px", textAlign: "center", color: "#475569" }}>{c._count?.id ?? 0}</td>
-                      <td style={{ padding: "10px 16px" }}>{dueNode}</td>
-                      <td style={{ padding: "10px 16px", textAlign: "center" }}>
-                        <ChevronDown size={16} style={{ color: "#94a3b8", transition: "transform 0.2s ease", transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)" }} />
-                      </td>
-                    </tr>
-                    {isExpanded && (
-                      <tr>
-                        <td colSpan={5} style={{ padding: 0 }}>
-                          <div style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", borderLeft: "3px solid var(--c-primary)", padding: "12px 24px" }}>
-                            <OrdersDrillTable url={`/customers/${cid}/orders`}
-                              customer={{ name: c.customer?.name ?? "—", customerCode: c.customer?.customerCode, phone: c.customer?.phone, totalDue: c.customer?.totalDue }} />
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
+                  <tr key={cid} onClick={() => { setSelectedId(cid); showPanel(detailRef); }} data-selected={cid === selectedId} className="cursor-pointer">
+                    <Cell label="Customer" sub={<>{c.customer?.customerCode && `ID ${c.customer.customerCode}, `}{c.customer?.phone || "No phone"}</>}>
+                      <RowButton>{c.customer?.name ?? "—"}</RowButton>
+                    </Cell>
+                    <Cell label="Orders" num>{c._count?.id ?? 0}</Cell>
+                    <DueCell label="Due" due={c.customer?.totalDue ?? 0} />
+                  </tr>
                 );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-      <p style={{ color: "#94a3b8", fontSize: "12px", textAlign: "center" }}>Click a customer to view their order history</p>
+              })}
+            </tbody>
+          </RowsTable>
+        </ListState>
+      </section>
+
+      <section ref={detailRef} aria-label="Customer's orders" className="min-w-0">
+        {selectedId && picked ? (
+          <OrdersDrillTable key={selectedId} url={`/customers/${selectedId}/orders`}
+            customer={{ name: picked.customer?.name ?? "—", customerCode: picked.customer?.customerCode, phone: picked.customer?.phone, totalDue: picked.customer?.totalDue }} />
+        ) : (
+          <PickOne>Click a customer to view their order history</PickOne>
+        )}
+      </section>
 
       <PrintArea active={printingAll}>
         {printingAll && printAllData && (
@@ -640,7 +516,7 @@ interface EmployeeRow {
 }
 
 function EmployeesReport() {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const { data = [], isLoading } = useQuery({
     queryKey: ["reports-employees"],
     queryFn: async () => {
@@ -677,69 +553,42 @@ function EmployeesReport() {
     }
   };
 
+  const detailRef = useRef<HTMLElement>(null);
+  const picked = rows.find((r) => r.employee!.id === selectedId);
+
   return (
-    <div className="space-y-3">
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <button type="button" onClick={handlePrintAllEmployees} disabled={preparing || rows.length === 0}
-          style={{ background: "var(--c-primary)", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: preparing || rows.length === 0 ? "not-allowed" : "pointer", opacity: preparing || rows.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
-          <Printer size={15} /> {preparing ? "Preparing…" : "Print All Employees"}
-        </button>
-      </div>
-      <div className="rounded-md border overflow-hidden">
-      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
-        <thead>
-          <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
-            {["Employee Name", "Phone", "Orders Handled", "Status"].map((h, i) => (
-              <th key={h} style={{ textAlign: i === 2 ? "center" : "left", padding: "10px 16px", fontSize: "11px", fontWeight: 700, color: "#64748b", letterSpacing: "0.05em", textTransform: "uppercase" }}>{h}</th>
-            ))}
-            <th aria-label="Expand" style={{ width: "44px" }} />
-          </tr>
-        </thead>
-        <tbody>
-          {isLoading ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <tr key={i}>{Array.from({ length: 5 }).map((_, j) => <td key={j} style={{ padding: "10px 16px" }}><Skeleton className="h-5 w-full" /></td>)}</tr>
-            ))
-          ) : rows.length === 0 ? (
-            <tr><td colSpan={5} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>No employees found</td></tr>
-          ) : (
-            rows.map((r) => {
-              const eid = r.employee!.id;
-              const isExpanded = expandedId === eid;
-              return (
-                <React.Fragment key={eid}>
-                  <tr
-                    onClick={() => setExpandedId(isExpanded ? null : eid)}
-                    style={{ cursor: "pointer", background: isExpanded ? "var(--ord-row-hover)" : "transparent", borderBottom: isExpanded ? "none" : "1px solid #eef2f7", borderLeft: isExpanded ? "3px solid var(--c-primary)" : "3px solid transparent" }}
-                    onMouseOver={(e) => { if (!isExpanded) e.currentTarget.style.background = "var(--ord-row-hover)"; }}
-                    onMouseOut={(e) => { if (!isExpanded) e.currentTarget.style.background = "transparent"; }}
-                  >
-                    <td style={{ padding: "10px 16px", fontWeight: 500, color: "#0f172a" }}>{r.employee!.name}</td>
-                    <td style={{ padding: "10px 16px", color: "#475569" }}>
-                      {r.employee!.phone || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span>}
-                    </td>
-                    <td style={{ padding: "10px 16px", textAlign: "center", color: "#475569" }}>{r._count?.id ?? 0}</td>
-                    <td style={{ padding: "10px 16px", color: "#475569", textTransform: "capitalize" }}>{r.employee!.role ?? "—"}</td>
-                    <td style={{ padding: "10px 16px", textAlign: "center" }}>
-                      <ChevronDown size={16} style={{ color: "#94a3b8", transition: "transform 0.2s ease", transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)" }} />
-                    </td>
-                  </tr>
-                  {isExpanded && (
-                    <tr>
-                      <td colSpan={5} style={{ padding: 0 }}>
-                        <div style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", borderLeft: "3px solid var(--c-primary)", padding: "12px 24px" }}>
-                          <EmployeeOrdersTable url={`/employees/${eid}/orders`} employeeName={r.employee!.name} />
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              );
-            })
-          )}
-        </tbody>
-      </table>
-      </div>
+    <div className="grid items-start gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+      <section aria-label="Employees" className="min-w-0">
+        <PanelHeading title="Employees" count={rows.length}>
+          <Button variant="outline" onClick={handlePrintAllEmployees} disabled={preparing || rows.length === 0}>
+            <Printer /> {preparing ? "Preparing…" : "Print All Employees"}
+          </Button>
+        </PanelHeading>
+        <ListState loading={isLoading} empty={rows.length === 0} title="No employees found">
+          <RowsTable compact cardsBelow={320} className="max-xl:max-h-[45dvh]">
+            <thead>
+              <tr><th>Employee Name</th><th>Status</th><th className="num">Orders Handled</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.employee!.id} onClick={() => { setSelectedId(r.employee!.id); showPanel(detailRef); }} data-selected={r.employee!.id === selectedId} className="cursor-pointer">
+                  <Cell label="Employee Name" sub={r.employee!.phone || "No phone"}><RowButton>{r.employee!.name}</RowButton></Cell>
+                  <Cell label="Status" className="capitalize">{r.employee!.role ?? "—"}</Cell>
+                  <Cell label="Orders Handled" num>{r._count?.id ?? 0}</Cell>
+                </tr>
+              ))}
+            </tbody>
+          </RowsTable>
+        </ListState>
+      </section>
+
+      <section ref={detailRef} aria-label="Employee's orders" className="min-w-0">
+        {picked ? (
+          <EmployeeOrdersTable key={selectedId} url={`/employees/${selectedId}/orders`} employeeName={picked.employee!.name} />
+        ) : (
+          <PickOne>Click an employee to view their orders</PickOne>
+        )}
+      </section>
 
       <PrintArea active={printingAll}>
         {printingAll && printAllData && (
@@ -808,9 +657,6 @@ function DueReport() {
     return true;
   });
 
-  const th: React.CSSProperties = { background: "#f8fafc", color: "#64748b", fontSize: "11px", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", textAlign: "left", padding: "10px 14px" };
-  const td: React.CSSProperties = { padding: "10px 14px", fontSize: "12px", color: "#334155", whiteSpace: "nowrap" };
-
   const openTimeline = (r: DueOrderRow) => { setSelected(r); setTimelineOpen(true); };
 
   const filterLabel = filter === "pending" ? "Due Pending" : filter === "cleared" ? "Due Cleared" : "All Orders";
@@ -839,136 +685,89 @@ function DueReport() {
   }, []);
 
   return (
-    <div className="space-y-4">
-      {/* Filter bar */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <span style={{ fontSize: "13px", color: "#475569", fontWeight: 500 }}>Show:</span>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as "all" | "pending" | "cleared")}
-            style={{ height: "36px", borderRadius: "6px", border: "1px solid #e2e8f0", padding: "0 12px", fontSize: "13px", color: "#0f172a", background: "white", cursor: "pointer" }}>
-            <option value="all">All Orders</option>
-            <option value="pending">Due Pending</option>
-            <option value="cleared">Due Cleared</option>
-          </select>
-        </div>
-        <div style={{ position: "relative", width: "260px" }}>
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by customer name..." className="pl-9" />
-        </div>
-        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" />
-        <span style={{ color: "#94a3b8" }}>–</span>
-        <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
-        <button type="button" onClick={handlePrintByCustomer} disabled={filtered.length === 0}
-          style={{ marginLeft: "auto", background: "var(--c-primary)", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: filtered.length === 0 ? "not-allowed" : "pointer", opacity: filtered.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
-          <Printer size={15} /> Print All Due Records
-        </button>
-      </div>
+    <div>
+      <PanelHeading title="Due records" count={isLoading ? undefined : filtered.length}>
+        <select aria-label="Show" value={filter} onChange={(e) => setFilter(e.target.value as "all" | "pending" | "cleared")} className={cn(fieldClass, "cursor-pointer sm:w-40")}>
+          <option value="all">All Orders</option>
+          <option value="pending">Due Pending</option>
+          <option value="cleared">Due Cleared</option>
+        </select>
+        <SearchBox value={search} onChange={setSearch} />
+        <DateRange from={from} setFrom={setFrom} to={to} setTo={setTo} />
+        <Button variant="outline" onClick={handlePrintByCustomer} disabled={filtered.length === 0}><Printer /> Print All Due Records</Button>
+      </PanelHeading>
 
-      <div className="rounded-md border overflow-x-auto">
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <ListState loading={isLoading} empty={filtered.length === 0} title="No orders with due">
+        <RowsTable cardsBelow={760}>
           <thead>
-            <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-              {["Bill No", "Token", "Customer", "Original Due", "Current Balance", "Status", "Actions"].map((h) => <th key={h} style={th}>{h}</th>)}
+            <tr>
+              <th>Bill No</th>
+              <th>Customer</th>
+              <th className="num">Original Due</th>
+              <th className="num">Current Balance</th>
+              <th className="after-num">Status</th>
+              <th><span className="sr-only">Timeline</span></th>
             </tr>
           </thead>
           <tbody>
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i}>{Array.from({ length: 7 }).map((_, j) => <td key={j} style={{ padding: "10px 14px" }}><Skeleton className="h-5 w-full" /></td>)}</tr>
-              ))
-            ) : filtered.length === 0 ? (
-              <tr><td colSpan={7} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>No orders with due</td></tr>
-            ) : (
-              filtered.map((r) => {
-                const due = describeDue(r.currentBalance);
-                const cleared = due.side === "clear";
-                return (
-                  <tr key={r.id} onClick={() => openTimeline(r)}
-                    style={{ borderBottom: "1px solid #eef2f7", cursor: "pointer" }}
-                    onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
-                    onMouseOut={(e) => (e.currentTarget.style.background = "transparent")}>
-                    <td style={{ ...td, color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{r.billNo}</td>
-                    <td style={{ ...td, color: "#B8860B", fontWeight: 700 }}>{r.tokenNo}</td>
-                    <td style={{ ...td, color: "#0f172a", fontWeight: 500 }}>{r.customerName}{r.customerCode ? ` (ID ${r.customerCode})` : ""}</td>
-                    <td style={td}><DueWithSide due={r.originalDue} /></td>
-                    <td style={{ ...td, color: due.color, fontWeight: 700 }}><DueWithSide due={r.currentBalance} /></td>
-                    <td style={td}>
-                      <span style={{ background: cleared ? "#dcfce7" : "#fef3c7", color: cleared ? "#14532d" : "#92400e", fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "20px" }}>
-                        {cleared ? "Cleared" : "Pending"}
-                      </span>
-                    </td>
-                    <td style={td} onClick={(e) => e.stopPropagation()}>
-                      <button type="button" onClick={() => openTimeline(r)}
-                        style={{ background: "white", border: "1px solid #e2e8f0", color: "var(--c-primary)", borderRadius: "4px", padding: "4px 10px", fontSize: "11px", fontWeight: 500, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                        <Eye size={14} /> View Timeline
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
+            {filtered.map((r) => (
+              <tr key={r.id} onClick={() => openTimeline(r)} className="cursor-pointer">
+                <Cell label="Bill No" className="whitespace-nowrap font-semibold" sub={`Token ${r.tokenNo}`}>{r.billNo}</Cell>
+                <Cell label="Customer" className="font-medium" sub={r.customerCode ? `ID ${r.customerCode}` : undefined}>{r.customerName}</Cell>
+                <DueCell label="Original Due" due={r.originalDue} quiet />
+                <DueCell label="Current Balance" due={r.currentBalance} />
+                <Cell label="Status" className="after-num">
+                  <Badge variant={describeDue(r.currentBalance).side === "clear" ? "secondary" : "warning"}>
+                    {describeDue(r.currentBalance).side === "clear" ? "Cleared" : "Pending"}
+                  </Badge>
+                </Cell>
+                <td className="text-right">
+                  <Button variant="outline" onClick={(e) => { e.stopPropagation(); openTimeline(r); }}><Eye /> View Timeline</Button>
+                </td>
+              </tr>
+            ))}
           </tbody>
-        </table>
-      </div>
+        </RowsTable>
+      </ListState>
 
       {/* Timeline modal */}
       <Dialog open={timelineOpen} onOpenChange={setTimelineOpen}>
-        <DialogContent className="sm:max-w-[440px]">
+        <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle>Due Timeline — Bill {selected?.billNo} (Token {selected?.tokenNo})</DialogTitle>
+            <DialogTitle>Due Timeline, Bill {selected?.billNo} (Token {selected?.tokenNo})</DialogTitle>
           </DialogHeader>
           {selected && (() => {
             const { original, steps, returnedAtDelivery } = dueTimeline(selected.order);
             return (
               <div>
-                <p style={{ fontSize: "13px", color: "#475569", margin: "0 0 4px 0" }}>Customer: <strong>{selected.customerName}</strong></p>
-                <div style={{ borderTop: "1px dashed #e2e8f0", margin: "10px 0" }} />
-                <p style={{ fontSize: "13px", margin: "0 0 16px 0" }}>
-                  <span style={{ color: "#64748b" }}>Original Due: </span>
-                  <strong style={{ color: "#0f172a" }}><DueWithSide due={original} /></strong>
-                </p>
+                <dl className="grid grid-cols-2 gap-4 rounded-md bg-muted px-4 py-3">
+                  <Fact label="Customer">{selected.customerName}</Fact>
+                  <Fact label="Original Due"><span className={dueTone(original)}><DueWithSide due={original} /></span></Fact>
+                </dl>
                 {steps.length === 0 ? (
-                  <p style={{ textAlign: "center", color: "#94a3b8", fontSize: "13px", padding: "12px 0" }}>
+                  <p className="py-6 text-center text-muted-foreground">
                     {returnedAtDelivery ? "✓ Gold returned to the customer at delivery" : "No payments recorded yet"}
                   </p>
                 ) : (
-                  <div style={{ position: "relative", paddingLeft: "20px" }}>
-                    {/* vertical line */}
-                    <div style={{ position: "absolute", left: "5px", top: "6px", bottom: "6px", width: "2px", background: "#e2e8f0" }} />
-                    {steps.map((p, i) => {
-                      const cleared = describeDue(p.due).side === "clear";
-                      return (
-                        <div key={i} style={{ position: "relative", marginBottom: i < steps.length - 1 ? "16px" : 0 }}>
-                          <div style={{ position: "absolute", left: "-19px", top: "3px", width: "10px", height: "10px", borderRadius: "50%", background: cleared ? "#16a34a" : "var(--c-primary)", border: "2px solid #fff", boxShadow: "0 0 0 1px #cbd5e1" }} />
-                          <p style={{ color: "#475569", fontSize: "12px", margin: 0 }}>
-                            {formatDate(p.paidAt)}, {new Date(p.paidAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
-                          </p>
-                          <p style={{ margin: "2px 0 0 0", fontSize: "13px" }}>
-                            <span style={{ color: "#64748b" }}>{p.byShop ? "Returned by shop: " : "Paid: "}</span>
-                            <span style={{ color: "#16a34a", fontWeight: 600 }}>{p.amountPaid.toFixed(3)}g</span>
-                          </p>
-                          <p style={{ margin: "2px 0 0 0", fontSize: "13px" }}>
-                            <span style={{ color: "#64748b" }}>Remaining: </span>
-                            <span style={{ color: describeDue(p.due).color, fontWeight: 600 }}><DueWithSide due={p.due} /></span>
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <ol className="ml-1.5 mt-5 max-h-[50vh] space-y-5 overflow-y-auto border-l-2 pl-5">
+                    {steps.map((p, i) => (
+                      <li key={i} className="text-[15px]">
+                        <p className="text-sm tabular-nums text-muted-foreground">
+                          {formatDate(p.paidAt)}, {new Date(p.paidAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                        </p>
+                        <p>{p.byShop ? "Returned by shop:" : "Paid:"} <strong className="font-semibold tabular-nums">{p.amountPaid.toFixed(3)}g</strong></p>
+                        <p>Remaining: <strong className={cn("font-semibold tabular-nums", dueTone(p.due))}><DueWithSide due={p.due} /></strong></p>
+                      </li>
+                    ))}
+                  </ol>
                 )}
               </div>
             );
           })()}
-          <div style={{ borderTop: "1px solid #e2e8f0", marginTop: "16px", paddingTop: "12px", display: "flex", justifyContent: "flex-end", gap: "8px" }}>
-            <button type="button" onClick={handlePrintTimeline}
-              style={{ background: "var(--c-primary)", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              <Printer size={15} /> Print
-            </button>
-            <button type="button" onClick={() => setTimelineOpen(false)}
-              style={{ background: "white", color: "#475569", border: "1px solid #e2e8f0", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
-              Close
-            </button>
-          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setTimelineOpen(false)}>Close</Button>
+            <Button onClick={handlePrintTimeline}><Printer /> Print</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -1080,11 +879,8 @@ function deliveryStatusOf(o: ReportRow): DeliveryStatus {
   if (ed && ed < startToday) return "overdue";
   return "pending";
 }
-const deliveryBadge: Record<DeliveryStatus, { bg: string; color: string; label: string }> = {
-  overdue:   { bg: "#fee2e2", color: "#991b1b", label: "Overdue" },
-  delivered: { bg: "#dcfce7", color: "#14532d", label: "Delivered" },
-  pending:   { bg: "#fef3c7", color: "#92400e", label: "Pending" },
-};
+const DELIVERY_LABEL: Record<DeliveryStatus, string> = { overdue: "Overdue", delivered: "Delivered", pending: "Pending" };
+const DELIVERY_BADGE = { overdue: "destructive", delivered: "secondary", pending: "warning" } as const;
 
 function DeliveryReport() {
   const today = new Date();
@@ -1128,90 +924,64 @@ function DeliveryReport() {
 
   const handlePrint = () => { setPrinting(true); setTimeout(() => window.print(), 120); };
 
-  const th: React.CSSProperties = { background: "#f8fafc", color: "#64748b", fontSize: "11px", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", textAlign: "left", padding: "10px 14px", whiteSpace: "nowrap" };
-  const td: React.CSSProperties = { padding: "10px 14px", fontSize: "12px", color: "#334155", whiteSpace: "nowrap" };
-
   const headers = ["Bill No", "Token", "Customer", "Mobile", "Area", "Model", "Weight", "Expected Delivery", "Status", "Employee"];
   const periodLabel = overdueMode ? "Overdue (past due, not delivered)" : `${from} – ${to}`;
 
-  const quickBtn = (label: string, onClick: () => void, active = false): React.ReactNode => (
-    <button type="button" onClick={onClick}
-      style={{
-        padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer",
-        borderRadius: "6px", border: "1px solid", borderColor: active ? "var(--c-primary)" : "#e2e8f0",
-        background: active ? "var(--c-primary)" : "white", color: active ? "white" : "#475569",
-      }}>
-      {label}
-    </button>
-  );
+  const QUICK = { Today: quickToday, Tomorrow: quickTomorrow, "This Week": quickWeek, Overdue: quickOverdue };
 
   return (
-    <div className="space-y-3">
-      {/* Date pickers + quick filters */}
-      <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-        <label style={{ fontSize: "12px", color: "#475569", fontWeight: 500 }}>Delivery From</label>
-        <Input type="date" value={from} disabled={overdueMode}
-          onChange={(e) => { setOverdueMode(false); setFrom(e.target.value); }} className="w-40" />
-        <span style={{ color: "#94a3b8" }}>–</span>
-        <label style={{ fontSize: "12px", color: "#475569", fontWeight: 500 }}>To</label>
-        <Input type="date" value={to} disabled={overdueMode}
-          onChange={(e) => { setOverdueMode(false); setTo(e.target.value); }} className="w-40" />
-        <button type="button" onClick={handlePrint} disabled={isLoading || data.length === 0}
-          style={{ marginLeft: "auto", background: "white", border: "1px solid var(--c-primary)", color: "var(--c-primary)", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: isLoading || data.length === 0 ? "not-allowed" : "pointer", opacity: isLoading || data.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
-          <Printer size={15} /> Print Delivery Report
-        </button>
-      </div>
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-        {quickBtn("Today", quickToday)}
-        {quickBtn("Tomorrow", quickTomorrow)}
-        {quickBtn("This Week", quickWeek)}
-        {quickBtn("Overdue", quickOverdue, overdueMode)}
+    <div>
+      <PanelHeading title="Delivery report">
+        <Button variant="outline" onClick={handlePrint} disabled={isLoading || data.length === 0}><Printer /> Print Delivery Report</Button>
+      </PanelHeading>
+
+      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <DateRange label="Delivery" from={from} setFrom={(v) => { setOverdueMode(false); setFrom(v); }}
+          to={to} setTo={(v) => { setOverdueMode(false); setTo(v); }} disabled={overdueMode} />
+        <Segmented label="Quick dates" value={overdueMode ? "Overdue" : null} onChange={(v) => QUICK[v]()}
+          options={(["Today", "Tomorrow", "This Week", "Overdue"] as const).map((v) => ({ value: v, label: v }))} />
       </div>
 
-      {/* Summary */}
-      <p style={{ fontSize: "12px", color: "#475569" }}>
-        Total: <strong>{counts.total}</strong> orders &nbsp;|&nbsp; Delivered: <strong>{counts.delivered}</strong>
-        &nbsp;|&nbsp; Pending: <strong>{counts.pending}</strong> &nbsp;|&nbsp; Overdue: <strong style={{ color: "#dc2626" }}>{counts.overdue}</strong>
-      </p>
+      <dl className="mb-6 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+        {([["Total", counts.total], ["Delivered", counts.delivered], ["Pending", counts.pending], ["Overdue", counts.overdue]] as const).map(([name, n]) => (
+          <div key={name}>
+            <dt className="text-[15px] text-muted-foreground">{name}</dt>
+            <dd className={cn("text-[30px] font-semibold leading-tight tabular-nums", name === "Overdue" && n > 0 && "text-destructive")}>{n}</dd>
+          </div>
+        ))}
+      </dl>
 
-      <div className="rounded-md border overflow-x-auto">
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <ListState loading={isLoading} empty={data.length === 0} title="No orders for this delivery period">
+        <RowsTable cardsBelow={860}>
           <thead>
-            <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-              {headers.map((h) => <th key={h} style={th}>{h}</th>)}
+            <tr>
+              <th>Bill No</th>
+              <th>Customer</th>
+              <th>Area</th>
+              <th>Model</th>
+              <th className="num">Weight</th>
+              <th className="after-num">Expected Delivery</th>
+              <th>Status</th>
             </tr>
           </thead>
           <tbody>
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i}>{Array.from({ length: headers.length }).map((_, j) => <td key={j} style={{ padding: "10px 14px" }}><Skeleton className="h-5 w-full" /></td>)}</tr>
-              ))
-            ) : data.length === 0 ? (
-              <tr><td colSpan={headers.length} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>No orders for this delivery period</td></tr>
-            ) : (
-              data.map((o) => {
-                const s = deliveryBadge[deliveryStatusOf(o)];
-                return (
-                  <tr key={o.id} style={{ borderBottom: "1px solid #eef2f7" }}>
-                    <td style={{ ...td, color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{o.billNo}</td>
-                    <td style={{ ...td, color: "#B8860B", fontWeight: 700 }}>{o.tokenNo}</td>
-                    <td style={{ ...td, color: "#0f172a", fontWeight: 500 }}>{o.customer?.name ?? "—"}</td>
-                    <td style={td}>{o.customer?.phone || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span>}</td>
-                    <td style={td}>{o.customer?.city ?? "—"}</td>
-                    <td style={td}>{o.model?.name ?? "—"}</td>
-                    <td style={td}>{o.phoneOrder || !o.weight ? "—" : `${formatMeasuredWeight(o.weight)}g`}</td>
-                    <td style={td}>{o.expectedDelivery ? formatDate(o.expectedDelivery) : "—"}</td>
-                    <td style={td}>
-                      <span style={{ background: s.bg, color: s.color, fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "20px", whiteSpace: "nowrap" }}>{s.label}</span>
-                    </td>
-                    <td style={td}>{o.employee?.name ?? "—"}</td>
-                  </tr>
-                );
-              })
-            )}
+            {data.map((o) => {
+              const s = deliveryStatusOf(o);
+              return (
+                <tr key={o.id}>
+                  <Cell label="Bill No" className="whitespace-nowrap font-semibold" sub={`Token ${o.tokenNo}`}>{o.billNo}</Cell>
+                  <Cell label="Customer" className="font-medium" sub={o.customer?.phone || "No phone"}>{o.customer?.name ?? "—"}</Cell>
+                  <Cell label="Area">{o.customer?.city ?? "—"}</Cell>
+                  <Cell label="Model" sub={o.employee?.name ?? "No employee"}>{o.model?.name ?? "—"}</Cell>
+                  <Cell label="Weight" num className="font-semibold text-gold">{o.phoneOrder || !o.weight ? "—" : formatMeasuredWeight(o.weight)}</Cell>
+                  <Cell label="Expected Delivery" className="after-num whitespace-nowrap tabular-nums">{shortDate(o.expectedDelivery)}</Cell>
+                  <Cell label="Status"><Badge variant={DELIVERY_BADGE[s]}>{DELIVERY_LABEL[s]}</Badge></Cell>
+                </tr>
+              );
+            })}
           </tbody>
-        </table>
-      </div>
+        </RowsTable>
+      </ListState>
 
       {/* Print source — compact, portrait */}
       <PrintArea active={printing}>
@@ -1237,7 +1007,7 @@ function DeliveryReport() {
                     <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.model?.name ?? "—"}</td>
                     <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.phoneOrder || !o.weight ? "—" : `${formatMeasuredWeight(o.weight)}g`}</td>
                     <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.expectedDelivery ? formatDate(o.expectedDelivery) : "—"}</td>
-                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{deliveryBadge[deliveryStatusOf(o)].label}</td>
+                    <td style={{ padding: "4px 6px", fontSize: "9px" }}>{DELIVERY_LABEL[deliveryStatusOf(o)]}</td>
                     <td style={{ padding: "4px 6px", fontSize: "9px" }}>{o.employee?.name ?? "—"}</td>
                   </tr>
                 ))}
@@ -1253,37 +1023,36 @@ function DeliveryReport() {
   );
 }
 
+/* The first four follow an order through the shop. */
+const STAGES = [
+  { value: "receiving-pending", label: "Receiving & Pending" },
+  { value: "processing", label: "Processing" },
+  { value: "completed", label: "Completed" },
+  { value: "delivery", label: "Delivery" },
+] as const;
+const OTHERS = [
+  { value: "delivery-report", label: "Delivery Report" },
+  { value: "due", label: "Due" },
+  { value: "customers", label: "Customers" },
+  { value: "employees", label: "Employees" },
+] as const;
+type ReportTab = (typeof STAGES)[number]["value"] | (typeof OTHERS)[number]["value"];
+
 export default function ReportsPage() {
+  const [active, setActive] = useState<ReportTab>("receiving-pending");
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold flex items-center gap-2">
-          <FileText className="h-6 w-6 text-[var(--c-primary)]" /> Reports
-        </h2>
-        <p className="text-muted-foreground text-sm mt-1">Order records by stage — view &amp; print bills</p>
-      </div>
+    <div>
+      <h1 className="mb-5 text-[32px] font-semibold leading-tight">Reports</h1>
+      <StageTabs<ReportTab> label="Reports" tabs={STAGES} others={OTHERS} active={active} onChange={setActive} />
 
-      <Tabs defaultValue="receiving-pending">
-        <TabsList className="flex flex-wrap h-auto gap-1">
-          <TabsTrigger value="receiving-pending"><Inbox className="mr-1 h-3 w-3" />Receiving &amp; Pending</TabsTrigger>
-          <TabsTrigger value="processing"><Cog className="mr-1 h-3 w-3" />Processing</TabsTrigger>
-          <TabsTrigger value="completed"><CheckCircle className="mr-1 h-3 w-3" />Completed</TabsTrigger>
-          <TabsTrigger value="delivery"><Truck className="mr-1 h-3 w-3" />Delivery</TabsTrigger>
-          <TabsTrigger value="delivery-report"><CalendarDays className="mr-1 h-3 w-3" />Delivery Report</TabsTrigger>
-          <TabsTrigger value="due"><IndianRupee className="mr-1 h-3 w-3" />Due</TabsTrigger>
-          <TabsTrigger value="customers"><Users className="mr-1 h-3 w-3" />Customers</TabsTrigger>
-          <TabsTrigger value="employees"><Package className="mr-1 h-3 w-3" />Employees</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="receiving-pending"><ReceivingPendingReport /></TabsContent>
-        <TabsContent value="processing"><StatusReportTab status="processing" emptyText="No processing orders" tabName="Processing" /></TabsContent>
-        <TabsContent value="completed"><StatusReportTab status="completed" emptyText="No completed orders" tabName="Completed" /></TabsContent>
-        <TabsContent value="delivery"><StatusReportTab status="delivered" emptyText="No delivered orders" tabName="Delivery" /></TabsContent>
-        <TabsContent value="delivery-report"><DeliveryReport /></TabsContent>
-        <TabsContent value="due"><DueReport /></TabsContent>
-        <TabsContent value="customers"><CustomersReport /></TabsContent>
-        <TabsContent value="employees"><EmployeesReport /></TabsContent>
-      </Tabs>
+      {active === "receiving-pending" && <ReceivingPendingReport />}
+      {active === "processing" && <StatusReportTab key={active} status="processing" emptyText="No processing orders" tabName="Processing" />}
+      {active === "completed" && <StatusReportTab key={active} status="completed" emptyText="No completed orders" tabName="Completed" />}
+      {active === "delivery" && <StatusReportTab key={active} status="delivered" emptyText="No delivered orders" tabName="Delivery" />}
+      {active === "delivery-report" && <DeliveryReport />}
+      {active === "due" && <DueReport />}
+      {active === "customers" && <CustomersReport />}
+      {active === "employees" && <EmployeesReport />}
     </div>
   );
 }
