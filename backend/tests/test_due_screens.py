@@ -108,6 +108,25 @@ def test_bill_shows_what_is_left_after_an_overpayment(admin, overpaid):
     assert (shown["grams"], shown["side"]) == ("19.810", "shop")
 
 
+def test_bill_shows_the_real_total_of_the_customer(admin, overpaid, pay, new_bill):
+    """Regression: every bill said "Previous Due 0", so its Total Due left out the other bills."""
+
+    def totals(token):
+        rows = admin.get(f"/orders/bill-group?billNo=S-{token}&tokenNo={token}").json()["items"]
+        [shown] = screen(("customerTotals", rows))
+        return shown["previous"], shown["total"]
+
+    # Bill 81: the shop owes 19.81. Bill 43: the customer owes 1.24.
+    assert totals(81) == pytest.approx((1.24, -18.57))
+    assert totals(43) == pytest.approx((-19.81, -18.57))
+    # A bill still in work adds nothing yet: everything is from before.
+    new_bill(items=2, bill_no="S-44", token_no=44)
+    assert totals(44) == pytest.approx((-18.57, -18.57))
+    assert pay(overpaid[0], 18.57).status_code == 201
+    assert totals(81) == pytest.approx((1.24, 0))
+    assert screen(("customerTotals", [{"customer": None}])) == [None]
+
+
 def test_timeline_goes_below_zero(admin, overpaid):
     [row] = [r for r in admin.get("/reports/due").json()["data"] if r["tokenNo"] == 81]
     [timeline] = screen(("dueTimeline", row["order"]))

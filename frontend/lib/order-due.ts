@@ -70,6 +70,17 @@ export function billDue(items: BillOrder[]) {
 }
 
 /**
+ * The "Previous Due" and "Total Due" of a bill: the customer's real total today, split into this
+ * bill and everything else. null while the customer is not loaded.
+ */
+export function customerTotals(items: BillOrder[]): { previous: number; total: number } | null {
+  const total = items.find((it) => it.customer)?.customer?.totalDue;
+  if (total == null) return null;
+  const clean = (due: number) => (isSettled(due) ? 0 : due);
+  return { previous: clean(total - getOrderCurrentDue(items).remaining), total: clean(total) };
+}
+
+/**
  * The due of ONE bill after each of its payments (`order` is the primary row). It can pass
  * zero: a customer who brings too much gold is then owed the rest by the shop.
  */

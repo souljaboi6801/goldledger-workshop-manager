@@ -64,10 +64,15 @@ NEXT_PUBLIC_APP_NAME. The demo shop inside the app is "Demo Jewellery Works".
   session pooler (5432).
 - Serverless: no in-process scheduler. Scheduled work runs as GitHub Actions cron
   jobs that call protected endpoints (header X-Cron-Secret = CRON_SECRET).
-- Secrets live only in Vercel env vars and GitHub Actions secrets. List the variables
-  I must set; I'll enter the values myself. Never print secrets.
-- Any action on my Vercel/GitHub accounts (login, creating projects, making the repo
-  public, domains): ASK me first.
+- Secrets live only in Vercel env vars, GitHub Actions secrets and the gitignored .env files.
+  Never print them on screen or in logs.
+- You may run GitHub and Vercel commands yourself, for THIS project only: the repo
+  gold-due-python and the Vercel projects goldledger-api and goldledger-demo.
+  - Allowed: set repo variables and secrets (gh variable set, gh secret set), run workflows
+    (gh workflow run), add/update Vercel env vars (vercel env add/rm), redeploy.
+  - Read secret values from backend/.env and pipe them directly into the command.
+  - Still ASK me before: deleting anything, making the repo public, changing domains,
+    touching any other repo or project, or anything that costs money.
 - Public demo: recruiters enter through "Try the live demo" with no sign-up or OTP.
   Demo sessions are rate-limited, AI-capped and can never send real messages. Admin
   login always keeps server-side 2FA.

@@ -123,7 +123,7 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
 ## Phase 9 — Deployment (portfolio)
 - [x] Demo seed ported to Python (backend/scripts/seed_demo.py), since Prisma is gone;
       it refuses to run on any DB other than gold-due-dev
-- [ ] Demo access (recruiters never log in):
+- [x] Demo access (recruiters never log in), online since 2026-12-16; the v2.1 points follow:
       • Login page has TWO ways in:
         - Primary: a big "Try the live demo" button with "No sign-up needed" under it.
           One click creates a demo session and opens the dashboard.
@@ -155,13 +155,12 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
 - [ ] GitHub Actions:
       - ci.yml: ruff + pytest (backend), lint + build (frontend) on every push/PR
       - keepalive: weekly call to /health so Supabase never pauses
-      - reset-demo: nightly call to /jobs/reset-demo (written; starts after the deploy, when
-        API_URL and CRON_SECRET are set in GitHub)
+      - reset-demo: nightly call to /jobs/reset-demo (running since 2026-12-16)
       - morning-run (v2.1): daily, starts the Phase 10 morning workflow. It drafts the due
         reminders and waits for approval; nothing is sent automatically. Approved
         messages go only to DEMO_OWNER_PHONE
 - [x] Alembic migrations run before each backend deploy
-- [ ] Two Vercel projects, frontend/ and backend/ (decision 35; steps in docs/DEPLOY.md); CORS limited to the frontend URL;
+- [x] Two Vercel projects, frontend/ and backend/ (decision 35; steps in docs/DEPLOY.md); CORS limited to the frontend URL;
       NEXT_PUBLIC_API_URL points to the backend URL
 - [ ] Production smoke test with Playwright MCP: demo login, dashboard, create an order,
       due page, WhatsApp preview, bill print view — screenshots saved

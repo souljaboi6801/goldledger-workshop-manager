@@ -399,3 +399,12 @@ decision changes, add a new entry that says which one it replaces.
   distance to the visitor.
 - **Trade-offs:** for a moment the old version runs on the new tables, so migrations may only add
   things. A push goes online even if the GitHub checks are still running.
+
+## 42. The bill shows the customer's real total
+- **Date:** 2026-12-16
+- **Decision:** "Total Due" on a bill is everything the customer owes today, and "Previous Due" is that
+  total without this bill. In v1 the previous due was never saved, so every bill showed 0.
+- **Options considered:** save the previous due when the order is created.
+- **Why:** a saved number would be wrong as soon as another bill is paid. The customer's total is
+  already correct and tested, and no database change is needed.
+- **Trade-offs:** an old bill printed again shows today's total, not the one of its first print.

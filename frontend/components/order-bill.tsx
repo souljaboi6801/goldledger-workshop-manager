@@ -8,7 +8,7 @@
 
 import { formatMeasuredWeight } from "@/lib/weightCalc";
 import { dueTone } from "@/components/screen-parts";
-import { billDue, describeDue, dueTimeline, getOrderCurrentDue } from "@/lib/order-due";
+import { billDue, customerTotals, describeDue, dueTimeline, getOrderCurrentDue } from "@/lib/order-due";
 import { cn } from "@/lib/utils";
 
 const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
@@ -130,7 +130,6 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
   // secondary rows store 0 for completion figures by design.
   const first = sorted[0];
   const phone = !!first.phoneOrder;
-  const bal = first.balance ?? first.orderBalance ?? 0;
   const statusLabel = first.status.charAt(0).toUpperCase() + first.status.slice(1);
   const isDelivered = first.status === "delivered" || first.givenWeight != null;
   // Bill-level completion: the due/balance figures are only meaningful once EVERY item in
@@ -159,6 +158,7 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
   // The same rule as the Due tab and the Due report. Do not calculate it here again.
   const { remaining: remainingForThisOrder, settled: isSettled, returned } = getOrderCurrentDue(items);
   const dueNow = billDue(items);
+  const totals = customerTotals(items);
   const hasOrderPayments = orderPayments.length > 0;
   const tone = (due: number) => (describeDue(due).side === "clear" ? "text-primary" : dueTone(due));
 
@@ -193,7 +193,7 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
           <Row label="Touch Value" value={m((first.touchValue ?? 0).toFixed(3))} />
           <Row label="Weight (Original)" value={m(gMeasured(first.weight))} className="font-semibold" />
           <Row label="Phone Order" value={phone ? "Yes" : "No"} />
-          <Row label="Previous Due" value={g(bal)} className={cn("font-semibold", tone(bal))} />
+          <Row label="Previous Due" value={totals ? `${g(totals.previous)}${totals.previous < 0 ? " (shop owes)" : ""}` : "—"} className={cn("font-semibold", tone(totals?.previous ?? 0))} />
           {first.weightRemarks?.trim() && <Row wide label="Weight Remarks" value={first.weightRemarks} />}
         </Facts>
       </Part>
@@ -267,10 +267,6 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
         const totalW = sumFinished + sumWastage;
         const currentDue = totalW - (first.weight ?? 0);
         const helper = dueNow.side === "clear" ? "Fully balanced" : `${dueNow.label} this amount from this order`;
-        // Total Due = Previous Due + this order's REMAINING contribution
-        // (0 if returned/settled), so it reflects the live running balance.
-        const totalDue = bal + remainingForThisOrder;
-        const tdSettled = Math.abs(totalDue) < 0.001;
         return (
           <Part title="Completion">
             <Facts>
@@ -289,11 +285,13 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
               <Amount label="Current Due" tone={tone(remainingForThisOrder)} value={g(remainingForThisOrder)}
                 note={hasOrderPayments ? `${helper} (originally ${g(currentDue)})` : helper} />
             )}
-            <Amount label="Total Due" tone={tdSettled ? "text-primary" : dueTone(totalDue)}
-              value={tdSettled ? "✓ 0.000 g — Fully Settled" : g(totalDue)}
-              note={tdSettled ? null : totalDue > 0
-                ? "Customer's total outstanding due after this order"
-                : "Shop's total outstanding due to customer after this order"} />
+            {totals && (
+              <Amount label="Total Due" tone={tone(totals.total)}
+                value={totals.total === 0 ? "✓ 0.000 g — Fully Settled" : g(totals.total)}
+                note={totals.total === 0 ? null : totals.total > 0
+                  ? "All the customer owes today, with other bills"
+                  : "All the shop owes the customer today, with other bills"} />
+            )}
           </Part>
         );
       })()}

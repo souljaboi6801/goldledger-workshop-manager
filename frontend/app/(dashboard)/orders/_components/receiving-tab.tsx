@@ -1333,7 +1333,7 @@ export function ReceivingTab() {
         {isMounted && (() => {
           const v = form.getValues();
           const cust = selectedCustomer
-            ? { name: selectedCustomer.name, phone: selectedCustomer.phone, city: selectedCustomer.city, customerCode: selectedCustomer.customerCode }
+            ? { name: selectedCustomer.name, phone: selectedCustomer.phone, city: selectedCustomer.city, customerCode: selectedCustomer.customerCode, totalDue: selectedCustomer.totalDue }
             : null;
           const source = draftItems.length > 0 ? draftItems : [{
             id: "current",
