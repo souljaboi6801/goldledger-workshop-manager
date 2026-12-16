@@ -1,0 +1,274 @@
+"""The tools of the AI must give exactly the numbers the screens show."""
+
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import select, update
+
+from app.ai import draft, loss, shop
+from app.ai.draft import DraftItemInput, OrderDraftInput, create_order_draft
+from app.ai.loss import get_loss_report
+from app.models import Customer, Employee, Model, Order
+from app.services.demo_data import replace_demo_data
+from tests.test_orders import finish
+
+DAY = date(2026, 12, 16)
+
+
+@pytest.fixture(autouse=True)
+def fixed_day(monkeypatch):
+    monkeypatch.setattr(shop, "today", lambda: DAY)
+    monkeypatch.setattr(draft, "today", lambda: DAY)
+
+
+@pytest.fixture
+def due_bill(admin, in_processing):
+    """A finished bill: 10 g given, so the due is what is used above that."""
+
+    def create(token, due, items=1, wastage=0):
+        ids = in_processing(items, bill_no=f"B-{token}", token_no=token)
+        assert finish(admin, ids, 10 + due - wastage, wastage).status_code == 200
+        return ids
+
+    return create
+
+
+# --- Customers and dues ---
+
+
+def test_search_by_name_area_phone_and_number(local_db, people):
+    local_db.add(Customer(name="Murugan K", city="Karur", phone="9000000002", customer_code="2"))
+    local_db.commit()
+    for text in ["murugan", " KARUR ", "9000000002", "2"]:
+        found = shop.search_customer(local_db, text)
+        assert [c.name for c in found.customers] == ["Murugan K"], text
+        assert not found.similar_names_only
+    assert shop.search_customer(local_db, "%").total_found == 0
+    assert shop.search_customer(local_db, "  ").total_found == 0
+
+
+def test_search_offers_similar_names_but_says_so(local_db, people):
+    local_db.add(Customer(name="Murugan K"))
+    local_db.commit()
+    found = shop.search_customer(local_db, "Murugen")
+    assert (found.similar_names_only, found.customers[0].name) == (True, "Murugan K")
+    assert shop.search_customer(local_db, "Zzz").total_found == 0
+
+
+def test_phone_numbers_never_reach_the_model(local_db, people, due_bill):
+    due_bill(1, 1)
+    found = shop.search_customer(local_db, "9000000001")
+    answers = [
+        found,
+        shop.get_customer_dues(local_db, people["customer"]),
+        shop.get_order(local_db, "B-1"),
+        shop.list_orders(local_db),
+        get_loss_report(local_db),
+    ]
+    assert found.total_found == 1
+    assert not [a for a in answers if "9000000001" in a.model_dump_json()]
+
+
+def test_dues_have_a_direction_and_add_up(admin, local_db, people, due_bill):
+    first, _ = due_bill(1, 1.19, items=2), due_bill(2, -3)
+    due_bill(3, 0)
+    body = {"customerId": people["customer"], "relatedOrderId": first[0], "amountPaid": 1}
+    assert admin.post("/due/payment", json=body).status_code == 201
+    dues = shop.get_customer_dues(local_db, people["customer"])
+    assert {b.bill_no: (b.due.grams, b.due.who_owes) for b in dues.open_bills} == {
+        "B-1": ("0.190", "customer owes shop"),
+        "B-2": ("3.000", "shop owes customer"),
+    }
+    total = dues.customer.total_due
+    assert (total.grams, total.who_owes) == ("2.810", "shop owes customer")
+    assert shop.get_customer_dues(local_db, "nobody") is None
+
+
+def test_a_bill_has_no_due_before_every_item_is_finished(admin, local_db, in_processing):
+    ids = in_processing(2, bill_no="B-9", token_no=9)
+    finish(admin, ids[:1], 5, 0.5)
+    [bill] = shop.get_order(local_db, " B-9 ").bills
+    assert (bill.due, bill.status) == (None, "items at different stages")
+    assert (bill.finished_grams, bill.wastage_grams) == ("5.000", "0.500")
+    assert bill.gold_received_grams == "10.000"
+
+
+def test_list_orders_filters(local_db, people, new_bill, due_bill):
+    due_bill(1, 1)
+    # 20:00 UTC on the 14th is already the 15th in the shop.
+    new_bill(items=2, bill_no="B-2", token_no=2, recDate="2026-12-14T20:00:00Z")
+    new_bill(bill_no="B-3", token_no=3, expectedDelivery="2026-12-15")
+    new_bill(bill_no="B-4", token_no=4, expectedDelivery="2026-12-16")
+
+    def bills(**filters):
+        return {bill.bill_no for bill in shop.list_orders(local_db, **filters).bills}
+
+    assert bills(status="completed") == {"B-1"}
+    assert bills(overdue_only=True) == {"B-3"}  # the 16th is today, so not late yet
+    the_15th = {"received_from": date(2026, 12, 15), "received_to": date(2026, 12, 15)}
+    assert bills(**the_15th) == {"B-2"}
+    assert bills(customer_id="nobody") == set()
+    [two] = shop.list_orders(local_db, **the_15th).bills
+    assert len(two.items) == 2
+
+
+def test_long_lists_are_cut_but_counted(local_db, new_bill, monkeypatch):
+    monkeypatch.setattr(shop, "MAX_BILLS", 2)
+    for token in (1, 2, 3):
+        new_bill(bill_no=f"B-{token}", token_no=token)
+    answer = shop.list_orders(local_db)
+    assert (answer.total_found, len(answer.bills)) == (3, 2)
+
+
+def test_daily_summary(admin, local_db, people, new_bill, due_bill):
+    owes, owed = due_bill(1, 2), due_bill(2, -3)
+    local_db.execute(update(Order).values(rec_date=datetime(2026, 12, 1)))
+    local_db.commit()
+    for order_id, amount in [(owes[0], 0.5), (owed[0], 1)]:
+        body = {"customerId": people["customer"], "relatedOrderId": order_id, "amountPaid": amount}
+        assert admin.post("/due/payment", json=body).status_code == 201
+    new_bill(items=3, weight=12.5, bill_no="B-3", token_no=3, recDate="2026-12-16T03:00:00Z")
+    paid_on = shop.shop_day(datetime.fromisoformat(_last_payment_day(admin)))
+    summary = shop.get_daily_summary(local_db, paid_on)
+    assert summary.payments == 2
+    assert summary.gold_paid_by_customers_grams == "0.500"
+    assert summary.gold_returned_by_shop_grams == "1.000"
+    assert (summary.customers_who_owe, summary.customers_shop_owes) == (0, 1)
+    assert summary.shop_owes_grams == "0.500"  # 2 - 3 - 0.5 + 1
+    received = shop.get_daily_summary(local_db, DAY)
+    assert received.bills_received == 1
+    assert received.gold_received_grams == "12.500"  # once for the bill, not for each item
+    assert received.items_now["pending"] == 3
+    assert received.items_now["completed"] == 2
+
+
+def _last_payment_day(admin) -> str:
+    return admin.get("/reports/due-payments").json()["data"][0]["paidAt"].removesuffix("Z")
+
+
+# --- Loss report ---
+
+
+def test_loss_marks_only_the_unusual_bill(local_db, due_bill):
+    for token in range(1, 11):
+        due_bill(token, 0, wastage=0.5 + token / 100)
+    due_bill(11, 0, wastage=1.5, items=2)
+    report = get_loss_report(local_db)
+    assert (report.enough_bills, report.bills_checked) == (True, 11)
+    [bill] = report.unusual_bills
+    assert (bill.bill_no, bill.loss_percent, bill.wastage_grams) == ("B-11", "15.00", "1.500")
+    assert (bill.verdict, bill.employee) == ("higher than usual", "Worker")
+    assert Decimal(bill.normal_range.to_percent) < 8
+    [employee] = report.by_employee
+    assert (employee.name, employee.bills) == ("Worker", 11)
+
+
+def test_loss_of_a_few_bills_is_not_judged(local_db, due_bill):
+    for token in range(1, loss.MIN_BILLS):
+        due_bill(token, 0, wastage=token)
+    report = get_loss_report(local_db)
+    assert (report.enough_bills, report.unusual_bills) == (False, [])
+
+
+def test_loss_of_a_period_is_compared_with_all_bills(local_db, due_bill):
+    for token in range(1, 10):
+        due_bill(token, 0, wastage=0.5)
+    due_bill(10, 0, wastage=2)
+    local_db.execute(
+        update(Order).where(Order.bill_no == "B-10").values(rec_date=datetime(2026, 11, 1))
+    )
+    local_db.commit()
+    november = get_loss_report(local_db, date(2026, 11, 1), date(2026, 11, 30))
+    assert (november.bills_checked, len(november.unusual_bills)) == (1, 1)
+    assert get_loss_report(local_db, date(2026, 11, 2)).unusual_bills == []
+
+
+def test_a_shared_bill_is_blamed_on_nobody(admin, local_db, in_processing):
+    other = Employee(name="Second", role="Goldsmith")
+    local_db.add(other)
+    local_db.commit()
+    ids = in_processing(2)
+    local_db.execute(update(Order).where(Order.id == ids[0]).values(employee_id=other.id))
+    local_db.commit()
+    finish(admin, ids, 9, 1)
+    report = get_loss_report(local_db)
+    assert (report.bills_checked, report.by_employee) == (1, [])
+    assert report.by_model[0].average_loss_percent == "10.00"
+
+
+# --- Order draft ---
+
+
+def order(**fields) -> OrderDraftInput:
+    item = DraftItemInput(model_name="chain", seal="22 Karat", length="12.5+12.5")
+    values = {"fineness": 92, "touch_value": 20, "expected_delivery": DAY, "items": [item]}
+    return OrderDraftInput(**(values | fields))
+
+
+def test_draft_is_complete_and_saves_nothing(local_db, people):
+    result = create_order_draft(local_db, order(customer_id=people["customer"]))
+    assert (result.missing, result.problems) == ([], [])
+    assert (result.weight, result.weight_grams) == (21.63, "21.630")
+    [item] = result.items
+    assert (item.model_id, item.seal, item.length) == (people["model"], "916", "12.5+12.5")
+    assert not local_db.new and not local_db.dirty
+    assert local_db.scalars(select(Order)).all() == []
+
+
+def test_draft_says_what_to_ask(local_db, people):
+    empty = OrderDraftInput(items=[DraftItemInput(), DraftItemInput(model_name="Chain")])
+    assert create_order_draft(local_db, empty).missing == [
+        "customer",
+        "fineness",
+        "gold weight or touch",
+        "delivery date",
+        "model of item 1",
+    ]
+
+
+def test_draft_never_guesses(local_db, people):
+    local_db.add_all(
+        [Model(name="Rope Chain"), Model(name="Lakshmi Ring"), Model(name="Band Ring")]
+    )
+    local_db.commit()
+    late = order(
+        customer_id="invented",
+        weight=25,
+        expected_delivery=DAY - timedelta(days=1),
+        items=[DraftItemInput(model_name=name) for name in ("ring", "rope", "crown", "Chain")],
+    )
+    result = create_order_draft(local_db, late)
+    assert result.customer is None
+    assert [item.model_name for item in result.items] == [None, "Rope Chain", None, "Chain"]
+    assert result.problems == [
+        "This customer does not exist. Use search_customer.",
+        "The weight given is 25.000 g, but touch and fineness give 21.630 g."
+        " Ask which one is right.",
+        "The delivery date is in the past.",
+        '"ring" is not clear. Ask which one: Band Ring, Lakshmi Ring.',
+        'There is no model called "crown".',
+    ]
+
+
+def test_phone_order_needs_no_gold(local_db, people):
+    result = create_order_draft(local_db, order(customer_id=people["customer"], phone_order=True))
+    assert (result.missing, result.weight, result.fineness) == ([], 0, 0)
+
+
+# --- The demo shop ---
+
+
+def test_tools_agree_with_the_demo_shop(local_db, monkeypatch):
+    monkeypatch.setattr("app.services.demo_data.is_demo_database", lambda url: True)
+    replace_demo_data(local_db)
+    summary = shop.get_daily_summary(local_db, DAY)
+    customers = local_db.scalars(select(Customer)).all()
+    assert summary.customers_who_owe == sum(c.total_due >= 0.001 for c in customers)
+    for customer in customers:
+        dues = shop.get_customer_dues(local_db, customer.id)
+        sign = {"customer owes shop": 1, "shop owes customer": -1}
+        total = sum(Decimal(b.due.grams) * sign[b.due.who_owes] for b in dues.open_bills)
+        assert float(total) == pytest.approx(customer.total_due, abs=0.0015), customer.name
+    report = get_loss_report(local_db)
+    assert report.enough_bills and report.bills_checked > 30

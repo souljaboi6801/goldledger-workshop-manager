@@ -162,7 +162,7 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
 - [x] Alembic migrations run before each backend deploy
 - [x] Two Vercel projects, frontend/ and backend/ (decision 35; steps in docs/DEPLOY.md); CORS limited to the frontend URL;
       NEXT_PUBLIC_API_URL points to the backend URL
-- [ ] Production smoke test with Playwright MCP: demo login, dashboard, create an order,
+- [x] Production smoke test with Playwright MCP: demo login, dashboard, create an order,
       due page, WhatsApp preview, bill print view — screenshots saved
 - [x] Migration 0004: remove the authenticated role's direct access to the business tables
       (approved and applied to gold-due-dev on 2026-12-16)
@@ -180,7 +180,7 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       - Remove docs/known-issues-v1.md and confirm the history squash removes it
         from git history
       - Reword the other hints about v1's gaps (README.md, docs/decisions.md, this plan)
-- [ ] Git history squashed into a fresh history and repo made public — ONLY after
+- [ ] LATER (at the very end of the project): Git history squashed into a fresh history and repo made public — ONLY after
       I approve
 Done when: the live demo link works from a fresh browser and I sign off.
 
@@ -191,10 +191,10 @@ are fixed (morning run). No router, no multi-agent in the main build.
 
 - [ ] FIRST: choose the LLM provider with a small comparison test, Gemini vs Groq. The result
       goes into docs/decisions.md. The provider stays configurable (LLM_PROVIDER, LLM_MODEL)
-- [ ] Shared tool layer: search_customer, get_customer_dues, get_order, list_orders
+- [x] Shared tool layer: search_customer, get_customer_dues, get_order, list_orders
       (status/date filters), get_daily_summary, create_order_draft — typed, wrapping
       existing services, with unit tests
-- [ ] Shared tool layer additions: get_loss_report (wastage/finished-weight gaps per
+- [x] Shared tool layer additions: get_loss_report (wastage/finished-weight gaps per
       order, employee and model vs normal ranges — plain Python statistics, tested)
 - [ ] Voice input: push-to-talk mic in the chat box (browser recording) →
       speech-to-text → editable transcript shown to the owner → then the agent runs.

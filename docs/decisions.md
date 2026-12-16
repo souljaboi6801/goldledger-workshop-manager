@@ -408,3 +408,22 @@ decision changes, add a new entry that says which one it replaces.
 - **Why:** a saved number would be wrong as soon as another bill is paid. The customer's total is
   already correct and tested, and no database change is needed.
 - **Trade-offs:** an old bill printed again shows today's total, not the one of its first print.
+
+## 43. The AI gets finished answers from typed tools
+- **Date:** 2026-12-16
+- **Decision:** the AI can only call Python functions in `backend/app/ai`. They return weights as text
+  with 3 decimals, every due with the words for who owes, and never a phone number. They cannot save.
+- **Options considered:** let the model write SQL; give it the same JSON as the screens.
+- **Why:** the model has nothing to calculate, round or misread. A plain "-19.81" was already read the
+  wrong way round once, by a person. What the model never sees, it cannot repeat.
+- **Trade-offs:** a question that no tool covers cannot be answered until a tool is added.
+
+## 44. Unusual gold loss is found with a box plot rule
+- **Date:** 2026-12-16
+- **Decision:** loss is the wastage as a share of the gold used, for each finished bill. A bill is
+  unusual outside Q1 - 1.5 x IQR to Q3 + 1.5 x IQR, compared with bills of the same model if there
+  are at least 8, otherwise with all bills. With fewer than 8 bills nothing is marked.
+- **Options considered:** a fixed limit such as 8%; average and standard deviation.
+- **Why:** nobody has to choose a limit, and one very bad bill cannot widen the normal range.
+- **Trade-offs:** "unusual" is not "wrong"; a person has to look. A bill shared by several workers is
+  checked, but counted for none of them, because its items are weighed together.
