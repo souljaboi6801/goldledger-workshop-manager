@@ -411,6 +411,19 @@ def test_given_weight_is_edited_for_the_whole_bill(admin, new_bill, local_db, me
     assert [r["weight"] for r in bill_rows(admin)] == [10, 12]
 
 
+@pytest.mark.parametrize(("method", "path"), [("PUT", ""), ("PATCH", "/edit")])
+def test_measurement_is_edited_for_the_whole_bill(admin, new_bill, method, path):
+    """The bill 81 mistake: every item must keep a weight that fits its own touch."""
+    gold = {"touchValue": 10, "fineness": 92, "touchType": "half", "weight": 10.81}
+    ids = new_bill(2)
+    admin.request(method, f"/orders/{ids[0]}{path}", json=gold)
+    assert [row["touchValue"] for row in bill_rows(admin)] == [10, 10]
+    right = gold | {"touchValue": 20, "weight": 21.63}
+    admin.request(method, f"/orders/{ids[1]}{path}", json=right | {"customPurity": 0})
+    for row in bill_rows(admin):
+        assert {key: row[key] for key in right} == right
+
+
 # --- Two requests at once ---
 
 

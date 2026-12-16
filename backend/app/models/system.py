@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Index
+from sqlalchemy import Index, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -47,3 +47,23 @@ class TwoFactorSession(Base):
     session_id: Mapped[str] = mapped_column(primary_key=True)
     user_id: Mapped[str]
     verified_at: Mapped[CreatedAt]
+
+
+class DemoSession(Base):
+    """A visit to the public demo. It has no 2FA, so it only counts until `expires_at`."""
+
+    __tablename__ = "demo_sessions"
+
+    session_id: Mapped[str] = mapped_column(primary_key=True)
+    created_at: Mapped[CreatedAt]
+    expires_at: Mapped[datetime]
+
+
+class RateLimit(Base):
+    """How often something happened in one time window. `key` never holds a plain address."""
+
+    __tablename__ = "rate_limits"
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(primary_key=True)
+    count: Mapped[int] = mapped_column(server_default=text("1"))

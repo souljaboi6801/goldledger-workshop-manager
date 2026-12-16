@@ -15,7 +15,7 @@ import {
   Cell, DueKey, Fact, Field, ListState, PanelHeading, PickOne, RowButton, RowsTable, SearchBox, StageTabs, dueTone, fieldClass, readOnlyClass, showPanel,
 } from "@/components/screen-parts";
 import { cn } from "@/lib/utils";
-import { formatMeasuredWeight } from "@/lib/weightCalc";
+import { calcWeight, formatMeasuredWeight, type TouchType } from "@/lib/weightCalc";
 import { apiFetch, readError } from "@/lib/api";
 import { savedText, type WhatsAppResult } from "@/lib/whatsapp-result";
 
@@ -43,6 +43,9 @@ interface EditOrder {
 }
 interface Employee { id: string; name: string; role: string; }
 interface GoldModel { id: string; name: string; }
+
+/** The fields the weight is calculated from. */
+const MEASURES = ["fineness", "touchValue", "touchType", "customPurity"];
 
 const numberClass = cn(fieldClass, "tabular-nums");
 const selectClass = cn(fieldClass, "cursor-pointer");
@@ -120,7 +123,14 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
     setBillNoError(null);
   }, [selected]);
 
-  const set = (k: string, v: unknown) => setF((p) => ({ ...p, [k]: v }));
+  const set = (k: string, v: unknown) => setF((p) => {
+    const next = { ...p, [k]: v };
+    // New measurements always give a new weight. A weight typed after this is kept.
+    if (MEASURES.includes(k) && p[k] !== v) {
+      next.weight = calcWeight(Number(next.touchValue), Number(next.fineness), String(next.touchType) as TouchType, Number(next.customPurity));
+    }
+    return next;
+  });
 
   const checkBillNo = async (value: string) => {
     if (!selected) return;
@@ -377,6 +387,12 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
                     <Plus /> Add Weight
                   </Button>
                 </div>
+                {selected && Number(f.weight ?? 0) !== selected.weight && (
+                  <p role="status" className="mt-2 text-[15px]">
+                    Saved weight: <strong>{formatMeasuredWeight(selected.weight)} g</strong>. Changing the touch or fineness
+                    recalculates the weight, without gold that was added later. Check it before you save.
+                  </p>
+                )}
                 {addResult && <p role="status" className="mt-2 text-[15px] font-medium">{addResult}</p>}
                 {addOpen && (
                   <div className="mt-4 grid gap-x-4 gap-y-3 border-t border-input pt-4 sm:grid-cols-2">

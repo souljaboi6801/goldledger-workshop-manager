@@ -30,6 +30,16 @@ _BILL_NO_LOCK = 7_301_002
 # point at it. A plain FOR UPDATE could deadlock with them.
 _ROW_LOCK = {"key_share": True}
 
+# Measured once for a whole bill.
+MEASUREMENT = (
+    "weight",
+    "fineness",
+    "touch_type",
+    "touch_mode",
+    "touch_value",
+    "custom_purity",
+)
+
 
 def primary_row(rows: list[Order]) -> Order:
     """The row that holds the bill's due. Not always the row that was created first."""
@@ -150,13 +160,20 @@ def _fix_due(db: Session, rows: list[Order], *, gold_returned: bool = False) -> 
 
 
 def apply_bill_edit(rows: list[Order], order: Order, changes: dict[str, Any]) -> None:
-    """Save edited fields on one item. A new given weight goes on every item of the bill.
+    """Save edited fields on one item. The gold is measured once for the whole bill, so a new
+    weight, fineness or touch goes on every item.
 
-    Only a weight that really changed: the forms always send it back, also untouched.
+    Only values that really changed: the forms always send them back, also untouched.
     """
-    if changes.get("weight", order.weight) != order.weight:
+    shared = {
+        field: changes[field]
+        for field in MEASUREMENT
+        # An empty purity is sent as 0.
+        if field in changes and (changes[field] or None) != (getattr(order, field) or None)
+    }
+    if shared:
         for row in rows:
-            apply_changes(row, {"weight": changes["weight"]})
+            apply_changes(row, shared)
     apply_changes(order, changes)
 
 
