@@ -1,0 +1,123 @@
+# Decision log
+
+One entry per decision: Date · Decision · Options considered · Why · Trade-offs.
+New decisions are added at the end of every phase. An old entry is never rewritten: if a
+decision changes, add a new entry that says which one it replaces.
+
+## 1. FastAPI + SQLAlchemy backend
+- **Date:** 2026-12-15
+- **Decision:** Move the backend from Next.js API routes + Prisma to Python: FastAPI,
+  Pydantic v2, SQLAlchemy 2.0, psycopg 3, Alembic.
+- **Options considered:** keep Next.js + Prisma; Django; FastAPI + SQLAlchemy.
+- **Why:** typed requests and responses, `Decimal` for the weight and due maths, and the same
+  language as the AI features planned for Phase 10.
+- **Trade-offs:** two languages and two deployments instead of one. Things Prisma did silently
+  (cuid ids, `updatedAt`) must be done in Python.
+
+## 2. React frontend kept
+- **Date:** 2026-12-15
+- **Decision:** Keep the Next.js/React screens. Only their API calls change, and the JSON shapes
+  stay the same.
+- **Options considered:** rewrite the frontend; redesign it during the migration; keep it.
+- **Why:** one thing changes at a time, so a wrong number can only come from the backend. Each
+  module is switched only after its backend tests pass.
+- **Trade-offs:** the API inherits the old response shapes, and the UI redesign waits for Phase 8.
+
+## 3. Vercel for frontend and backend
+- **Date:** 2026-12-15
+- **Decision:** Host both on Vercel (Hobby plan), with the Python runtime for FastAPI.
+- **Options considered:** Docker on Render or Railway for the backend; Vercel for both.
+- **Why:** one platform, no Dockerfile, and no cost for a portfolio demo.
+- **Trade-offs:** serverless, so no in-process scheduler: scheduled work runs as GitHub Actions
+  cron jobs that call protected endpoints. Several instances can run at once (see 8), and the API
+  must use the transaction pooler.
+
+## 4. Demo data only
+- **Date:** 2026-12-15
+- **Decision:** No client data anywhere in this project. The database holds generated data only.
+- **Options considered:** copy the live data; anonymise a copy; generate data.
+- **Why:** the project will be public. Generated data cannot leak a real customer, and it can be
+  reset at any time.
+- **Trade-offs:** odd cases that exist only in real data may not show up, so edge cases must be
+  written as tests.
+
+## 5. Server-side 2FA
+- **Date:** 2026-12-16
+- **Decision:** After the emailed code is verified, the backend records the login's `session_id` in
+  `two_factor_sessions`. Protected endpoints reject any session that is not recorded.
+- **Options considered:** keep the browser-only check of the original app; enforce it in the API.
+- **Why:** Supabase issues a valid token as soon as the password is right. If only the browser
+  checks the code, the password alone is enough to use the API.
+- **Trade-offs:** one extra table and one extra lookup per request. Screens still on the old
+  Next.js routes are not covered until they move to Python (Phases 3–6).
+
+## 6. RLS + sign-up lockdown
+- **Date:** 2026-12-15
+- **Decision:** Row Level Security on every table, no access for the `anon` role, and no API access
+  at all to the login and system tables. Public sign-up is to be switched off in Supabase Auth.
+- **Options considered:** rely on the backend alone; RLS as a second layer.
+- **Why:** Supabase's Data API is reachable with the public key, so the tables need their own
+  protection.
+- **Trade-offs:** the backend connects as `postgres`, which bypasses RLS, so RLS does not protect
+  against backend mistakes.
+- **Status (checked 2026-12-16):** RLS is on for all tables. **Still open on gold-due-dev:** public
+  sign-up is enabled, and the `authenticated` role can read and write the business tables directly,
+  without 2FA. Both must be closed before v1 is public.
+
+## 7. Alembic baseline
+- **Date:** 2026-12-15
+- **Decision:** Migration `0001` describes the schema exactly as Prisma created it. The existing
+  database was stamped with it, not upgraded. New changes start at `0002` and only add.
+- **Options considered:** recreate the database from new models; baseline the existing schema.
+- **Why:** nothing existing is touched, and autogenerate showing zero differences proves that the
+  models match the database. An empty database can still be built from the migrations.
+- **Trade-offs:** old naming quirks stay (the camelCase `LoginOtp` table, double precision weights).
+
+## 8. Primary-row rule that is safe with several instances
+- **Date:** 2026-12-15
+- **Decision:** A bill's due stays on its primary row (lowest id). One helper picks that row, a bill's
+  items are created in one transaction, no rows join a bill later, and completing a batch locks the
+  bill and the customer. To be built in Phase 4.
+- **Options considered:** a separate bills table; order by creation time; keep lowest id and
+  guarantee that a bill's set of rows never grows.
+- **Why:** the primary row does not have to be the first one created, only the same one on every
+  read. This needs no change to existing tables or data.
+- **Trade-offs:** the due still lives on an order row, not on a real bill record, so every service
+  must use the helper. Locks make simultaneous saves on one bill wait for each other.
+
+## 9. Single tool-calling agent + LangGraph workflow
+- **Date:** 2026-12-16
+- **Decision:** One tool-calling agent for open-ended requests (chat and voice), and a fixed
+  LangGraph workflow for the morning run. Not multi-agent.
+- **Options considered:** a router with several agents; a supervisor multi-agent system; one agent
+  plus one workflow.
+- **Why:** the simplest design that works. The morning steps are always the same, so no model needs
+  to choose them. Python computes every number; the AI only calls tools and writes text.
+- **Trade-offs:** one agent carries all tools, so tool descriptions and evals matter more. A
+  supervisor version may be built last, only to compare.
+
+## 10. LLM provider — PENDING
+- **Date:** opened 2026-12-16
+- **Decision:** not made yet.
+- **Options considered:** Gemini and Groq, to be compared.
+- **Why:** to be filled in from the comparison.
+- **Trade-offs:** to be filled in. Model names stay in config, so the choice can change later.
+
+## 11. LangSmith for tracing and evals
+- **Date:** 2026-12-16
+- **Decision:** Use LangSmith to trace the agent and the workflow and to run the evals.
+- **Options considered:** own logging plus pytest only; LangSmith.
+- **Why:** it fits LangGraph directly, and keeps traces and eval results in one place.
+- **Trade-offs:** another outside service that receives prompts and tool results. Acceptable because
+  the data is generated. Traces are sampled in production to limit cost.
+
+## 12. Public demo with a two-entry login page
+- **Date:** 2026-12-16
+- **Decision:** "Try the live demo" is the main action: one click, no sign-up, no code. Admin login
+  (email + 2FA) sits below it.
+- **Options considered:** publish demo credentials; let visitors sign up; a one-click demo session.
+- **Why:** recruiters will not create an account. A separate demo user keeps admin security
+  unchanged.
+- **Trade-offs:** an open door that needs its own limits: short sessions, rate limits per session and
+  per IP, one total daily AI cost cap, preview-only messages and a nightly reset. Visitors share the
+  same data until the reset.

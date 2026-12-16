@@ -2,8 +2,15 @@
 
 Status legend: [ ] todo  [x] done. Update this file at the end of each phase.
 
-Run order: Phases 1 → 7, then 10, then 8, then 9. The UI redesign comes after the AI
+Run order: Phases 1 → 7, then 9, then 10, then 8. The UI redesign comes after the AI
 features so the chat and approval screens get the new design too.
+
+## Milestones
+- **v1 Public:** Phases 1–7 + Phase 9 (deploy + demo login)
+- **v1.1 AI:** Phase 10
+- **v1.2 Polish:** Phase 8 (UI redesign) + MCP server + optional multi-agent experiment
+
+Note: v1 deploys with the current UI; Phase 9 steps are re-run after later milestones.
 
 ## Phase 0 — Safe copy setup
 - [x] Repo cloned, remote points to gold-due-python only, pre-push guard installed
@@ -147,6 +154,11 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
 - [ ] Production smoke test with Playwright MCP: demo login, dashboard, create an order,
       due page, WhatsApp preview, bill print view — screenshots saved
 - [ ] Security check: RLS on all tables, no secrets in repo, security headers set
+- [ ] Sentry (free tier) error tracking on backend and frontend; alerts to my email;
+      no personal data sent
+- [ ] README badges and numbers: CI status, test count, parity tests, eval score
+      (eval score added after v1.1)
+- [ ] Uptime monitor on the live demo URL with email alerts
 - [ ] Portfolio README: live demo link, short description, architecture diagram
       (Mermaid), tech stack, screenshot gallery, how to run locally, what I learned
 - [ ] Git history squashed into a fresh history and repo made public — ONLY after

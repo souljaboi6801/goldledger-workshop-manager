@@ -141,6 +141,7 @@ The React frontend stays; only its API calls change.
 - Every phase: write pytest tests, run them, run ruff, show me the results, then tick
   the checklist in docs/MIGRATION_PLAN.md and commit with message "Phase N: ...".
 - Switch a frontend module to the Python API only after its backend tests pass.
+- At the end of every phase, add any new decisions to docs/decisions.md.
 
 ## Commands
 - Backend: cd backend && uv sync && uv run uvicorn app.main:app --reload --port 8000
