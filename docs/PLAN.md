@@ -83,13 +83,14 @@ Done when: all master screens work on the Python API.
 Done when: a full order goes receiving → delivered with identical numbers.
 
 ## Phase 5 — Due, payments, reports, dashboard
-- [ ] Due payment, due logic (primary row rule), customer totalDue updates
-- [ ] Every totalDue change (payment, add-weight, order delete) locks the customer row first,
+- [x] Due payment, due logic (primary row rule), customer totalDue updates
+- [x] Every totalDue change (payment, add-weight, order delete) locks the customer row first,
       so two instances cannot overwrite each other (APPROVED, with the Phase 4 item)
-- [ ] Reports: due, due-detail, due-payments, delivery, receiving-pending, general
-- [ ] Dashboard due-trend
-- [ ] Golden test: every customer's due in Python = current app value
-Done when: due numbers match the old app exactly.
+- [x] Reports: due, due-detail, due-payments, delivery, receiving-pending, general
+- [x] Dashboard due-trend
+- [x] Golden test: every customer's due in Python = current app value
+Done when: due numbers match the old app exactly, except where v1 was wrong
+(docs/known-issues-v1.md, sections 6-10).
 
 ## Phase 6 — WhatsApp, gold rate
 - [ ] WhatsApp: single alert, bulk alert with preview, delivery message, due update

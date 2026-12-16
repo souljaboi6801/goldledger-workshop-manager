@@ -448,10 +448,8 @@ export function ReceivingTab() {
     const fin = fineness || 0;
     const val = touchValue || 0;
     if (fin === 0 || val === 0) return;
-    const computed = calcWeight(val, fin, touchType, customPurity);
-    if (computed > 0) {
-      form.setValue("weight", computed);
-    }
+    // 0 while the purity is still missing: never keep the weight of the old touch type.
+    form.setValue("weight", calcWeight(val, fin, touchType, customPurity));
   }, [touchValue, touchType, customPurity, fineness, phoneOrder, weightManuallyEdited, form]);
 
   /* manual weight entry */
@@ -460,6 +458,12 @@ export function ReceivingTab() {
     setWeightManuallyEdited(true);
   };
   const handleWeightReset = () => setWeightManuallyEdited(false);
+  /* New measurements always give a new weight, also after a typed weight or when editing a
+     saved or queued item. A weight typed after this is kept. */
+  const measureChanged = <T,>(save: (value: T) => void) => (value: T) => {
+    setWeightManuallyEdited(false);
+    save(value);
+  };
 
   /* phone orders disable + clear the measurement fields */
   useEffect(() => {
@@ -1160,7 +1164,7 @@ export function ReceivingTab() {
                         value={field.value as number}
                         onFocus={lockMeasure ? undefined : inputFocus}
                         onBlur={lockMeasure ? undefined : inputBlur}
-                        onChange={(n) => field.onChange(n)}
+                        onChange={measureChanged(field.onChange)}
                       />
                     </FormControl>
                   </FormItem>
@@ -1181,13 +1185,13 @@ export function ReceivingTab() {
                         value={field.value as number}
                         onFocus={lockMeasure ? undefined : inputFocus}
                         onBlur={lockMeasure ? undefined : inputBlur}
-                        onChange={(n) => field.onChange(n)}
+                        onChange={measureChanged(field.onChange)}
                       />
                     )} />
                   </div>
                   <div style={{ width: "150px", flexShrink: 0 }}>
                     <FormField control={form.control} name="touchType" render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange} disabled={lockMeasure}>
+                      <Select value={field.value} onValueChange={(v) => { if (v && v !== field.value) measureChanged(field.onChange)(v); }} disabled={lockMeasure}>
                         <SelectTrigger className="h-9 text-[13px] border-[#e2e8f0] bg-white focus:ring-2 focus:ring-[#1e3a5f]/10 focus:border-[#1e3a5f]">
                           <SelectValue />
                         </SelectTrigger>
@@ -1214,7 +1218,7 @@ export function ReceivingTab() {
                         value={field.value as number}
                         onFocus={isLockedAfterFirstItem ? undefined : inputFocus}
                         onBlur={isLockedAfterFirstItem ? undefined : inputBlur}
-                        onChange={(n) => field.onChange(n)}
+                        onChange={measureChanged(field.onChange)}
                       />
                     )} />
                   </div>

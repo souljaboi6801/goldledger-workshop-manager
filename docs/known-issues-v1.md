@@ -110,3 +110,43 @@ The same cause as section 1, through the normal edit forms (Receiving and Edit O
 3. Finish both items with 12.000 g used. Due: **+2.000 g**. Correct: **0.000 g**.
 
 **The fix:** a changed given weight is saved on every item of the bill.
+
+## 6. Due report shows wrong balances when the shop owed gold
+The report always subtracts payments. The bill itself does not.
+1. Finish a bill where the shop owes 3.000 g, then record 1.000 g as returned.
+2. The bill shows **-2.000 g**, the Due report shows **4.000 g**. After all 3.000 g are returned the
+   report still says "Pending", **6.000 g**. The list of bills in the Due tab has the same mistake.
+
+A bill whose excess gold was returned at delivery is also listed as pending.
+
+**The fix:** the report, the Due tab and the dashboard chart all use the one due rule of the bill.
+
+## 7. Payments can leave the bills and the customer's total disagreeing
+v1 looks at the customer's *total* to decide if gold comes in or goes out, not at the chosen bill.
+1. A customer owes 1.000 g, brings 3.000 g, and the shop returns 2.000 g. Total: 0. The bill says the
+   shop owes **4.000 g**. Correct: **0.000 g**.
+2. The shop owes 3.000 g on bill A, the customer owes 2.000 g on bill B. Record 1.000 g on bill B: the
+   total goes up by 1.000 g while bill B goes down by 1.000 g.
+
+**The fix:** the chosen bill decides the direction, and bill and total always move together.
+
+## 8. The shop can return more gold than it owes
+1. The shop owes 1.000 g. Record 5.000 g as returned.
+2. The total stops at 0, but the bill shows the customer owing **4.000 g**.
+
+**The fix:** v2 refuses the entry and says how much the shop owes on the bill.
+
+## 9. The given weight can be out of date in the Receiving form
+Found in a real test entry: touch 20, fineness 92 was saved with 10.81 g, the weight for touch 10.
+Correct: 21.63 g. Once the weight counts as "manually edited", changing the touch or the fineness no
+longer recalculates it. Editing a queued item also switches that on.
+
+**The fix:** changing touch, fineness, type or purity always recalculates the weight.
+
+## 10. An overpaid bill shows a different due on every screen
+1. A bill has a due of 1.190 g. Record 1.000 g, then 20.000 g. Correct: the shop owes **19.810 g**.
+2. The Due report prints 19.810 g in red without saying who owes. Its timeline stops at
+   "0.000 g Cleared". The bill prints the original **1.190 g** as "Shop owes this amount".
+3. The printed "Total Outstanding" lets gold owed by the shop cancel gold owed by customers.
+
+**The fix:** one shared rule for all screens, always with the direction, and two separate totals.

@@ -16,7 +16,7 @@ from app import security
 from app.config import BACKEND_DIR, get_settings, to_psycopg_url
 from app.db import get_db, get_engine
 from app.main import app
-from app.models import Base, TwoFactorSession
+from app.models import Base, Customer, Employee, Model, TwoFactorSession
 
 EMAIL = "admin@example.com"
 
@@ -131,3 +131,48 @@ def admin(api, auth, local_db) -> TestClient:
     local_db.commit()
     api.headers.update(auth())
     return api
+
+
+@pytest.fixture
+def people(local_db) -> dict[str, str]:
+    rows = [
+        Customer(name="Test Customer", phone="9000000001", customer_code="1"),
+        Model(name="Chain"),
+        Employee(name="Worker", role="Polish"),
+    ]
+    local_db.add_all(rows)
+    local_db.commit()
+    return dict(zip(("customer", "model", "employee"), (row.id for row in rows), strict=True))
+
+
+@pytest.fixture
+def new_bill(admin, people):
+    """Create a bill through the API and return its item ids."""
+
+    def create(items=1, weight=10, bill_no="B-1", token_no=1, **body):
+        response = admin.post(
+            "/orders/bulk-submit",
+            json={
+                "customerId": people["customer"],
+                "tokenNo": token_no,
+                "billNo": bill_no,
+                "items": [{"weight": weight, "modelId": people["model"]} for _ in range(items)],
+            }
+            | body,
+        )
+        assert response.status_code == 200, response.json()
+        return [order["id"] for order in response.json()["orders"]]
+
+    return create
+
+
+@pytest.fixture
+def in_processing(admin, people, new_bill):
+    def create(*args, **kwargs):
+        ids = new_bill(*args, **kwargs)
+        for order_id in ids:
+            url = f"/orders/{order_id}/assign"
+            assert admin.post(url, json={"employeeId": people["employee"]}).status_code == 200
+        return ids
+
+    return create

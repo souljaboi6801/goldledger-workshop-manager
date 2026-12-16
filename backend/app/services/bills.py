@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.crud import apply_changes
 from app.models import ActivityLog, Customer, DuePayment, Order
 from app.schemas.orders import DeletedOrder
-from app.services.due import NOISE, live_due
+from app.services.due import NOISE, SETTLED, live_due
 from app.services.weight_calc import to_decimal
 
 DONE = ("completed", "delivered")
@@ -212,48 +212,133 @@ def add_weight(db: Session, order_id: str, amount: float, note: str) -> WeightAd
     return result
 
 
+def _fixed_balance(primary: Order) -> Decimal:
+    """The bill's due when it was finished. Linked payments count from here (see live_due)."""
+    stored = primary.original_balance
+    return to_decimal(primary.order_balance if stored is None else stored)
+
+
 def _record_added_gold(
     db: Session, primary: Order, customer: Customer, old_due: float, grams: Decimal, note: str
 ) -> None:
-    """Lower the due of a finished bill by the added gold and keep a payment record.
-
-    A payment linked to a bill always moves its due towards zero. That is right when the
-    customer owed gold, but when the shop owes, added gold moves the due away from zero. Then
-    the bill's balance itself is lowered, and the payment record is not linked to the bill.
-    """
+    """Lower the due of a finished bill by the added gold and keep a payment record."""
     reason = "dded after completion via Edit Orders"
     new_due = customer.total_due
-    stored = primary.original_balance
-    anchor = to_decimal(primary.order_balance if stored is None else stored)
-    customer_owed = anchor > 0
-    if not customer_owed:
+    returned = primary.gold_returned_immediately
+    balance = _fixed_balance(primary)
+    handed_back = -balance
+    # A linked payment moves the due towards zero. If the shop owes, added gold moves it
+    # away from zero, so the balance itself is lowered and the record is not linked.
+    linked = balance > 0
+    if not linked:
         primary.order_balance = float(to_decimal(primary.order_balance) - grams)
-        primary.original_balance = float(anchor - grams)
+        primary.original_balance = float(balance - grams)
         reason += f" (Bill {primary.bill_no})"
-        if primary.gold_returned_immediately:
-            # "Returned" means due 0, which is no longer true. The gold handed back then
-            # becomes a normal payment, so only the new gold is still owed.
-            primary.gold_returned_immediately = False
-            db.add(
-                DuePayment(
-                    customer_id=customer.id,
-                    related_order_id=primary.id,
-                    previous_due=float(to_decimal(new_due) + anchor),
-                    amount_paid=float(-anchor),
-                    balance_due=new_due,
-                    notes="Gold returned at delivery",
-                )
+    if returned:
+        # "Returned" means due 0, which is no longer true. The gold handed back then
+        # becomes a normal payment, so only the new gold is still owed.
+        primary.gold_returned_immediately = False
+        db.add(
+            DuePayment(
+                customer_id=customer.id,
+                related_order_id=primary.id,
+                previous_due=float(to_decimal(new_due) - handed_back),
+                amount_paid=float(handed_back),
+                balance_due=new_due,
+                notes="Gold returned at delivery",
             )
+        )
     db.add(
         DuePayment(
             customer_id=customer.id,
-            related_order_id=primary.id if customer_owed else None,
+            related_order_id=primary.id if linked else None,
             previous_due=old_due,
             amount_paid=float(grams),
             balance_due=new_due,
             notes=f"{note} (a{reason})" if note else f"A{reason}",
         )
     )
+
+
+def _check_return(grams: Decimal, owed_on_bill: Decimal, owed_in_total: Decimal) -> None:
+    """The shop cannot hand back more than it owes: on the bill, nor to the customer in total.
+
+    If the customer owes in total, only the bill counts. The form has the same check
+    (checkPayment in frontend/lib/order-due.ts).
+    """
+    limit, where = owed_on_bill, " on this bill"
+    if SETTLED <= owed_in_total <= owed_on_bill:
+        limit, where = owed_in_total, ""
+    if grams > limit + NOISE:
+        raise HTTPException(400, f"You can't return more than {limit:.3f} g{where}")
+
+
+def record_payment(
+    db: Session,
+    *,
+    customer_id: str,
+    order_id: str,
+    amount: float,
+    notes: str,
+    gold_returned: bool | None = None,
+) -> tuple[DuePayment, Customer]:
+    """Gold paid by the customer, or handed back by the shop, for one finished bill.
+
+    The bill decides which: if the customer owes on it, gold comes in and the due goes down.
+    If the shop owes, gold goes out and the due goes up. The bill and the customer's total
+    always change by the same amount. `gold_returned` is what the screen showed, if known.
+    """
+    rows = lock_bill(db, order_id)
+    primary = primary_row(rows)
+    if primary.customer_id != customer_id:
+        raise HTTPException(400, "This bill belongs to another customer")
+    if not is_done(rows):
+        raise HTTPException(409, "This bill is not finished yet, so it has no due")
+    due = live_due(primary)
+    if abs(due) < SETTLED:
+        raise HTTPException(409, "This bill has no due left. Reload and try again.")
+    shop_owes = due < 0
+    if gold_returned is not None and gold_returned != shop_owes:
+        raise HTTPException(409, "The due of this bill has changed. Reload and try again.")
+    grams = to_decimal(amount)
+    customer = lock_customer(db, customer_id)
+    if shop_owes:
+        _check_return(grams, -due, -to_decimal(customer.total_due))
+    change = grams if shop_owes else -grams
+    previous = customer.total_due
+    # 9 decimals: far finer than a weight, and it drops float noise such as 1e-15.
+    customer.total_due = float(round(to_decimal(previous) + change, 9))
+    # live_due subtracts payments if the customer owed at first, and adds them if the shop did.
+    # After an overpayment the shop returns gold on a bill the customer owed on at first: that
+    # is stored as a negative payment, so the bill's own history still adds up.
+    signed = -change if _fixed_balance(primary) > 0 else change
+    if shop_owes and not notes:
+        notes = "Gold returned to customer by shop"
+    payment = DuePayment(
+        customer_id=customer_id,
+        related_order_id=primary.id,
+        previous_due=previous,
+        amount_paid=float(signed),
+        balance_due=customer.total_due,
+        notes=notes or None,
+    )
+    db.add(payment)
+    if shop_owes:
+        db.add(
+            ActivityLog(
+                action="gold_returned",
+                entity_type="customer",
+                entity_id=customer_id,
+                description=f"Shop returned {amount:.3f}g to {customer.name}",
+                metadata_={
+                    "previousDue": previous,
+                    "amountReturned": amount,
+                    "balanceDue": customer.total_due,
+                    "relatedOrderId": primary.id,
+                },
+            )
+        )
+    return payment, customer
 
 
 def delete_order(db: Session, order_id: str) -> tuple[float, float]:

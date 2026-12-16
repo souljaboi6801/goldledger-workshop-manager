@@ -36,7 +36,7 @@ The real shop is private, and none of its data is used here.
 | Customers, models, employees, gold rates, expenses | Done |
 | Orders: receiving → processing → completed → delivered | Done |
 | Bills with several items, printing | Done |
-| Gold dues, payments, reports, dashboard | Planned for v2.0 |
+| Gold dues, payments, reports, dashboard | Done |
 | WhatsApp messages in Tanglish, live gold rates | Planned for v2.0 |
 | AI assistant by chat and voice, morning report | Planned for v2.1 |
 | New design for every screen | Planned for v2.2 |

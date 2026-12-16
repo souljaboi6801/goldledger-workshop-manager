@@ -13,7 +13,9 @@ import { DecimalInput } from "@/components/ui/decimal-input";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 import { WhatsAppPreviewDialog } from "@/components/whatsapp-preview-dialog";
 import { useDueFormStore } from "@/lib/stores/due-form-store";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, readError } from "@/lib/api";
+import { checkPayment, describeDue, getOrderCurrentDue } from "@/lib/order-due";
+import type { BillOrder } from "@/components/order-bill";
 
 interface Customer { id: string; name: string; phone: string; city: string | null; totalDue: number; lastWhatsAppAlertAt?: string | null; }
 
@@ -29,7 +31,7 @@ function alertedRecently(date?: string | null): boolean {
   return !!date && (Date.now() - new Date(date).getTime()) / 3600000 < 24;
 }
 interface DuePayment { id: string; paidAt: string; previousDue: number; amountPaid: number; balanceDue: number; notes: string | null; }
-interface CustDueOrder { id: string; tokenNo: number; billNo: string; status: string; orderBalance: number; duePayments?: { amountPaid: number }[]; }
+type CustDueOrder = BillOrder & { id: string; orderBalance: number };
 
 const lbl: React.CSSProperties = {
   display: "block", fontSize: "12px", fontWeight: 500,
@@ -64,10 +66,10 @@ function inputBlur(e: React.FocusEvent<HTMLInputElement>) {
 
 /* ─── Due field: white input box, colored number text + direction badge ─── */
 function DueBox({ value, selected = true }: { value: number; selected?: boolean }) {
-  const pos = value > 0, neg = value < 0;
-  const textColor = !selected ? "#94a3b8" : pos ? "#dc2626" : neg ? "#2563aa" : "#16a34a";
-  const badgeBg = pos ? "#991b1b" : neg ? "#1e40af" : "#16a34a";
-  const badge = pos ? "⚠ Customer owes shop" : neg ? "↩ Shop owes customer" : "✓ Cleared";
+  const { grams, side, color } = describeDue(value);
+  const textColor = selected ? color : "#94a3b8";
+  const badgeBg = { customer: "#991b1b", shop: "#1e40af", clear: "#16a34a" }[side];
+  const badge = { customer: "⚠ Customer owes shop", shop: "↩ Shop owes customer", clear: "✓ Cleared" }[side];
   return (
     <div>
       <div style={{
@@ -75,7 +77,7 @@ function DueBox({ value, selected = true }: { value: number; selected?: boolean 
         padding: "10px 14px", fontSize: "15px", fontWeight: 700, width: "100%",
         color: textColor,
       }}>
-        {Math.abs(value).toFixed(3)}
+        {grams}
       </div>
       <span style={{
         display: "inline-block", marginTop: "6px", background: badgeBg, color: "#ffffff",
@@ -88,14 +90,15 @@ function DueBox({ value, selected = true }: { value: number; selected?: boolean 
 }
 
 /* ─── FIX 3: colored pill for payment-history cells ────────────────── */
-function HistPill({ value, paid = false }: { value: number; paid?: boolean }) {
-  const bg = paid ? "#16a34a" : value > 0 ? "#dc2626" : value < 0 ? "#2563aa" : "#16a34a";
+function HistPill({ value, paid = false, returned = false }: { value: number; paid?: boolean; returned?: boolean }) {
+  const { grams, label, color } = describeDue(value);
+  const bg = paid ? "#16a34a" : color;
   return (
     <span style={{
       color: "#ffffff", background: bg, borderRadius: "4px",
-      padding: "2px 8px", fontWeight: 700,
+      padding: "2px 8px", fontWeight: 700, whiteSpace: "nowrap",
     }}>
-      {Math.abs(value).toFixed(3)}
+      {paid ? `${grams}${returned ? " returned" : ""}` : `${grams} ${label}`}
     </span>
   );
 }
@@ -120,7 +123,18 @@ export function DueTab() {
 
   // FIX 2: dropdown manages BOTH directions (customer owes shop, or shop owes customer);
   // the red summary card still reflects only customers who owe the shop.
-  const dueCustomers = allCustomers.filter(c => c.totalDue !== 0);
+  // Also a customer whose bills cancel out to 0 in total: those bills are still open.
+  const { data: pendingBills = [] } = useQuery({
+    queryKey: ["reports-due-grouped", "pending"],
+    queryFn: async () => {
+      const res = await apiFetch("/reports/due?filter=pending");
+      return ((await res.json()).data ?? []) as { order: { customerId: string } }[];
+    },
+  });
+  const withOpenBills = new Set(pendingBills.map((b) => b.order.customerId));
+  const dueCustomers = allCustomers.filter(
+    c => describeDue(c.totalDue).side !== "clear" || withOpenBills.has(c.id)
+  );
   const oweCustomers = allCustomers.filter(c => c.totalDue > 0);
   const oweTotal  = oweCustomers.reduce((s, c) => s + c.totalDue, 0);
 
@@ -141,12 +155,6 @@ export function DueTab() {
 
   const selectedCustomer = allCustomers.find(c => c.id === customerId);
   const currentDue  = selectedCustomer?.totalDue ?? 0;
-  // Negative due means the SHOP owes the customer — the form switches to a
-  // "gold returned" mode where the entered grams REDUCE that negative due (toward 0).
-  const shopOwes    = !!customerId && currentDue < -0.0005;
-  const balanceDue  = shopOwes
-    ? Math.min(0, currentDue + (amountPaid || 0))   // returned gold, clamped at 0
-    : currentDue - (amountPaid || 0);
 
   // BUG 1: which specific order this payment is applied to — now MANDATORY.
   const [applyToOrderId, setApplyToOrderId] = useState("");
@@ -162,12 +170,11 @@ export function DueTab() {
     enabled: !!customerId,
   });
   const outstandingOrders = custOrders
-    .filter((o) => ["completed", "delivered"].includes(o.status) && o.orderBalance !== 0)
+    .filter((o) => ["completed", "delivered"].includes(o.status))
     .map((o) => ({
-      id: o.id, tokenNo: o.tokenNo, billNo: o.billNo,
-      remaining: o.orderBalance - (o.duePayments ?? []).reduce((s, p) => s + p.amountPaid, 0),
+      id: o.id, tokenNo: o.tokenNo, billNo: o.billNo, ...getOrderCurrentDue([o]),
     }))
-    .filter((o) => Math.abs(o.remaining) > 0.0005);
+    .filter((o) => !o.settled);
 
   // BUG 1: auto-select when exactly one outstanding order; force a choice otherwise.
   useEffect(() => {
@@ -177,13 +184,22 @@ export function DueTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customerId, custOrders]);
 
-  const canSubmit = !!customerId && !!applyToOrderId && !!amountPaid;
+  // The picked bill decides the direction (the server checks it again). If the SHOP owes on
+  // it, the form switches to "gold returned" mode. Until a bill is picked, go by the total.
+  const selectedBill = outstandingOrders.find((o) => o.id === applyToOrderId);
+  const check = checkPayment({ totalDue: currentDue, bill: selectedBill?.remaining, amount: amountPaid || 0 });
+  const shopOwes = !!customerId && check.returning;
+
+  // Why UPDATE is off. Shown under the button, so it is never a riddle.
+  const blocked = !customerId ? "Select a customer"
+    : check.problem ?? (!selectedBill ? "Select the order this applies to" : !amountPaid ? "Enter the amount" : null);
+  const canSubmit = !blocked;
 
   const { data: paymentHistory = [], isLoading: histLoading } = useQuery({
     queryKey: ["due-payments", customerId],
     queryFn: async () => {
       if (!customerId) return [];
-      const res = await fetch(`/api/due/payment?customerId=${customerId}`);
+      const res = await apiFetch(`/due/payment?customerId=${customerId}`);
       return ((await res.json()).data ?? []) as DuePayment[];
     },
     enabled: !!customerId,
@@ -191,13 +207,12 @@ export function DueTab() {
 
   const paymentMutation = useMutation({
     mutationFn: async (data: FormValues) => {
-      const res = await fetch("/api/due/payment", {
+      const res = await apiFetch("/due/payment", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...data, relatedOrderId: applyToOrderId || null, goldReturned: shopOwes }),
       });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
-      return (await res.json()) as { newTotalDue: number; whatsapp?: "sent" | "failed" | "skipped"; customerName?: string };
+      if (!res.ok) throw new Error(await readError(res));
+      return (await res.json()) as { newTotalDue: number; whatsapp?: "sent" | "failed" | "skipped" | "none"; customerName?: string };
     },
     onSuccess: async (res) => {
       // FIX 3: aggressively refresh so Current Due / Balance Due / history
@@ -221,7 +236,10 @@ export function DueTab() {
       if (res?.whatsapp === "sent") toast.success(`✓ Payment recorded — WhatsApp confirmation sent to ${who}`);
       else if (res?.whatsapp === "failed") toast.success(`Payment recorded — WhatsApp message could not be sent`);
       else if (res?.whatsapp === "skipped") toast.success(`Payment recorded (no phone on file — no WhatsApp sent)`);
-      else toast.success(`Payment recorded. New balance: ${(res?.newTotalDue ?? 0).toFixed(3)}`);
+      else {
+        const { label, grams } = describeDue(res?.newTotalDue ?? 0);
+        toast.success(`Payment recorded. New total: ${label} ${grams}g`);
+      }
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -325,7 +343,7 @@ export function DueTab() {
                 padding: "10px 14px", borderRadius: "6px", fontSize: "12px", marginBottom: "14px",
                 lineHeight: 1.5,
               }}>
-                ℹ Shop owes this customer {Math.abs(currentDue).toFixed(3)}g. Use this form to record gold returned to them.
+                ℹ Shop owes this customer {describeDue(selectedBill?.remaining ?? currentDue).grams}g{selectedBill ? ` on Bill ${selectedBill.billNo}` : ""}. Use this form to record gold returned to them.
               </div>
             )}
             <Form {...form}>
@@ -339,10 +357,12 @@ export function DueTab() {
                         options={dueCustomers.map(c => ({
                           value: c.id,
                           label: `${c.name}${c.city ? ` — ${c.city}` : ""}`,
-                          rightLabel: c.totalDue > 0
-                            ? `↑ ${c.totalDue.toFixed(3)}g owed to shop`
-                            : `↓ ${Math.abs(c.totalDue).toFixed(3)}g due from shop`,
-                          rightColor: c.totalDue > 0 ? "#dc2626" : "#2563aa",
+                          rightLabel: {
+                            customer: `↑ ${describeDue(c.totalDue).grams}g owed to shop`,
+                            shop: `↓ ${describeDue(c.totalDue).grams}g due from shop`,
+                            clear: "0.000g in total, open bills",
+                          }[describeDue(c.totalDue).side],
+                          rightColor: describeDue(c.totalDue).color,
                         }))}
                         value={field.value}
                         onValueChange={field.onChange}
@@ -362,7 +382,7 @@ export function DueTab() {
                 </div>
 
                 <div>
-                  <label style={lbl}>Current Due</label>
+                  <label style={lbl}>Current Due (all bills)</label>
                   <DueBox value={currentDue} selected={!!customerId} />
                   {customerId && currentDue > 0 && (
                     <button
@@ -396,6 +416,14 @@ export function DueTab() {
                         value={field.value}
                         onChange={(n) => field.onChange(n)} />
                     </FormControl>
+                    {check.problem && (
+                      <p role="alert" style={{ color: "#dc2626", fontSize: "12px", fontWeight: 600, margin: "4px 0 0" }}>
+                        {check.problem}
+                      </p>
+                    )}
+                    {check.warning && (
+                      <p style={{ color: "#b45309", fontSize: "12px", margin: "4px 0 0" }}>⚠ {check.warning}</p>
+                    )}
                   </FormItem>
                 )} />
 
@@ -417,7 +445,7 @@ export function DueTab() {
                         <option value="">— Select an order —</option>
                         {outstandingOrders.map((o) => (
                           <option key={o.id} value={o.id}>
-                            Token #{o.tokenNo} — Bill {o.billNo} (Balance: {o.remaining.toFixed(3)}g)
+                            Token #{o.tokenNo} — Bill {o.billNo} ({describeDue(o.remaining).label} {describeDue(o.remaining).grams}g)
                           </option>
                         ))}
                       </select>
@@ -431,8 +459,10 @@ export function DueTab() {
                 )}
 
                 <div>
-                  <label style={lbl}>Balance Due</label>
-                  <DueBox value={balanceDue} selected={!!customerId} />
+                  <label style={lbl}>Balance Due (all bills)</label>
+                  {check.problem
+                    ? <p style={{ fontSize: "12px", color: "#94a3b8", margin: "2px 0 0" }}>—</p>
+                    : <DueBox value={check.newDue} selected={!!customerId} />}
                 </div>
 
                 <FormField control={form.control} name="notes" render={({ field }) => (
@@ -483,6 +513,9 @@ export function DueTab() {
                     <RotateCcw size={13} /> CLEAR
                   </button>
                 </div>
+                {customerId && blocked && !check.problem && (
+                  <p style={{ fontSize: "12px", color: "#94a3b8", margin: 0 }}>{blocked}</p>
+                )}
               </div>
             </Form>
           </div>
@@ -503,7 +536,7 @@ export function DueTab() {
               color: "#2d6a9f", fontSize: "12px", fontWeight: 700,
               letterSpacing: "0.08em",
             }}>
-              PAYMENT HISTORY {selectedCustomer ? `— ${selectedCustomer.name}` : ""}
+              PAYMENT HISTORY {selectedCustomer ? `— ${selectedCustomer.name} (total of all bills)` : ""}
             </span>
           </div>
           <div style={{ flex: 1, overflowY: "auto" }}>
@@ -549,7 +582,7 @@ export function DueTab() {
                         {format(new Date(p.paidAt), "dd/MM/yy HH:mm")}
                       </td>
                       <td style={{ padding: "0 12px" }}><HistPill value={p.previousDue} /></td>
-                      <td style={{ padding: "0 12px" }}><HistPill value={p.amountPaid} paid /></td>
+                      <td style={{ padding: "0 12px" }}><HistPill value={p.amountPaid} paid returned={p.balanceDue > p.previousDue} /></td>
                       <td style={{ padding: "0 12px" }}><HistPill value={p.balanceDue} /></td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{p.notes ?? "—"}</td>
                     </tr>

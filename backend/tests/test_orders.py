@@ -5,56 +5,11 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import ActivityLog, Customer, DuePayment, Employee, Model, Order
+from app.models import ActivityLog, Customer, DuePayment, Order
 from app.services import bills
 from tests.test_customers import CUSTOMER_KEYS, ORDER_KEYS
 
 FULL_KEYS = ORDER_KEYS | {"customer", "model", "employee"}
-
-
-@pytest.fixture
-def people(local_db) -> dict[str, str]:
-    rows = [
-        Customer(name="Test Customer", phone="9000000001", customer_code="1"),
-        Model(name="Chain"),
-        Employee(name="Worker", role="Polish"),
-    ]
-    local_db.add_all(rows)
-    local_db.commit()
-    return dict(zip(("customer", "model", "employee"), (row.id for row in rows), strict=True))
-
-
-@pytest.fixture
-def new_bill(admin, people):
-    """Create a bill through the API and return its item ids."""
-
-    def create(items=1, weight=10, bill_no="B-1", token_no=1, **body):
-        response = admin.post(
-            "/orders/bulk-submit",
-            json={
-                "customerId": people["customer"],
-                "tokenNo": token_no,
-                "billNo": bill_no,
-                "items": [{"weight": weight, "modelId": people["model"]} for _ in range(items)],
-            }
-            | body,
-        )
-        assert response.status_code == 200, response.json()
-        return [order["id"] for order in response.json()["orders"]]
-
-    return create
-
-
-@pytest.fixture
-def in_processing(admin, people, new_bill):
-    def create(*args, **kwargs):
-        ids = new_bill(*args, **kwargs)
-        for order_id in ids:
-            url = f"/orders/{order_id}/assign"
-            assert admin.post(url, json={"employeeId": people["employee"]}).status_code == 200
-        return ids
-
-    return create
 
 
 def finish(admin, ids, weight=12.5, wastage=0.5, **body):

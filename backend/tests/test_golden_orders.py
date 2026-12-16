@@ -1,8 +1,8 @@
 """Golden test: whole order flows must end with the same numbers as the v1 app.
 
-fixtures/order_flows.json was recorded by running v1's own API routes on a local Postgres
-with generated data. "bug" marks flows where v1 is wrong (docs/known-issues-v1.md); for
-those, CORRECT holds the right result.
+fixtures/order_flows.json and due_flows.json were recorded by running v1's own API routes
+on a local Postgres with generated data. "bug" marks flows where v1 is wrong
+(docs/known-issues-v1.md); for those, CORRECT holds the right result.
 """
 
 import json
@@ -10,13 +10,17 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
 
 from app.models import ActivityLog, Customer, DuePayment, Employee, Model, Order
 from app.schemas.orders import DuePaymentOut, OrderOut
+from app.services.bills import DONE
 from app.services.due import live_due
 
-FLOWS = json.loads(
-    (Path(__file__).parent / "fixtures" / "order_flows.json").read_text(encoding="utf-8")
+FIXTURES = Path(__file__).parent / "fixtures"
+FLOWS, DUE_FLOWS = (
+    json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+    for name in ("order_flows.json", "due_flows.json")
 )
 
 # flow: (customer's due, due shown on the bill)
@@ -58,7 +62,7 @@ def run(admin, local_db, flow) -> dict:
         assert response.status_code < 400, (path, response.json())
         answer = response.json()
         if "orders" in answer:
-            ids = [order["id"] for order in answer["orders"]]
+            ids += [order["id"] for order in answer["orders"]]
             names |= {str(i): order_id for i, order_id in enumerate(ids)}
         answers.append(answer)
 
@@ -69,6 +73,7 @@ def run(admin, local_db, flow) -> dict:
         "answers": answers,
         "totalDue": local_db.get(Customer, customer.id).total_due,
         "billDue": float(live_due(orders[0])) if orders else None,
+        "rowDues": [float(live_due(order)) for order in orders],
         "items": {
             str(ids.index(order.id)): OrderOut.model_validate(order).model_dump(by_alias=True)
             for order in orders
@@ -126,3 +131,46 @@ def test_flow_ends_like_v1(admin, local_db, flow):
 
 def test_every_known_bug_is_recorded():
     assert {flow["name"] for flow in FLOWS if flow["bug"]} == set(CORRECT)
+
+
+# v1 took the direction of a payment from the customer's total. Now the bill decides.
+# flow: (customer's due, due of each order row)
+CORRECT_PAYMENTS = {
+    "overpaid, then the shop returns the rest": (0, [0]),
+    "return booked on the bill the customer owes": (-2, [-3, 1]),
+    "payment booked on the bill the shop owes": (5, [0, 5]),
+}
+
+
+@pytest.mark.parametrize("flow", DUE_FLOWS, ids=lambda flow: flow["name"])
+def test_payment_flow_ends_like_v1(admin, local_db, flow):
+    result, v1 = run(admin, local_db, flow), flow["v1"]
+    if flow["bug"]:
+        total, dues = CORRECT_PAYMENTS[flow["name"]]
+        assert result["totalDue"] == pytest.approx(total)
+        assert result["rowDues"] == pytest.approx(dues)
+        assert flow["startDue"] + sum(dues) == total, "bills and total must agree"
+        return
+    # The report is compared in test_reports.py: v1's was wrong when the shop owed.
+    assert_same(result, {key: value for key, value in v1.items() if key != "report"})
+
+
+def test_every_payment_bug_is_recorded():
+    assert {flow["name"] for flow in DUE_FLOWS if flow["bug"]} == set(CORRECT_PAYMENTS)
+
+
+@pytest.mark.db
+def test_every_customers_due_equals_their_bills(db_conn):
+    """On the demo data: the stored total is the sum of the dues Python works out."""
+    with Session(db_conn) as db:
+        customers = db.scalars(
+            select(Customer).options(selectinload(Customer.orders).selectinload(Order.due_payments))
+        ).all()
+        assert customers, "no customers found: seed the demo data first"
+        wrong = {
+            customer.id: customer.total_due
+            for customer in customers
+            if float(sum(live_due(o) for o in customer.orders if o.status in DONE))
+            != pytest.approx(customer.total_due, abs=1e-6)
+        }
+        assert wrong == {}

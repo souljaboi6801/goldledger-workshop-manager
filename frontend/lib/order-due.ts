@@ -1,5 +1,22 @@
 import type { BillOrder } from "@/components/order-bill";
 
+/** Settled when the due is under 0.001 g. The tiny allowance is for float noise in 0.001. */
+const isSettled = (due: number) => Math.abs(due) < 0.001 - 1e-9;
+
+export type DueSide = "customer" | "shop" | "clear";
+
+/**
+ * How a due is shown, everywhere: grams without a sign, plus who owes. Never show the grams
+ * alone: without the direction, "19.810g" reads as the opposite half of the time.
+ */
+export function describeDue(due: number): { grams: string; side: DueSide; label: string; color: string } {
+  if (isSettled(due)) return { grams: "0.000", side: "clear", label: "Cleared", color: "#16a34a" };
+  const grams = Math.abs(due).toFixed(3);
+  return due > 0
+    ? { grams, side: "customer", label: "Customer owes", color: "#dc2626" }
+    : { grams, side: "shop", label: "Shop owes", color: "#2563aa" };
+}
+
 /**
  * This order/bill-group's OWN current due, using the SAME settlement logic as the
  * bill's "Current Due" field: read the primary (lowest-id) row's orderBalance, then
@@ -18,7 +35,7 @@ export function getOrderCurrentDue(items: BillOrder[]): { remaining: number; set
   const totalPaid = (p.duePayments ?? []).reduce((s, x) => s + x.amountPaid, 0);
   const returned = !!p.goldReturnedImmediately;
   const remaining = returned ? 0 : raw - (raw > 0 ? totalPaid : -totalPaid);
-  const settled = returned || Math.abs(remaining) < 0.001;
+  const settled = returned || isSettled(remaining);
   return { remaining, settled, returned };
 }
 
@@ -45,4 +62,62 @@ export function customerDueSummary(totalDue?: number | null): string {
   if (totalDue > 0.0005) return `↑ ${totalDue.toFixed(3)}g`;
   if (totalDue < -0.0005) return `↓ ${Math.abs(totalDue).toFixed(3)}g`;
   return "✓ Clear";
+}
+
+/** A bill's current due, ready to show. */
+export function billDue(items: BillOrder[]) {
+  return describeDue(getOrderCurrentDue(items).remaining);
+}
+
+/**
+ * The due of ONE bill after each of its payments (`order` is the primary row). It can pass
+ * zero: a customer who brings too much gold is then owed the rest by the shop.
+ */
+export function dueTimeline(order: BillOrder) {
+  const original = order.originalBalance ?? order.orderBalance ?? 0;
+  const payments = [...(order.duePayments ?? [])].sort(
+    (a, b) => new Date(a.paidAt).getTime() - new Date(b.paidAt).getTime()
+  );
+  let due = original;
+  const steps = payments.map((p) => {
+    const change = original > 0 ? -p.amountPaid : p.amountPaid;
+    due += change;
+    // byShop: the shop handed gold back. Otherwise the customer brought it. A return on an
+    // overpaid bill is stored as a negative payment.
+    return { paidAt: p.paidAt, amountPaid: Math.abs(p.amountPaid), due, byShop: change > 0 };
+  });
+  return { original, steps, returnedAtDelivery: !!order.goldReturnedImmediately };
+}
+
+/**
+ * Checks the payment form. `bill` is the due of the picked bill, if one is picked.
+ * The same limit is enforced by the server (record_payment in services/bills.py).
+ */
+export function checkPayment({ totalDue, bill, amount }: { totalDue: number; bill?: number; amount: number }): {
+  returning: boolean; newDue: number; problem: string | null; warning: string | null;
+} {
+  const owed = bill ?? totalDue;
+  if (owed >= 0 || isSettled(owed)) {
+    const extra = bill === undefined ? 0 : amount - bill;
+    return {
+      returning: false,
+      newDue: totalDue - amount,
+      problem: null,
+      warning: extra > 0.0005
+        ? `${extra.toFixed(3)} g more than the customer owes on this bill. The shop will owe it back.`
+        : null,
+    };
+  }
+  let limit = -owed;
+  let where = bill === undefined ? "" : " on this bill";
+  if (totalDue < 0 && !isSettled(totalDue) && -totalDue <= limit) {
+    limit = -totalDue;
+    where = "";
+  }
+  return {
+    returning: true,
+    newDue: totalDue + amount,
+    problem: amount > limit + 0.0005 ? `You can't return more than ${limit.toFixed(3)} g${where}` : null,
+    warning: null,
+  };
 }

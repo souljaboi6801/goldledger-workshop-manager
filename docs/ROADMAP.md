@@ -9,7 +9,7 @@ steps. Items are ticked when they are finished.
 - [x] Database closed to everyone except the backend
 - [x] Customers, jewellery models, employees, gold rates and expenses
 - [x] Orders from receiving to delivery, including bills with several items
-- [ ] Gold dues, payments, reports and dashboard
+- [x] Gold dues, payments, reports and dashboard
 - [ ] WhatsApp messages and live gold rates
 - [ ] Live demo: one click, no sign-up, with fictional data that resets every night
 

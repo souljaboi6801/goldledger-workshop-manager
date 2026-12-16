@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { WhatsAppPreviewDialog } from "@/components/whatsapp-preview-dialog";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
+import { apiFetch } from "@/lib/api";
 
 interface NewOrder {
   id: string; tokenNo: number; recDate: string; weight: number;
@@ -92,7 +93,7 @@ export default function DashboardPage() {
   const { data: ordersData, isLoading: ordersLoading } = useQuery({
     queryKey: ["orders-recent"],
     queryFn: async () => {
-      const res = await fetch("/api/orders");
+      const res = await apiFetch("/orders");
       const json = await res.json();
       return (json.data as NewOrder[]).slice(0, 10);
     },
@@ -101,7 +102,7 @@ export default function DashboardPage() {
   const { data: customersData, isLoading: customersLoading } = useQuery({
     queryKey: ["customers-count"],
     queryFn: async () => {
-      const res = await fetch("/api/customers?pageSize=1");
+      const res = await apiFetch("/customers?pageSize=1");
       return (await res.json()).total as number;
     },
   });
@@ -109,7 +110,7 @@ export default function DashboardPage() {
   const { data: allCustomers } = useQuery({
     queryKey: ["customers-all"],
     queryFn: async () => {
-      const res = await fetch("/api/customers?pageSize=500");
+      const res = await apiFetch("/customers?pageSize=500");
       return (await res.json()).data as Customer[];
     },
   });
@@ -124,7 +125,7 @@ export default function DashboardPage() {
   const { data: pendingCount } = useQuery({
     queryKey: ["orders-pending-count"],
     queryFn: async () => {
-      const res = await fetch("/api/orders?status=pending");
+      const res = await apiFetch("/orders?status=pending");
       return ((await res.json()).data as NewOrder[]).length;
     },
   });
@@ -132,7 +133,7 @@ export default function DashboardPage() {
   const { data: ratesData } = useQuery({
     queryKey: ["gold-rates"],
     queryFn: async () => {
-      const res = await fetch("/api/rates");
+      const res = await apiFetch("/rates");
       return (await res.json()).data as { karat: string; ratePerGram: number; updatedAt: string }[];
     },
   });
@@ -140,7 +141,7 @@ export default function DashboardPage() {
   const { data: dueTrend } = useQuery({
     queryKey: ["dashboard-due-trend"],
     queryFn: async () => {
-      const res = await fetch(`/api/dashboard/due-trend?year=${new Date().getFullYear()}`);
+      const res = await apiFetch(`/dashboard/due-trend?year=${new Date().getFullYear()}`);
       return (await res.json()) as {
         data: { month: string; customersOwe: number; shopOwes: number }[];
         totalCustomersOwe: number;

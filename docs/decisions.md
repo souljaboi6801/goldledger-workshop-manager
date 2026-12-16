@@ -195,3 +195,39 @@ decision changes, add a new entry that says which one it replaces.
 - **Why:** a linked payment always moves a due towards zero, which is wrong when the shop owes. The
   due formula stays as it is, and the printed bill adds up (gold used minus gold given).
 - **Trade-offs:** the added gold shows in the customer's payments, not in that bill's own history.
+
+## 21. The bill decides the direction of a payment
+- **Date:** 2026-12-16
+- **Decision:** If the customer owes on the chosen bill, a payment is gold coming in. If the shop owes,
+  it is gold going out: never more than the shop owes on the bill, nor more than it owes the
+  customer in total (if it owes them in total). The bill and the total change together.
+- **Options considered:** v1's rule (the customer's total decides); the chosen bill decides.
+- **Why:** v1's rule could leave a customer's total and their bills disagreeing.
+- **Trade-offs:** a customer with dues both ways settles each bill separately. Gold returned on an
+  overpaid bill is stored as a negative payment, so that the bill's own history adds up.
+
+## 22. One due rule for the bill, the reports and the dashboard
+- **Date:** 2026-12-16
+- **Decision:** Every due comes from `live_due` in Python. A test checks on the demo data that each
+  customer's stored total equals the sum of their bills.
+- **Options considered:** copy each v1 report as it was; use one rule.
+- **Why:** v1 had three versions of the calculation, and two were wrong when the shop owed gold.
+- **Trade-offs:** 12 bills of the demo data show a different, correct balance in the Due report.
+
+## 23. A due is always shown with its direction, from one place
+- **Date:** 2026-12-16
+- **Decision:** Every screen uses `frontend/lib/order-due.ts` for a bill's due, its history and the
+  payment form, and shows who owes next to the grams. After any save, all screens load fresh data.
+- **Options considered:** fix each screen; one shared rule.
+- **Why:** the Due report, the bill and the Due tab each had their own version. For an overpaid bill
+  they showed three different answers from the same, correct data.
+- **Trade-offs:** after a save the open screen loads its data again. The tests need Node.js to run
+  the screen rules on real API answers (`backend/tests/test_due_screens.py`).
+
+## 24. New measurements always recalculate the given weight
+- **Date:** 2026-12-16
+- **Decision:** In the Receiving form, changing touch, fineness, type or purity recalculates the
+  weight, also if a weight was typed before. A weight typed afterwards is kept.
+- **Options considered:** keep v1's behaviour; always recalculate; lock the weight field.
+- **Why:** v1 could save the weight of an old touch, which makes the due of the bill wrong.
+- **Trade-offs:** whoever types a weight must do it after the measurements. Edit Orders is unchanged.

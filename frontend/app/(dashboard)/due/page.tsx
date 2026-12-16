@@ -12,6 +12,7 @@ import { DataTable } from "@/components/data-table";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Order } from "@/types";
+import { apiFetch } from "@/lib/api";
 
 type DueEntry = {
   customerId: string;
@@ -29,7 +30,7 @@ export default function DuePage() {
   const { data: dueOrders, isLoading } = useQuery({
     queryKey: ["orders-due"],
     queryFn: async () => {
-      const res = await fetch("/api/orders?status=due&pageSize=500");
+      const res = await apiFetch("/orders?status=due&pageSize=500");
       return (await res.json()).data as Order[];
     },
   });

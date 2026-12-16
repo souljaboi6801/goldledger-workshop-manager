@@ -9,7 +9,8 @@ import {
   IndianRupee, Inbox, Clock, Cog, CheckCircle, CalendarDays,
 } from "lucide-react";
 import { groupOrdersByBill } from "@/lib/group-orders-by-bill";
-import { getOrderCurrentDue } from "@/lib/order-due";
+import { describeDue, dueTimeline, getOrderCurrentDue } from "@/lib/order-due";
+import { apiFetch } from "@/lib/api";
 import { CustomerOrdersPrintSection, EmployeeOrdersPrintSection } from "@/components/customer-orders-print";
 import { PrintOrderTable, PRINT_COLUMNS, type PrintCol } from "@/components/print-order-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -288,7 +289,7 @@ function StatusReportTab({ status, emptyText, tabName }: { status: string; empty
   const { data = [], isLoading } = useQuery({
     queryKey: ["reports-status", status],
     queryFn: async () => {
-      const res = await fetch(`/api/reports?status=${status}`);
+      const res = await apiFetch(`/reports?status=${status}`);
       if (!res.ok) return [] as ReportRow[];
       return ((await res.json()).data ?? []) as ReportRow[];
     },
@@ -313,7 +314,7 @@ function ReceivingPendingReport() {
   const { data = [], isLoading } = useQuery({
     queryKey: ["reports-receiving-pending"],
     queryFn: async () => {
-      const res = await fetch("/api/reports/receiving-pending");
+      const res = await apiFetch("/reports/receiving-pending");
       if (!res.ok) return [] as ReportRow[];
       return ((await res.json()).data ?? []) as ReportRow[];
     },
@@ -335,7 +336,7 @@ function OrdersDrillTable({ url, customer }: {
   const { data = [], isLoading } = useQuery({
     queryKey: ["drill-orders", url],
     queryFn: async () => {
-      const res = await fetch(url);
+      const res = await apiFetch(url);
       if (!res.ok) throw new Error("Failed to load orders");
       const json = await res.json();
       return (Array.isArray(json) ? json : json.data ?? []) as ReportRow[];
@@ -386,7 +387,7 @@ function EmployeeOrdersTable({ url, employeeName }: { url: string; employeeName?
   const { data = [], isLoading } = useQuery({
     queryKey: ["emp-drill-orders", url],
     queryFn: async () => {
-      const res = await fetch(url);
+      const res = await apiFetch(url);
       if (!res.ok) throw new Error("Failed to load orders");
       const json = await res.json();
       return (Array.isArray(json) ? json : json.data ?? []) as ReportRow[];
@@ -492,7 +493,7 @@ function CustomersReport() {
   const { data = [], isLoading } = useQuery({
     queryKey: ["reports-top-customers"],
     queryFn: async () => {
-      const res = await fetch("/api/reports?type=top-customers");
+      const res = await apiFetch("/reports?type=top-customers");
       if (!res.ok) return [];
       return ((await res.json()).data ?? []) as CustomerRow[];
     },
@@ -519,7 +520,7 @@ function CustomersReport() {
     try {
       const results = await Promise.all(rows.map(async (c) => {
         const cid = c.customer?.id ?? c.customerId;
-        const res = await fetch(`/api/customers/${cid}/orders`);
+        const res = await apiFetch(`/customers/${cid}/orders`);
         const json = await res.json();
         const orders = (Array.isArray(json) ? json : json.data ?? []) as ReportRow[];
         return { customer: c.customer, orders };
@@ -594,7 +595,7 @@ function CustomersReport() {
                       <tr>
                         <td colSpan={5} style={{ padding: 0 }}>
                           <div style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", borderLeft: "3px solid #2d6a9f", padding: "12px 24px" }}>
-                            <OrdersDrillTable url={`/api/customers/${cid}/orders`}
+                            <OrdersDrillTable url={`/customers/${cid}/orders`}
                               customer={{ name: c.customer?.name ?? "—", customerCode: c.customer?.customerCode, phone: c.customer?.phone, totalDue: c.customer?.totalDue }} />
                           </div>
                         </td>
@@ -643,7 +644,7 @@ function EmployeesReport() {
   const { data = [], isLoading } = useQuery({
     queryKey: ["reports-employees"],
     queryFn: async () => {
-      const res = await fetch("/api/reports?type=employee");
+      const res = await apiFetch("/reports?type=employee");
       if (!res.ok) return [];
       return ((await res.json()).data ?? []) as EmployeeRow[];
     },
@@ -663,7 +664,7 @@ function EmployeesReport() {
     setPreparing(true);
     try {
       const results = await Promise.all(rows.map(async (r) => {
-        const res = await fetch(`/api/employees/${r.employee!.id}/orders`);
+        const res = await apiFetch(`/employees/${r.employee!.id}/orders`);
         const json = await res.json();
         const orders = (Array.isArray(json) ? json : json.data ?? []) as ReportRow[];
         return { name: r.employee!.name, orders };
@@ -727,7 +728,7 @@ function EmployeesReport() {
                     <tr>
                       <td colSpan={5} style={{ padding: 0 }}>
                         <div style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", borderLeft: "3px solid #2d6a9f", padding: "12px 24px" }}>
-                          <EmployeeOrdersTable url={`/api/employees/${eid}/orders`} employeeName={r.employee!.name} />
+                          <EmployeeOrdersTable url={`/employees/${eid}/orders`} employeeName={r.employee!.name} />
                         </div>
                       </td>
                     </tr>
@@ -774,6 +775,12 @@ interface DueOrderRow {
   order: BillOrder;
 }
 
+/** "19.810g Shop owes": a due is never shown without its direction. */
+function DueWithSide({ due }: { due: number }) {
+  const { grams, label, side } = describeDue(due);
+  return <>{grams}g {side === "clear" ? `✓ ${label}` : label}</>;
+}
+
 function DueReport() {
   const [filter, setFilter] = useState<"all" | "pending" | "cleared">("all");
   const [search, setSearch] = useState("");
@@ -788,7 +795,7 @@ function DueReport() {
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["reports-due-grouped", filter],
     queryFn: async () => {
-      const res = await fetch(`/api/reports/due?filter=${filter}`);
+      const res = await apiFetch(`/reports/due?filter=${filter}`);
       return ((await res.json()).data ?? []) as DueOrderRow[];
     },
   });
@@ -820,7 +827,9 @@ function DueReport() {
     }
     return [...map.values()];
   })();
-  const totalOutstanding = filtered.reduce((s, r) => s + r.currentBalance, 0);
+  // Two totals: gold owed by customers and gold owed by the shop must not cancel out.
+  const customersOwe = filtered.reduce((s, r) => s + Math.max(0, r.currentBalance), 0);
+  const shopOwes = filtered.reduce((s, r) => s + Math.max(0, -r.currentBalance), 0);
 
   // Clear print-area after printing (avoids collision with other print-areas).
   useEffect(() => {
@@ -871,7 +880,8 @@ function DueReport() {
               <tr><td colSpan={7} style={{ padding: "32px", textAlign: "center", color: "#94a3b8" }}>No orders with due</td></tr>
             ) : (
               filtered.map((r) => {
-                const cleared = Math.abs(r.currentBalance) <= 0.0005;
+                const due = describeDue(r.currentBalance);
+                const cleared = due.side === "clear";
                 return (
                   <tr key={r.id} onClick={() => openTimeline(r)}
                     style={{ borderBottom: "1px solid #eef2f7", cursor: "pointer" }}
@@ -880,8 +890,8 @@ function DueReport() {
                     <td style={{ ...td, color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{r.billNo}</td>
                     <td style={{ ...td, color: "#B8860B", fontWeight: 700 }}>{r.tokenNo}</td>
                     <td style={{ ...td, color: "#0f172a", fontWeight: 500 }}>{r.customerName}{r.customerCode ? ` (ID ${r.customerCode})` : ""}</td>
-                    <td style={td}>{Math.abs(r.originalDue).toFixed(3)}g</td>
-                    <td style={{ ...td, color: cleared ? "#16a34a" : "#dc2626", fontWeight: 700 }}>{Math.abs(r.currentBalance).toFixed(3)}g</td>
+                    <td style={td}><DueWithSide due={r.originalDue} /></td>
+                    <td style={{ ...td, color: due.color, fontWeight: 700 }}><DueWithSide due={r.currentBalance} /></td>
                     <td style={td}>
                       <span style={{ background: cleared ? "#dcfce7" : "#fef3c7", color: cleared ? "#14532d" : "#92400e", fontSize: "10px", fontWeight: 700, padding: "2px 8px", borderRadius: "20px" }}>
                         {cleared ? "Cleared" : "Pending"}
@@ -908,42 +918,38 @@ function DueReport() {
             <DialogTitle>Due Timeline — Bill {selected?.billNo} (Token {selected?.tokenNo})</DialogTitle>
           </DialogHeader>
           {selected && (() => {
-            const original = Math.abs(selected.originalDue);
-            const payments = [...(selected.order.duePayments ?? [])].sort((a, b) => new Date(a.paidAt).getTime() - new Date(b.paidAt).getTime());
-            let cumulative = 0;
+            const { original, steps, returnedAtDelivery } = dueTimeline(selected.order);
             return (
               <div>
                 <p style={{ fontSize: "13px", color: "#475569", margin: "0 0 4px 0" }}>Customer: <strong>{selected.customerName}</strong></p>
                 <div style={{ borderTop: "1px dashed #e2e8f0", margin: "10px 0" }} />
                 <p style={{ fontSize: "13px", margin: "0 0 16px 0" }}>
                   <span style={{ color: "#64748b" }}>Original Due: </span>
-                  <strong style={{ color: "#0f172a" }}>{original.toFixed(3)}g</strong>
+                  <strong style={{ color: "#0f172a" }}><DueWithSide due={original} /></strong>
                 </p>
-                {payments.length === 0 ? (
-                  <p style={{ textAlign: "center", color: "#94a3b8", fontSize: "13px", padding: "12px 0" }}>No payments recorded yet</p>
+                {steps.length === 0 ? (
+                  <p style={{ textAlign: "center", color: "#94a3b8", fontSize: "13px", padding: "12px 0" }}>
+                    {returnedAtDelivery ? "✓ Gold returned to the customer at delivery" : "No payments recorded yet"}
+                  </p>
                 ) : (
                   <div style={{ position: "relative", paddingLeft: "20px" }}>
                     {/* vertical line */}
                     <div style={{ position: "absolute", left: "5px", top: "6px", bottom: "6px", width: "2px", background: "#e2e8f0" }} />
-                    {payments.map((p, i) => {
-                      cumulative += p.amountPaid;
-                      const remaining = original - cumulative;
-                      const cleared = remaining <= 0.0005;
+                    {steps.map((p, i) => {
+                      const cleared = describeDue(p.due).side === "clear";
                       return (
-                        <div key={i} style={{ position: "relative", marginBottom: i < payments.length - 1 ? "16px" : 0 }}>
+                        <div key={i} style={{ position: "relative", marginBottom: i < steps.length - 1 ? "16px" : 0 }}>
                           <div style={{ position: "absolute", left: "-19px", top: "3px", width: "10px", height: "10px", borderRadius: "50%", background: cleared ? "#16a34a" : "#2d6a9f", border: "2px solid #fff", boxShadow: "0 0 0 1px #cbd5e1" }} />
                           <p style={{ color: "#475569", fontSize: "12px", margin: 0 }}>
                             {formatDate(p.paidAt)}, {new Date(p.paidAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
                           </p>
                           <p style={{ margin: "2px 0 0 0", fontSize: "13px" }}>
-                            <span style={{ color: "#64748b" }}>Paid: </span>
+                            <span style={{ color: "#64748b" }}>{p.byShop ? "Returned by shop: " : "Paid: "}</span>
                             <span style={{ color: "#16a34a", fontWeight: 600 }}>{p.amountPaid.toFixed(3)}g</span>
                           </p>
                           <p style={{ margin: "2px 0 0 0", fontSize: "13px" }}>
                             <span style={{ color: "#64748b" }}>Remaining: </span>
-                            <span style={{ color: cleared ? "#16a34a" : "#dc2626", fontWeight: 600 }}>
-                              {Math.max(0, remaining).toFixed(3)}g{cleared ? " ✓ Cleared" : ""}
-                            </span>
+                            <span style={{ color: describeDue(p.due).color, fontWeight: 600 }}><DueWithSide due={p.due} /></span>
                           </p>
                         </div>
                       );
@@ -969,9 +975,7 @@ function DueReport() {
       {/* Hidden print source — revealed by @media print rules in globals.css */}
       <PrintArea active={printMode !== null}>
         {printMode === "timeline" && selected && (() => {
-          const original = Math.abs(selected.originalDue);
-          const payments = [...(selected.order.duePayments ?? [])].sort((a, b) => new Date(a.paidAt).getTime() - new Date(b.paidAt).getTime());
-          let cumulative = 0;
+          const { original, steps, returnedAtDelivery } = dueTimeline(selected.order);
           return (
             <div style={{ color: "#000", padding: "20px" }}>
               <h2 style={{ textAlign: "center", margin: 0, fontSize: "18px" }}>{SHOP_NAME}</h2>
@@ -982,34 +986,33 @@ function DueReport() {
                 Customer: {selected.customerName}{selected.customerCode ? ` (ID ${selected.customerCode})` : ""}
               </p>
               <hr style={{ margin: "12px 0", border: "none", borderTop: "1px solid #999" }} />
-              <p style={{ margin: 0, fontSize: "13px" }}><strong>Original Due:</strong> {original.toFixed(3)}g</p>
+              <p style={{ margin: 0, fontSize: "13px" }}><strong>Original Due:</strong> <DueWithSide due={original} /></p>
               <table style={{ width: "100%", borderCollapse: "collapse", marginTop: "12px" }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid #000" }}>
                     <th style={{ textAlign: "left", padding: "6px", fontSize: "12px" }}>Date</th>
-                    <th style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>Paid</th>
+                    <th style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>Amount</th>
                     <th style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>Remaining</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {payments.map((p, i) => {
-                    cumulative += p.amountPaid;
-                    const remaining = Math.max(0, original - cumulative);
-                    const cleared = original - cumulative <= 0.0005;
+                  {steps.map((p, i) => {
                     return (
                       <tr key={i} style={{ borderBottom: "1px solid #ccc" }}>
                         <td style={{ padding: "6px", fontSize: "12px" }}>
                           {new Date(p.paidAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                         </td>
-                        <td style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>{p.amountPaid.toFixed(3)}g</td>
+                        <td style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>{p.byShop ? "Returned by shop" : "Paid"} {p.amountPaid.toFixed(3)}g</td>
                         <td style={{ textAlign: "right", padding: "6px", fontSize: "12px" }}>
-                          {remaining.toFixed(3)}g{cleared ? " ✓ Cleared" : ""}
+                          <DueWithSide due={p.due} />
                         </td>
                       </tr>
                     );
                   })}
-                  {payments.length === 0 && (
-                    <tr><td colSpan={3} style={{ padding: "10px 6px", fontSize: "12px", textAlign: "center" }}>No payments recorded yet</td></tr>
+                  {steps.length === 0 && (
+                    <tr><td colSpan={3} style={{ padding: "10px 6px", fontSize: "12px", textAlign: "center" }}>
+                      {returnedAtDelivery ? "✓ Gold returned to the customer at delivery" : "No payments recorded yet"}
+                    </td></tr>
                   )}
                 </tbody>
               </table>
@@ -1043,8 +1046,8 @@ function DueReport() {
                       <tr key={r.id} style={{ borderBottom: "1px solid #ccc" }}>
                         <td style={{ padding: "5px 7px", fontSize: "11px" }}>{r.billNo}</td>
                         <td style={{ padding: "5px 7px", fontSize: "11px" }}>{r.tokenNo}</td>
-                        <td style={{ textAlign: "right", padding: "5px 7px", fontSize: "11px" }}>{Math.abs(r.originalDue).toFixed(3)}g</td>
-                        <td style={{ textAlign: "right", padding: "5px 7px", fontSize: "11px" }}>{Math.abs(r.currentBalance).toFixed(3)}g</td>
+                        <td style={{ textAlign: "right", padding: "5px 7px", fontSize: "11px" }}><DueWithSide due={r.originalDue} /></td>
+                        <td style={{ textAlign: "right", padding: "5px 7px", fontSize: "11px" }}><DueWithSide due={r.currentBalance} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -1053,7 +1056,7 @@ function DueReport() {
             ))}
             <hr style={{ border: "none", borderTop: "1px solid #000", margin: "12px 0" }} />
             <p style={{ fontSize: "12px", fontWeight: 700, margin: 0 }}>
-              Total Outstanding: {totalOutstanding.toFixed(3)}g
+              Customers owe: {customersOwe.toFixed(3)}g · Shop owes: {shopOwes.toFixed(3)}g
             </p>
             <p style={{ marginTop: "4px", fontSize: "11px", textAlign: "right" }}>
               Total customers: {dueByCustomer.length} · Generated on {new Date().toLocaleDateString("en-IN")}
@@ -1100,9 +1103,9 @@ function DeliveryReport() {
     queryKey: ["reports-delivery", overdueMode, from, to],
     queryFn: async () => {
       const url = overdueMode
-        ? "/api/reports/delivery?overdue=true"
-        : `/api/reports/delivery?from=${from}&to=${to}`;
-      const res = await fetch(url);
+        ? "/reports/delivery?overdue=true"
+        : `/reports/delivery?from=${from}&to=${to}`;
+      const res = await apiFetch(url);
       if (!res.ok) return [] as ReportRow[];
       return ((await res.json()).data ?? []) as ReportRow[];
     },

@@ -10,6 +10,8 @@ from app.services.weight_calc import to_decimal
 
 # Smaller than this is float noise, not gold (same limit as the old delete route).
 NOISE = Decimal("0.0005")
+# A due below this counts as settled. Same limit as isSettled in frontend/lib/order-due.ts.
+SETTLED = Decimal("0.001")
 
 
 def live_due(order: Order) -> Decimal:

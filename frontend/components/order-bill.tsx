@@ -7,6 +7,7 @@
  */
 
 import { formatMeasuredWeight } from "@/lib/weightCalc";
+import { billDue, describeDue, dueTimeline, getOrderCurrentDue } from "@/lib/order-due";
 
 const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 
@@ -133,16 +134,10 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
      paths: (A) gold returned on the spot at delivery (goldReturnedImmediately),
      (B) payments linked to this order via relatedOrderId. */
   const rawOrderBalance = first.orderBalance ?? 0;
-  const orderPayments = [...(first.duePayments ?? [])].sort(
-    (a, b) => new Date(a.paidAt).getTime() - new Date(b.paidAt).getTime()
-  );
-  const totalPaidForThisOrder = orderPayments.reduce((s, p) => s + p.amountPaid, 0);
-  const returned = !!first.goldReturnedImmediately;
-  // Payments always reduce the magnitude of the balance toward zero, in either direction.
-  const remainingForThisOrder = returned
-    ? 0
-    : rawOrderBalance - (rawOrderBalance > 0 ? totalPaidForThisOrder : -totalPaidForThisOrder);
-  const isSettled = returned || Math.abs(remainingForThisOrder) < 0.001;
+  const orderPayments = dueTimeline(first).steps;
+  // The same rule as the Due tab and the Due report. Do not calculate it here again.
+  const { remaining: remainingForThisOrder, settled: isSettled, returned } = getOrderCurrentDue(items);
+  const dueNow = billDue(items);
   const hasOrderPayments = orderPayments.length > 0;
 
   return (
@@ -248,15 +243,8 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
         const totalW = sumFinished + sumWastage;
         const currentDue = totalW - (first.weight ?? 0);
         const rawAbs = Math.abs(currentDue);
-        const remAbs = Math.abs(remainingForThisOrder);
-        const partiallyPaid = !isSettled && hasOrderPayments && remAbs < rawAbs - 0.0005;
-        // Color for the live (remaining) figure when still outstanding.
-        const cdColor = remainingForThisOrder > 0.0005 ? "#dc2626" : remainingForThisOrder < -0.0005 ? "#2563aa" : "#16a34a";
-        const cdHelper = remainingForThisOrder > 0.0005
-          ? "Customer owes this amount from this order"
-          : remainingForThisOrder < -0.0005
-          ? "Shop owes this amount from this order"
-          : "Fully balanced";
+        const cdColor = dueNow.color;
+        const cdHelper = dueNow.side === "clear" ? "Fully balanced" : `${dueNow.label} this amount from this order`;
         return (
           <>
             <Divider />
@@ -288,16 +276,16 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
                   was {g(currentDue)}, fully resolved
                 </p>
               </>
-            ) : partiallyPaid ? (
+            ) : hasOrderPayments ? (
               <>
-                <Row label="Current Due" value={`${g(remainingForThisOrder)} (partially settled)`} color={cdColor} weight={700} />
+                <Row label="Current Due" value={g(remainingForThisOrder)} color={cdColor} weight={700} />
                 <p style={{ ...labelStyle, color: "#94a3b8", fontSize: "11px", textAlign: "right", margin: "2px 0 0 0" }}>
-                  Originally: {g(currentDue)}
+                  {cdHelper} (originally {g(currentDue)})
                 </p>
               </>
             ) : (
               <>
-                <Row label="Current Due" value={g(currentDue)} color={cdColor} weight={700} />
+                <Row label="Current Due" value={g(remainingForThisOrder)} color={cdColor} weight={700} />
                 <p style={{ ...labelStyle, color: "#94a3b8", fontSize: "11px", textAlign: "right", margin: "2px 0 0 0" }}>
                   {cdHelper}
                 </p>
@@ -384,11 +372,11 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
               </p>
               {orderPayments.map((p, i) => (
                 <p key={i} style={{ margin: "2px 0 0 0", fontSize: "11px" }}>
-                  {fmtDate(p.paidAt)} — Paid {p.amountPaid.toFixed(3)}g
+                  {fmtDate(p.paidAt)} — {p.byShop ? "Returned by shop" : "Paid"} {p.amountPaid.toFixed(3)}g
                 </p>
               ))}
               <p style={{ margin: "5px 0 0 0", fontWeight: 700 }}>
-                {isSettled ? "Fully Settled" : `Remaining ${Math.abs(remainingForThisOrder).toFixed(3)}g`}
+                {isSettled ? "Fully Settled" : `${dueNow.label} ${dueNow.grams}g`}
               </p>
             </div>
           );
@@ -396,9 +384,7 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
           body = (
             <div style={pendingBox}>
               <p style={{ margin: 0, fontWeight: 700 }}>
-                ⚠ Pending — {rawOrderBalance < 0
-                  ? `Shop owes ${Math.abs(rawOrderBalance).toFixed(3)}g to customer`
-                  : `Customer owes ${rawOrderBalance.toFixed(3)}g`}
+                ⚠ Pending — {dueNow.label} {dueNow.grams}g
               </p>
             </div>
           );
@@ -412,18 +398,9 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
         );
       })()}
 
-      {/* BUG 3: payment history for THIS order (via relatedOrderId relation).
-          "Remaining" now reads each DuePayment's STORED balanceDue (the true running due
-          recorded at payment time) instead of recomputing original − cumulative against the
-          order's snapshot balance — which falsely showed "0.000 ✓ Cleared" while a balance
-          remained. Only a balanceDue at ~0 is marked Cleared. */}
-      {first.duePayments && first.duePayments.length > 0 && (() => {
-        const sorted = [...first.duePayments].sort((a, b) => new Date(a.paidAt).getTime() - new Date(b.paidAt).getTime());
-        const lastBalance = sorted[sorted.length - 1].balanceDue;
-        // Defensive reconciliation: if the latest recorded balance disagrees with the
-        // customer's actual current due, the history may be incomplete / unlinked.
-        const custDue = first.customer?.totalDue;
-        const mismatch = custDue != null && Math.abs(lastBalance - custDue) > 0.0005;
+      {/* The due of THIS bill after each payment. (A payment's stored balanceDue is the
+          customer's total over all bills, which is a different figure.) */}
+      {hasOrderPayments && (() => {
         return (
           <>
             <Divider />
@@ -432,31 +409,25 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
               <thead>
                 <tr style={{ borderBottom: "1px solid #cbd5e1", color: "#64748b" }}>
                   <th style={{ textAlign: "left", padding: "3px 4px" }}>Date</th>
-                  <th style={{ textAlign: "right", padding: "3px 4px" }}>Amount Paid</th>
+                  <th style={{ textAlign: "right", padding: "3px 4px" }}>Amount</th>
                   <th style={{ textAlign: "right", padding: "3px 4px" }}>Remaining</th>
                 </tr>
               </thead>
               <tbody>
-                {sorted.map((p, i) => {
-                  const remaining = p.balanceDue;
-                  const cleared = Math.abs(remaining) <= 0.0005;
+                {orderPayments.map((p, i) => {
+                  const after = describeDue(p.due);
                   return (
                     <tr key={i} style={{ borderBottom: "1px solid #eef2f7" }}>
                       <td style={{ padding: "3px 4px", color: "#334155" }}>{fmtDate(p.paidAt)}</td>
-                      <td style={{ padding: "3px 4px", textAlign: "right", color: "#16a34a", fontWeight: 600 }}>{p.amountPaid.toFixed(3)}g</td>
-                      <td style={{ padding: "3px 4px", textAlign: "right", color: cleared ? "#16a34a" : "#dc2626", fontWeight: 600 }}>
-                        {remaining.toFixed(3)}g{cleared ? " ✓ Cleared" : ""}
+                      <td style={{ padding: "3px 4px", textAlign: "right", color: "#16a34a", fontWeight: 600 }}>{p.byShop ? "Returned" : "Paid"} {p.amountPaid.toFixed(3)}g</td>
+                      <td style={{ padding: "3px 4px", textAlign: "right", color: after.color, fontWeight: 600 }}>
+                        {after.grams}g {after.side === "clear" ? "✓ " : ""}{after.label}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-            {mismatch && (
-              <p style={{ color: "#d97706", fontSize: "11px", margin: "6px 0 0 0", fontWeight: 600 }}>
-                ⚠ This order has unlinked payment history — check Due tab for accurate balance
-              </p>
-            )}
           </>
         );
       })()}
