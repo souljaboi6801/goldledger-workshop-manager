@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
+import { apiFetch, readError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { GoldRate } from "@/types";
 
@@ -47,7 +48,7 @@ export default function RatesPage() {
   const { data: rates, isLoading } = useQuery({
     queryKey: ["rates"],
     queryFn: async () => {
-      const res = await fetch("/api/rates");
+      const res = await apiFetch("/rates");
       return (await res.json()).data as GoldRate[];
     },
   });
@@ -84,12 +85,12 @@ export default function RatesPage() {
     mutationFn: async () => {
       const payload = Object.fromEntries(KARATS.map((k) => [k, valueFor(k)]).filter(([, v]) => (v as number) > 0));
       if (Object.keys(payload).length === 0) throw new Error("Enter at least one rate");
-      const res = await fetch("/api/rates/bulk", {
+      const res = await apiFetch("/rates/bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rates: payload, source: "auto-live" }),
       });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to save");
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["rates"] });

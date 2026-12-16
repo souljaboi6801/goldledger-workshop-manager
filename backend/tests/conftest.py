@@ -1,6 +1,8 @@
+import time
 from collections.abc import Iterator
 from types import SimpleNamespace
 
+import jwt
 import pixeltable_pgserver
 import pytest
 from alembic import command
@@ -14,7 +16,9 @@ from app import security
 from app.config import BACKEND_DIR, get_settings, to_psycopg_url
 from app.db import get_db, get_engine
 from app.main import app
-from app.models import Base
+from app.models import Base, TwoFactorSession
+
+EMAIL = "admin@example.com"
 
 
 @pytest.fixture
@@ -93,3 +97,37 @@ def isolate_external_services(monkeypatch, signing_key):
 
     monkeypatch.setattr("resend.Emails.send", blocked)
     assert get_settings().jwt_issuer.startswith("https://")
+
+
+@pytest.fixture
+def make_token(signing_key):
+    def make(key=signing_key, algorithm="ES256", drop=(), **overrides):
+        now = int(time.time())
+        claims = {
+            "iss": get_settings().jwt_issuer,
+            "aud": "authenticated",
+            "sub": "user-1",
+            "email": EMAIL,
+            "session_id": "session-1",
+            "iat": now,
+            "exp": now + 3600,
+        } | overrides
+        for name in drop:
+            del claims[name]
+        return jwt.encode(claims, key, algorithm=algorithm)
+
+    return make
+
+
+@pytest.fixture
+def auth(make_token):
+    return lambda **overrides: {"Authorization": f"Bearer {make_token(**overrides)}"}
+
+
+@pytest.fixture
+def admin(api, auth, local_db) -> TestClient:
+    """The API, logged in with 2FA done."""
+    local_db.add(TwoFactorSession(session_id="session-1", user_id="user-1"))
+    local_db.commit()
+    api.headers.update(auth())
+    return api

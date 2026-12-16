@@ -28,6 +28,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { apiFetch, readError } from "@/lib/api";
 import type { GoldModel } from "@/types";
 
 const modelSchema = z.object({
@@ -49,19 +50,19 @@ export default function ModelsPage() {
   const { data: models, isLoading } = useQuery({
     queryKey: ["models"],
     queryFn: async () => {
-      const res = await fetch("/api/models");
+      const res = await apiFetch("/models");
       return (await res.json()).data as GoldModel[];
     },
   });
 
   const createMutation = useMutation({
     mutationFn: async (data: ModelForm) => {
-      const res = await fetch("/api/models", {
+      const res = await apiFetch("/models", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["models"] });
@@ -74,12 +75,12 @@ export default function ModelsPage() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<ModelForm> }) => {
-      const res = await fetch(`/api/models/${id}`, {
+      const res = await apiFetch(`/models/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["models"] });
@@ -92,8 +93,8 @@ export default function ModelsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/models/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json()).error);
+      const res = await apiFetch(`/models/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["models"] });

@@ -49,9 +49,9 @@ Done when: golden test passes 100%.
 Done when: login works end to end and an API call without 2FA is rejected.
 
 ## Phase 3 — Masters
-- [ ] Customers (incl. by-code, by-phone, customer orders), models, employees,
+- [x] Customers (incl. by-code, by-phone, customer orders), models, employees,
       rates (+bulk), expense types, expenses
-- [ ] Tests for each router; frontend master screens switched to Python
+- [x] Tests for each router; frontend master screens switched to Python
 Done when: all master screens work on the Python API.
 
 ## Phase 4 — Orders lifecycle

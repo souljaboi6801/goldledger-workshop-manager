@@ -33,7 +33,7 @@ The real shop is private, and none of its data is used here.
 | Feature | Status |
 |---|---|
 | Login with password and emailed code, checked on the server | Done |
-| Customers, models, employees, gold rates, expenses | In progress |
+| Customers, models, employees, gold rates, expenses | Done |
 | Orders: receiving → processing → completed → delivered | Planned for v2.0 |
 | Bills with several items, printing | Planned for v2.0 |
 | Gold dues, payments, reports, dashboard | Planned for v2.0 |

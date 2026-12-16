@@ -82,7 +82,9 @@ class Order(Base):
     model: Mapped[Model | None] = relationship(back_populates="orders")
     employee: Mapped[Employee | None] = relationship(back_populates="orders")
     due_payments: Mapped[list[DuePayment]] = relationship(
-        back_populates="related_order", passive_deletes="all"
+        back_populates="related_order",
+        passive_deletes="all",
+        order_by="DuePayment.paid_at, DuePayment.id",
     )
 
 

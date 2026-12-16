@@ -28,3 +28,17 @@ export async function apiFetch(
   }
   return res;
 }
+
+/** The error text of a failed response. Validation errors come as a list of issues. */
+export async function readError(res: Response): Promise<string> {
+  const error: unknown = (await res.json().catch(() => null))?.error;
+  if (typeof error === "string") return error;
+  if (Array.isArray(error)) {
+    return error
+      .map((issue: { path?: unknown[]; message?: string }) =>
+        [issue.path?.join("."), issue.message].filter(Boolean).join(": ")
+      )
+      .join(", ");
+  }
+  return "Something went wrong. Please try again.";
+}

@@ -133,3 +133,28 @@ decision changes, add a new entry that says which one it replaces.
   rebuilt it with a tested backend and proper security.
 - **Trade-offs:** v1 cannot be shown, so what I say about it cannot be checked by a reader. The
   README must stay honest and must not point to the shop or to open weaknesses in v1.
+
+## 14. Same JSON as before, checked against the old queries
+- **Date:** 2026-12-16
+- **Decision:** The Python API returns the same JSON as the old routes (camelCase, same dates). This
+  was checked by running the old Prisma read queries and the new endpoints on the same demo data.
+- **Options considered:** tests with made-up data only; a comparison on the demo data as well.
+- **Why:** the comparison found a date error that the tests had missed.
+- **Trade-offs:** it was a one-off check of reads, not part of the test suite. Rows with equal
+  timestamps had no fixed order before; now they do.
+
+## 15. Clearer errors than v1 for master data
+- **Date:** 2026-12-16
+- **Decision:** Missing records return 404 and duplicates return 409 with a readable message. A blank
+  phone is stored as "no phone", also when editing.
+- **Options considered:** copy v1's error behaviour exactly; fix it while rebuilding.
+- **Why:** v1 returned raw database errors, and a customer without a phone could not be edited.
+- **Trade-offs:** small, deliberate differences from v1. Calculations are not affected.
+
+## 16. Customer numbers are given out under a database lock
+- **Date:** 2026-12-16
+- **Decision:** The next customer number is read and saved under a Postgres advisory transaction lock.
+- **Options considered:** retry on a duplicate, as v1 did; a database sequence; a lock.
+- **Why:** it is safe with several server instances, works with the transaction pooler and needs no
+  schema change.
+- **Trade-offs:** customers are created one at a time, which is no problem at this size.

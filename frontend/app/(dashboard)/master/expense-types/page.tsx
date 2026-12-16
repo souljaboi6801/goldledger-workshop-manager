@@ -15,6 +15,7 @@ import { DataTable } from "@/components/data-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { apiFetch, readError } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import type { ExpenseType } from "@/types";
 
@@ -33,19 +34,19 @@ export default function ExpenseTypesPage() {
   const { data: types, isLoading } = useQuery({
     queryKey: ["expense-types"],
     queryFn: async () => {
-      const res = await fetch("/api/expense-types");
+      const res = await apiFetch("/expense-types");
       return (await res.json()).data as ExpenseType[];
     },
   });
 
   const createMutation = useMutation({
     mutationFn: async (data: FormType) => {
-      const res = await fetch("/api/expense-types", {
+      const res = await apiFetch("/expense-types", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["expense-types"] });
@@ -58,8 +59,8 @@ export default function ExpenseTypesPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/expense-types/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json()).error);
+      const res = await apiFetch(`/expense-types/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["expense-types"] });

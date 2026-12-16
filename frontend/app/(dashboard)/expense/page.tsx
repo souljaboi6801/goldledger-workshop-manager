@@ -29,6 +29,7 @@ import { DecimalInput } from "@/components/ui/decimal-input";
 import { Combobox } from "@/components/ui/combobox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PrintArea } from "@/components/print-area";
+import { apiFetch, readError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { EXPENSE_CATEGORIES } from "@/types";
 import type { Expense } from "@/types";
@@ -81,7 +82,7 @@ export default function ExpensePage() {
   const { data: expenses, isLoading } = useQuery({
     queryKey: ["expenses"],
     queryFn: async () => {
-      const res = await fetch("/api/expenses");
+      const res = await apiFetch("/expenses");
       return (await res.json()).data as Expense[];
     },
   });
@@ -89,7 +90,7 @@ export default function ExpensePage() {
   const { data: expenseTypes = [] } = useQuery({
     queryKey: ["expense-types"],
     queryFn: async () => {
-      const res = await fetch("/api/expense-types");
+      const res = await apiFetch("/expense-types");
       return ((await res.json()).data ?? []) as ExpenseType[];
     },
   });
@@ -102,12 +103,12 @@ export default function ExpensePage() {
 
   const createMutation = useMutation({
     mutationFn: async (data: ExpenseForm) => {
-      const res = await fetch("/api/expenses", {
+      const res = await apiFetch("/expenses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["expenses"] });
@@ -121,12 +122,12 @@ export default function ExpensePage() {
   const updateMutation = useMutation({
     mutationFn: async (data: ExpenseForm & { id: string }) => {
       const { id, ...body } = data;
-      const res = await fetch(`/api/expenses/${id}`, {
+      const res = await apiFetch(`/expenses/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["expenses"] });
@@ -138,8 +139,8 @@ export default function ExpensePage() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/expenses/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json()).error);
+      const res = await apiFetch(`/expenses/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["expenses"] });
@@ -154,12 +155,12 @@ export default function ExpensePage() {
     const trimmed = name.trim();
     if (!trimmed) return;
     try {
-      const res = await fetch("/api/expense-types", {
+      const res = await apiFetch("/expense-types", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: trimmed }),
       });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to create type");
+      if (!res.ok) throw new Error(await readError(res));
       onChange(trimmed);
       queryClient.invalidateQueries({ queryKey: ["expense-types"] });
       toast.success(`Category "${trimmed}" added`);

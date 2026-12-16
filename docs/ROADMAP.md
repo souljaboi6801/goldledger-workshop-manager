@@ -7,7 +7,7 @@ steps. Items are ticked when they are finished.
 - [x] Python backend foundation, with gold weight calculations checked by automated tests
 - [x] Secure login: password plus an emailed code, checked on the server
 - [x] Database closed to everyone except the backend
-- [ ] Customers, jewellery models, employees, gold rates and expenses
+- [x] Customers, jewellery models, employees, gold rates and expenses
 - [ ] Orders from receiving to delivery, including bills with several items
 - [ ] Gold dues, payments, reports and dashboard
 - [ ] WhatsApp messages and live gold rates

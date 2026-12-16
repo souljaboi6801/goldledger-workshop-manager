@@ -38,6 +38,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { apiFetch, readError } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import type { Customer, Order } from "@/types";
 
@@ -83,7 +84,7 @@ export default function CustomersPage() {
   const { data: customersData, isLoading } = useQuery({
     queryKey: ["customers"],
     queryFn: async () => {
-      const res = await fetch("/api/customers?pageSize=500");
+      const res = await apiFetch("/customers?pageSize=500");
       const json = await res.json();
       return json.data as Customer[];
     },
@@ -106,12 +107,12 @@ export default function CustomersPage() {
 
   const createMutation = useMutation({
     mutationFn: async (data: CustomerForm) => {
-      const res = await fetch("/api/customers", {
+      const res = await apiFetch("/customers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
+      if (!res.ok) throw new Error(await readError(res));
       return res.json();
     },
     onSuccess: () => {
@@ -125,12 +126,12 @@ export default function CustomersPage() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<CustomerForm> }) => {
-      const res = await fetch(`/api/customers/${id}`, {
+      const res = await apiFetch(`/customers/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
+      if (!res.ok) throw new Error(await readError(res));
       return res.json();
     },
     onSuccess: () => {
@@ -145,8 +146,8 @@ export default function CustomersPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to delete");
+      const res = await apiFetch(`/customers/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["customers"] });

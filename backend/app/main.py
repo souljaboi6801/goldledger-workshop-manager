@@ -1,9 +1,19 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.errors import register_error_handlers
-from app.routers import auth, health
+from app.routers import (
+    auth,
+    customers,
+    employees,
+    expense_types,
+    expenses,
+    health,
+    models,
+    rates,
+)
+from app.security import require_user
 
 app = FastAPI(title="Gold Due API", version="0.1.0")
 
@@ -15,7 +25,10 @@ app.add_middleware(
 )
 register_error_handlers(app)
 
-# Routers added from Phase 3 on must be included with dependencies=[Depends(require_user)].
-# tests/test_auth.py fails if any endpoint is left open.
 app.include_router(health.router)
 app.include_router(auth.router)
+
+# Everything else needs a login that has passed 2FA. tests/test_auth.py fails if any
+# endpoint is left open.
+for module in (customers, models, employees, rates, expense_types, expenses):
+    app.include_router(module.router, dependencies=[Depends(require_user)])

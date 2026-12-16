@@ -15,6 +15,7 @@ import { DataTable } from "@/components/data-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { apiFetch, readError } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import type { Employee } from "@/types";
 
@@ -39,19 +40,19 @@ export default function EmployeesPage() {
   const { data: employees, isLoading } = useQuery({
     queryKey: ["employees"],
     queryFn: async () => {
-      const res = await fetch("/api/employees");
+      const res = await apiFetch("/employees");
       return (await res.json()).data as Employee[];
     },
   });
 
   const createMutation = useMutation({
     mutationFn: async (data: EmployeeForm) => {
-      const res = await fetch("/api/employees", {
+      const res = await apiFetch("/employees", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["employees"] });
@@ -64,12 +65,12 @@ export default function EmployeesPage() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<EmployeeForm> }) => {
-      const res = await fetch(`/api/employees/${id}`, {
+      const res = await apiFetch(`/employees/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error((await res.json()).error);
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["employees"] });
@@ -82,8 +83,8 @@ export default function EmployeesPage() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/employees/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json()).error);
+      const res = await apiFetch(`/employees/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["employees"] });

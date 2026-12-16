@@ -15,35 +15,10 @@ from app.models import LoginOtp, TwoFactorSession
 from app.models.base import utcnow
 from app.security import CurrentUser
 from app.services.otp import verify_otp
+from tests.conftest import EMAIL
 
-EMAIL = "admin@example.com"
 OPEN_ENDPOINTS = {"/health"}
 PASSWORD_STEP_ENDPOINTS = {"/auth/request-otp", "/auth/verify-otp"}
-
-
-@pytest.fixture
-def make_token(signing_key):
-    def make(key=signing_key, algorithm="ES256", drop=(), **overrides):
-        now = int(time.time())
-        claims = {
-            "iss": get_settings().jwt_issuer,
-            "aud": "authenticated",
-            "sub": "user-1",
-            "email": EMAIL,
-            "session_id": "session-1",
-            "iat": now,
-            "exp": now + 3600,
-        } | overrides
-        for name in drop:
-            del claims[name]
-        return jwt.encode(claims, key, algorithm=algorithm)
-
-    return make
-
-
-@pytest.fixture
-def auth(make_token):
-    return lambda **overrides: {"Authorization": f"Bearer {make_token(**overrides)}"}
 
 
 @pytest.fixture
