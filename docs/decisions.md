@@ -427,3 +427,14 @@ decision changes, add a new entry that says which one it replaces.
 - **Why:** nobody has to choose a limit, and one very bad bill cannot widen the normal range.
 - **Trade-offs:** "unusual" is not "wrong"; a person has to look. A bill shared by several workers is
   checked, but counted for none of them, because its items are weighed together.
+
+## 45. Orders remember when they were finished and delivered
+- **Date:** 2026-12-17
+- **Decision:** two new columns in `orders`, `completed_at` and `delivered_at`, set by the server when
+  an item is finished or handed over. Rework sets no date. Orders from before stay empty.
+- **Options considered:** use `updated_at`; write the dates to the activity log.
+- **Why:** the morning report needs "finished yesterday". `updated_at` also changes with every later
+  edit, and reading dates back out of a log is slow and fragile.
+- **Trade-offs:** old bills count for what is a usual loss, but belong to no day. The demo bills moved
+  closer together, so that three were finished and three picked up the day before each reset, one
+  of them with an unusually high loss.
