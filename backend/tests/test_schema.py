@@ -15,6 +15,14 @@ def test_models_match_the_database_exactly(db_conn):
     assert compare_metadata(context, Base.metadata) == []
 
 
+def test_migrations_build_exactly_the_models(local_engine):
+    with local_engine.connect() as conn:
+        context = MigrationContext.configure(
+            conn, opts={"compare_type": True, "compare_server_default": True}
+        )
+        assert compare_metadata(context, Base.metadata) == []
+
+
 @pytest.mark.db
 @pytest.mark.parametrize("mapper", list(Base.registry.mappers), ids=lambda m: m.class_.__name__)
 def test_every_model_can_be_queried(db_conn, mapper):

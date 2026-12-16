@@ -1,0 +1,30 @@
+import { createClient } from "@/lib/supabase/client";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
+
+/**
+ * fetch() for the Python API: adds the base URL and the Supabase access token.
+ *
+ * `accessToken` is only for the login page, whose session is not saved yet. Everywhere
+ * else a 401 (token not valid) or 403 (2FA not done) sends the user back to login.
+ */
+export async function apiFetch(
+  path: string,
+  init: RequestInit = {},
+  accessToken?: string
+): Promise<Response> {
+  const supabase = createClient();
+  const token = accessToken ?? (await supabase.auth.getSession()).data.session?.access_token;
+
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+
+  const res = await fetch(`${API_URL}${path}`, { ...init, headers });
+
+  if (!accessToken && (res.status === 401 || res.status === 403)) {
+    await supabase.auth.signOut({ scope: "local" });
+    window.location.assign("/login");
+  }
+  return res;
+}

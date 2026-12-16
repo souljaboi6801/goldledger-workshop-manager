@@ -27,6 +27,13 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    # Tests pass in a connection to their own local database.
+    if (connection := config.attributes.get("connection")) is not None:
+        context.configure(connection=connection, target_metadata=Base.metadata, **COMPARE_OPTS)
+        with context.begin_transaction():
+            context.run_migrations()
+        return
+
     # Session pooler (5432): migrations need one steady connection.
     engine = create_engine(get_settings().migration_db_url, poolclass=NullPool)
     with engine.connect() as connection:

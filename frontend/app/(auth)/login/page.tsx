@@ -2,13 +2,15 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { Gem, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { createClient as createSupabaseClient, type Session } from "@supabase/supabase-js";
+import { apiFetch } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +33,26 @@ type LoginValues = z.infer<typeof loginSchema>;
 
 const RESEND_COOLDOWN = 60; // seconds
 
+/**
+ * Supabase client for the password step. It keeps the session in memory only, so nothing
+ * is saved in the browser until 2FA passes: a reload lands back on the login form.
+ */
+const createPendingClient = () =>
+  createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: "login-pending",
+      },
+    }
+  );
+
+type PendingLogin = { client: ReturnType<typeof createPendingClient>; session: Session };
+
 export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
@@ -39,10 +61,10 @@ export default function LoginPage() {
     defaultValues: { email: "", password: "" },
   });
 
-  // Two-factor step state. Credentials are held in memory ONLY between step 1 and 2,
-  // and are re-used to establish the real Supabase session after the OTP is verified.
+  // Two-factor step state. The session from the password step is held in memory ONLY;
+  // it is saved in the browser after the API has verified the code.
   const [step, setStep] = useState<"credentials" | "otp">("credentials");
-  const creds = useRef<LoginValues | null>(null);
+  const [pending, setPending] = useState<PendingLogin | null>(null);
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState("");
   const [verifying, setVerifying] = useState(false);
@@ -54,47 +76,43 @@ export default function LoginPage() {
     return () => clearInterval(t);
   }, [cooldown]);
 
-  /* STEP 1 — verify password, then send OTP (no session granted yet). */
+  /* STEP 1 — verify password, then have the API email a code. */
   const onSubmit = async (values: LoginValues) => {
     setIsLoading(true);
-    const supabase = createClient();
+    const client = createPendingClient();
     try {
-      // Validate the password first…
-      const { error } = await supabase.auth.signInWithPassword({
-        email: values.email,
-        password: values.password,
-      });
+      const { data, error } = await client.auth.signInWithPassword(values);
       if (error) {
         toast.error(error.message);
         return;
       }
-      // …then immediately drop the session: access is not granted until 2FA passes.
-      await supabase.auth.signOut();
 
-      const res = await fetch("/api/auth/request-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: values.email }),
-      });
+      const res = await apiFetch("/auth/request-otp", { method: "POST" }, data.session.access_token);
       const json = await res.json();
       if (!res.ok) {
+        void client.auth.signOut({ scope: "local" });
         toast.error(json.error ?? "Could not send verification code");
         return;
       }
 
-      creds.current = values;
+      setPending({ client, session: data.session });
       setOtp("");
       setOtpError("");
       setCooldown(RESEND_COOLDOWN);
       setStep("otp");
       toast.success("Verification code sent to the admin email");
+    } catch {
+      void client.auth.signOut({ scope: "local" });
+      toast.error("Could not reach the server. Please try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
   const backToLogin = (message?: string) => {
-    creds.current = null;
+    // End the unfinished session on Supabase too.
+    void pending?.client.auth.signOut({ scope: "local" });
+    setPending(null);
     setStep("credentials");
     setOtp("");
     setOtpError("");
@@ -102,59 +120,59 @@ export default function LoginPage() {
     if (message) toast.error(message);
   };
 
-  /* STEP 2 — verify OTP, then establish the real session. */
+  /* STEP 2 — verify the code, then save the session in the browser. */
   const handleVerify = async () => {
-    if (!creds.current) { backToLogin("Session expired. Please log in again."); return; }
+    if (!pending) { backToLogin("Session expired. Please log in again."); return; }
     if (otp.trim().length !== 6) { setOtpError("Enter the 6-digit code"); return; }
     setVerifying(true);
     setOtpError("");
     try {
-      const res = await fetch("/api/auth/verify-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: creds.current.email, otp: otp.trim() }),
-      });
+      const { access_token, refresh_token } = pending.session;
+      const res = await apiFetch(
+        "/auth/verify-otp",
+        { method: "POST", body: JSON.stringify({ otp: otp.trim() }) },
+        access_token
+      );
       const json = await res.json();
 
       if (!res.ok) {
         if (json.lockout) { backToLogin("Too many attempts. Please log in again."); return; }
+        if (res.status === 401) { backToLogin("Session expired. Please log in again."); return; }
         const remaining = json.attemptsRemaining;
         setOtpError(
           typeof remaining === "number"
             ? `Incorrect code — ${remaining} attempt${remaining === 1 ? "" : "s"} remaining`
-            : json.error ?? "Incorrect code"
+            : typeof json.error === "string" ? json.error : "Incorrect code"
         );
         setOtp("");
         return;
       }
 
-      // OTP good — now actually sign in.
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPassword({
-        email: creds.current.email,
-        password: creds.current.password,
-      });
+      // Code accepted: this same session now works on the API, so keep it.
+      const { error } = await createClient().auth.setSession({ access_token, refresh_token });
       if (error) { backToLogin(error.message); return; }
 
-      creds.current = null;
+      setPending(null);
       toast.success("Logged in successfully!");
       router.push("/");
       router.refresh();
+    } catch {
+      setOtpError("Could not reach the server. Please try again.");
     } finally {
       setVerifying(false);
     }
   };
 
   const handleResend = async () => {
-    if (cooldown > 0 || !creds.current) return;
+    if (cooldown > 0 || !pending) return;
     setOtpError("");
     setOtp("");
     try {
-      const res = await fetch("/api/auth/request-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: creds.current.email }),
-      });
+      const res = await apiFetch(
+        "/auth/request-otp",
+        { method: "POST" },
+        pending.session.access_token
+      );
       const json = await res.json();
       if (!res.ok) { toast.error(json.error ?? "Could not resend code"); return; }
       setCooldown(RESEND_COOLDOWN);

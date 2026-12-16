@@ -1,21 +1,95 @@
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import Connection, text
+from collections.abc import Iterator
+from types import SimpleNamespace
 
-from app.db import get_engine
+import pixeltable_pgserver
+import pytest
+from alembic import command
+from alembic.config import Config
+from cryptography.hazmat.primitives.asymmetric import ec
+from fastapi.testclient import TestClient
+from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy.orm import Session
+
+from app import security
+from app.config import BACKEND_DIR, get_settings, to_psycopg_url
+from app.db import get_db, get_engine
 from app.main import app
+from app.models import Base
 
 
 @pytest.fixture
-def client():
-    with TestClient(app) as test_client:
+def client() -> Iterator[TestClient]:
+    with TestClient(app, raise_server_exceptions=False) as test_client:
         yield test_client
 
 
 @pytest.fixture
-def db_conn() -> Connection:
+def db_conn() -> Iterator[Connection]:
     """Connection to gold-due-dev that Postgres itself refuses to let write."""
     with get_engine().connect() as conn:
         conn.execute(text("SET TRANSACTION READ ONLY"))
         yield conn
         conn.rollback()
+
+
+@pytest.fixture(scope="session")
+def local_engine(tmp_path_factory) -> Iterator[Engine]:
+    """A throwaway Postgres on this machine, built by running all migrations."""
+    server = pixeltable_pgserver.get_server(tmp_path_factory.mktemp("pg"), cleanup_mode="delete")
+    engine = create_engine(to_psycopg_url(server.get_uri()))
+    with engine.begin() as conn:
+        # The roles behind Supabase's public API.
+        conn.execute(text("CREATE ROLE anon"))
+        conn.execute(text("CREATE ROLE authenticated"))
+        conn.execute(text("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon"))
+        conn.execute(
+            text("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO authenticated")
+        )
+        config = Config(str(BACKEND_DIR / "alembic.ini"))
+        config.attributes["connection"] = conn
+        command.upgrade(config, "head")
+    yield engine
+    engine.dispose()
+    server.cleanup()
+
+
+@pytest.fixture
+def local_db(local_engine) -> Iterator[Session]:
+    """Session on the local Postgres. All tables are emptied after the test."""
+    with Session(local_engine) as session:
+        yield session
+    with local_engine.begin() as conn:
+        tables = ", ".join(f'"{name}"' for name in Base.metadata.tables)
+        conn.execute(text(f"TRUNCATE {tables} CASCADE"))
+
+
+@pytest.fixture
+def api(client, local_db, local_engine) -> Iterator[TestClient]:
+    """The API running on the local Postgres."""
+
+    def override() -> Iterator[Session]:
+        with Session(local_engine) as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override
+    yield client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture(scope="session")
+def signing_key() -> ec.EllipticCurvePrivateKey:
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+@pytest.fixture(autouse=True)
+def isolate_external_services(monkeypatch, signing_key):
+    """Tokens are checked against a test key, and no test can send a real email."""
+    key = SimpleNamespace(key=signing_key.public_key())
+    jwks = SimpleNamespace(get_signing_key_from_jwt=lambda token: key)
+    monkeypatch.setattr(security, "get_jwks_client", lambda: jwks)
+
+    def blocked(*args, **kwargs):
+        raise AssertionError("a test tried to send a real email")
+
+    monkeypatch.setattr("resend.Emails.send", blocked)
+    assert get_settings().jwt_issuer.startswith("https://")

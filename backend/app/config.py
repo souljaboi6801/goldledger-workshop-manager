@@ -20,12 +20,21 @@ def to_psycopg_url(raw: str) -> URL:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=BACKEND_DIR / ".env", env_ignore_empty=True, extra="ignore"
+    )
 
     # SecretStr keeps the passwords out of logs, reprs and tracebacks.
     database_url: SecretStr  # transaction pooler (6543): the running API
     direct_url: SecretStr  # session pooler (5432): Alembic only
+    supabase_url: str
+    supabase_jwks_url: str
+    frontend_url: str  # the only origin allowed by CORS
     shop_name: str = "Demo Jewellery Works"
+    # Optional so the API can start without email; requesting a code then fails.
+    admin_2fa_email: str | None = None
+    resend_api_key: SecretStr | None = None
+    resend_from: str | None = None
 
     @property
     def app_db_url(self) -> URL:
@@ -34,6 +43,10 @@ class Settings(BaseSettings):
     @property
     def migration_db_url(self) -> URL:
         return to_psycopg_url(self.direct_url.get_secret_value())
+
+    @property
+    def jwt_issuer(self) -> str:
+        return f"{self.supabase_url.rstrip('/')}/auth/v1"
 
 
 @lru_cache

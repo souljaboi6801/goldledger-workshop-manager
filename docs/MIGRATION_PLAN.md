@@ -30,15 +30,15 @@ Done when: the app runs locally on demo data and nothing points to live.
 Done when: golden test passes 100%.
 
 ## Phase 2 — Auth + server-side 2FA
-- [ ] JWT verification dependency (Supabase JWKS), 401 on missing/invalid token
-- [ ] POST /auth/request-otp and /auth/verify-otp ported (10-min expiry, single use,
+- [x] JWT verification dependency (Supabase JWKS), 401 on missing/invalid token
+- [x] POST /auth/request-otp and /auth/verify-otp ported (10-min expiry, single use,
       3 wrong attempts = locked, code mailed to ADMIN_2FA_EMAIL via Resend)
-- [ ] Server-side 2FA: after verify-otp, record the token's session_id as verified
+- [x] Server-side 2FA: after verify-otp, record the token's session_id as verified
       (new table two_factor_sessions — ASK before creating); every protected endpoint
       requires a verified session
-- [ ] frontend/lib/api.ts: fetch wrapper with NEXT_PUBLIC_API_URL + Bearer token
-- [ ] Login page switched to the new flow (no second password sign-in), same look
-- [ ] CORS limited to the frontend URL
+- [x] frontend/lib/api.ts: fetch wrapper with NEXT_PUBLIC_API_URL + Bearer token
+- [x] Login page switched to the new flow (no second password sign-in), same look
+- [x] CORS limited to the frontend URL
 Done when: login works end to end and an API call without 2FA is rejected.
 
 ## Phase 3 — Masters

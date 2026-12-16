@@ -37,3 +37,13 @@ class LoginOtp(Base):
     used: Mapped[bool] = mapped_column(server_default=FALSE)
     attempts: Mapped[int] = mapped_column(server_default=ZERO)
     created_at: Mapped[datetime] = mapped_column("createdAt", default=utcnow, server_default=NOW)
+
+
+class TwoFactorSession(Base):
+    """A Supabase login session that has passed 2FA. No row means not verified."""
+
+    __tablename__ = "two_factor_sessions"
+
+    session_id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[str]
+    verified_at: Mapped[CreatedAt]

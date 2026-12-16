@@ -11,6 +11,13 @@ def test_prisma_url_becomes_psycopg_url():
 
 
 def test_settings_never_show_the_password():
-    settings = Settings(database_url=URL, direct_url=URL, _env_file=None)
+    settings = Settings(
+        _env_file=None,
+        database_url=URL,
+        direct_url=URL,
+        supabase_url="https://demo.supabase.co",
+        supabase_jwks_url="https://demo.supabase.co/jwks",
+        frontend_url="http://localhost:3000",
+    )
     assert "s3cret" not in repr(settings)
     assert "s3cret" not in str(settings.app_db_url)

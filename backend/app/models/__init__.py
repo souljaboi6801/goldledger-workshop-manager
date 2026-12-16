@@ -11,7 +11,7 @@ from app.models.masters import (
     Model,
 )
 from app.models.order import DuePayment, Order
-from app.models.system import ActivityLog, LoginOtp
+from app.models.system import ActivityLog, LoginOtp, TwoFactorSession
 
 __all__ = [
     "ActivityLog",
@@ -26,4 +26,5 @@ __all__ = [
     "LoginOtp",
     "Model",
     "Order",
+    "TwoFactorSession",
 ]
