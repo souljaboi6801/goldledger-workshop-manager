@@ -100,10 +100,11 @@ Done when: due numbers match the old app exactly, except where v1 was wrong
 Done when: test messages arrive on my number only.
 
 ## Phase 7 — Cleanup + go-live readiness
-- [ ] Remove frontend/app/api/*, Prisma, Zod and unused npm packages
-- [ ] Frontend and backend ready for Vercel (FastAPI on the Python runtime, no Dockerfile);
+- [x] Remove frontend/app/api/*, Prisma and unused npm packages (Zod stays, only for the
+      checks in the forms)
+- [x] Frontend and backend ready for Vercel (FastAPI on the Python runtime, no Dockerfile);
       the deployment itself is Phase 9
-- [ ] Full side-by-side check: old app vs new app on the same data
+- [x] Full side-by-side check: old app vs new app on the same data
 - No cut-over plan: this project is a portfolio demo and does not replace v1
 Done when: I sign off.
 

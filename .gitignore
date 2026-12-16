@@ -33,7 +33,6 @@ yarn-error.log*
 .pnpm-debug.log*
 *.tsbuildinfo
 next-env.d.ts
-frontend/app/generated/prisma
 
 # ---- vercel ----
 .vercel/

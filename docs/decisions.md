@@ -260,3 +260,29 @@ decision changes, add a new entry that says which one it replaces.
 - **Why:** metals.live, used by v1, did not answer. v1 also used a fixed 83.5 when the exchange rate
   failed, which can save a wrong price without anyone noticing.
 - **Trade-offs:** two free services without any guarantee. The formula (x 1.20) is still an estimate.
+
+## 28. Zod stays for the forms
+- **Date:** 2026-12-16
+- **Decision:** Zod is gone together with the old API, but nine screens still use it to check a form
+  before saving.
+- **Options considered:** rewrite the checks with React Hook Form's own rules; keep Zod for forms.
+- **Why:** the forms work, and the Phase 8 redesign uses shadcn forms, which fit Zod.
+- **Trade-offs:** a rule can exist twice, in the form and in Pydantic. The server always decides.
+
+## 29. v1's API was removed after a last comparison
+- **Date:** 2026-12-16
+- **Decision:** The old API, Prisma and all scripts that used it are deleted. They stay in git history
+  (commit `d6f4b1f`).
+- **Options considered:** keep the old code for reference; delete it.
+- **Why:** the old routes did not check the second login step, so they must not go public. Before the
+  removal, 370 read requests ran through both APIs on the same copy of the demo data: 331 equal, 36
+  with the same data in another order, 3 different because of a known v1 bug (Due report). Writes are
+  covered by flows and messages recorded from v1 (`backend/tests/fixtures`).
+- **Trade-offs:** the demo data cannot be generated again until the seed is ported in Phase 9.
+
+## 30. Next.js 16.5.2 instead of 16.2.6
+- **Date:** 2026-12-16
+- **Decision:** Next.js was updated within version 16, with the other packages `npm audit` named.
+- **Options considered:** wait for Phase 9; update now.
+- **Why:** 16.2.6 has known holes, including remote code execution and a way around the login redirect.
+- **Trade-offs:** none seen: the build and every screen were checked afterwards.

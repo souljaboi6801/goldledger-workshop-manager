@@ -11,7 +11,7 @@ NEXT_PUBLIC_APP_NAME. The demo shop inside the app is "Demo Jewellery Works".
 
 ## Target stack
 - frontend/: Next.js 16, React 19, Tailwind v4, shadcn/ui, TanStack Query, Zustand,
-  Recharts, jsPDF (unchanged screens). Read frontend/AGENTS.md before touching it.
+  Recharts, Zod for form checks only (unchanged screens). Read frontend/AGENTS.md before touching it.
 - backend/: Python 3.12, uv, FastAPI + Uvicorn, Pydantic v2 + pydantic-settings,
   SQLAlchemy 2.0, psycopg 3, Alembic, httpx, twilio, resend, PyJWT,
   pytest, Ruff.
@@ -25,12 +25,14 @@ NEXT_PUBLIC_APP_NAME. The demo shop inside the app is "Demo Jewellery Works".
    email (ADMIN_2FA_EMAIL) are allowed. Never write any DB URL or secret into a committed
    file; only .env (gitignored) and .env.example (names only).
 3. No real client data anywhere: never copy from the live DB, never use real
-   customer names/phones. Only generated demo data (frontend/scripts/seed-demo.ts).
+   customer names/phones. Only generated demo data (the old seed-demo.ts is in git
+   history, commit d6f4b1f; Phase 9 ports it to backend/scripts/seed_demo.py).
    WhatsApp tests go only to my own number. Shop name comes from SHOP_NAME
    ('Demo Jewellery Works').
 4. Never drop, rename, or change existing tables/columns without asking me first.
    Additive changes only, through Alembic, after I approve.
-5. Never delete data. Never run reset scripts (scripts/full-reset.ts, reset-all-data.ts).
+5. Never delete data. Never run reset scripts (v1's full-reset.ts and reset-all-data.ts
+   were removed in Phase 7; do not bring them back).
 6. Never link this repo to the live Vercel project.
 
 ## Tools (project-scoped, see .mcp.json and .claude/skills)
