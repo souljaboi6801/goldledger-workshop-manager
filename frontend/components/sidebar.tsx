@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
-  Box, FileText, LayoutDashboard, LogOut, Moon, PencilLine, Receipt, ShoppingBag, Sun, Tag,
+  Box, FileText, LayoutDashboard, LogOut, Moon, PencilLine, Receipt, Scale, ShoppingBag, Sun, Tag,
   TrendingUp, UserCog, Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +17,7 @@ const MAIN = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
   { label: "Orders", href: "/orders", icon: ShoppingBag },
   { label: "Edit Orders", href: "/edit-orders", icon: PencilLine },
+  { label: "Due", href: "/due", icon: Scale },
   { label: "Expense", href: "/expense", icon: Receipt },
   { label: "Reports", href: "/reports", icon: FileText },
 ];

@@ -9,12 +9,12 @@ export type DueSide = "customer" | "shop" | "clear";
  * How a due is shown, everywhere: grams without a sign, plus who owes. Never show the grams
  * alone: without the direction, "19.810g" reads as the opposite half of the time.
  */
-export function describeDue(due: number): { grams: string; side: DueSide; label: string; color: string } {
-  if (isSettled(due)) return { grams: "0.000", side: "clear", label: "Cleared", color: "#16a34a" };
+export function describeDue(due: number): { grams: string; side: DueSide; label: string } {
+  if (isSettled(due)) return { grams: "0.000", side: "clear", label: "Cleared" };
   const grams = Math.abs(due).toFixed(3);
   return due > 0
-    ? { grams, side: "customer", label: "Customer owes", color: "#dc2626" }
-    : { grams, side: "shop", label: "Shop owes", color: "#2563aa" };
+    ? { grams, side: "customer", label: "Customer owes" }
+    : { grams, side: "shop", label: "Shop owes" };
 }
 
 /**

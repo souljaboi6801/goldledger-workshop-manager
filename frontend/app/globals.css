@@ -46,7 +46,8 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-:root {
+/* .paper: a bill keeps the light colours in dark mode too. */
+:root, .paper {
   --background: #ffffff;
   --foreground: #15211e;
   --card: #ffffff;
@@ -122,123 +123,7 @@ body {
   font-family: var(--font-anek), "Anek Tamil", system-ui, sans-serif;
 }
 
-/* ─── New theme color tokens ──────────────────────────── */
-:root {
-  --c-primary:       var(--primary);
-  --c-primary-dark:  var(--brand-active);
-  --c-primary-light: var(--accent);
-  --c-primary-mid:   #1f6252;
-  --c-accent:        #c8960c;
-  --c-accent-light:  #fdf3d7;
-
-  /* FIX 7: Orders tab palette (light) — referenced from inline styles */
-  --ord-bg:           var(--background);
-  --ord-card:         var(--card);
-  --ord-border:       var(--border);
-  --ord-divider:      #eaf2ef;
-  --ord-formhead-bg:  #eaf2ef;
-  --ord-thead-bg:     #eaf2ef;
-  --ord-thead-text:   #0b2f27;
-  --ord-thead-border: #d8e2de;
-  --ord-row:          #ffffff;
-  --ord-row-alt:      #ffffff;
-  --ord-row-hover:    #f3f8f6;
-  --ord-row-sel:      #eaf2ef;
-  --ord-text:         var(--foreground);
-  --ord-text-secondary: var(--muted-foreground);
-  --ord-text-muted:   var(--muted-foreground);
-  --ord-label:        var(--muted-foreground);
-  --ord-section:      #1f6252;
-  --ord-input-bg:     #ffffff;
-  --ord-calc-bg:      #fbf2dc;
-  --ord-calc-border:  #ecd9a6;
-  --ord-calc-text:    #855c00;
-  --ord-ro-bg:        #f3f8f6;
-  --ord-ro-border:    #d8e2de;
-  --ord-ro-text:      #55655f;
-  --ord-pill-bg:      #eaf2ef;
-  --ord-pill-text:    #0b2f27;
-  --ord-bill-bg:      #14493d;
-  --ord-clear-bg:     #ffffff;
-  --ord-clear-text:   #55655f;
-}
-
-.dark {
-  --c-primary-light: var(--accent);
-  --c-primary-dark:  #256757;
-  /* FIX 7: Orders tab palette (dark) */
-  --ord-bg:           var(--background);
-  --ord-card:         var(--card);
-  --ord-border:       var(--border);
-  --ord-divider:      #2b3b35;
-  --ord-formhead-bg:  #15211d;
-  --ord-thead-bg:     #1a2a24;
-  --ord-thead-text:   #d5e8e1;
-  --ord-thead-border: #2b3b35;
-  --ord-row:          #15211d;
-  --ord-row-alt:      #15211d;
-  --ord-row-hover:    #1c3029;
-  --ord-row-sel:      #1c3029;
-  --ord-text:         var(--foreground);
-  --ord-text-secondary: var(--muted-foreground);
-  --ord-text-muted:   var(--muted-foreground);
-  --ord-label:        var(--muted-foreground);
-  --ord-section:      #5fb39d;
-  --ord-input-bg:     #15211d;
-  --ord-calc-bg:      #2b2612;
-  --ord-calc-border:  #57491c;
-  --ord-calc-text:    #f0c04a;
-  --ord-ro-bg:        #111c18;
-  --ord-ro-border:    #2b3b35;
-  --ord-ro-text:      #9db0a9;
-  --ord-pill-bg:      #1c3029;
-  --ord-pill-text:    #d5e8e1;
-  --ord-bill-bg:      #1b5546;
-  --ord-clear-bg:     #15211d;
-  --ord-clear-text:   #9db0a9;
-}
-
 /* ─── Animations ─────────────────────────────────────── */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes slideInLeft {
-  from { opacity: 0; transform: translateX(-12px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes slideInRight {
-  from { opacity: 0; transform: translateX(12px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes scaleIn {
-  from { opacity: 0; transform: scale(0.96); }
-  to   { opacity: 1; transform: scale(1); }
-}
-
-@keyframes pulseGold {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(200, 150, 12, 0.35); }
-  50%      { box-shadow: 0 0 0 8px rgba(200, 150, 12, 0); }
-}
-
-@keyframes rowHighlight {
-  from { background-color: #fdf3d7; }
-  to   { background-color: transparent; }
-}
-
-@keyframes shimmer {
-  0%   { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-
-@keyframes dropdownOpen {
-  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-
 @keyframes comboItemIn {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -302,6 +187,8 @@ body {
     tr:has(> .pick) { position: relative; padding-left: 3rem; }
     td.pick { position: absolute; left: 0.75rem; top: 1rem; }
     td:empty { display: none; }
+    /* The buttons of a card sit at its right edge */
+    td:last-child:not([data-label], [colspan]) { grid-column-end: -1; }
     td[data-label]::before {
       content: attr(data-label);
       display: block;
@@ -310,54 +197,6 @@ body {
       color: var(--muted-foreground);
     }
   }
-}
-
-/* ─── Utility classes ────────────────────────────────── */
-.animate-in,
-.anim-fade {
-  animation: fadeIn 0.25s ease-out both;
-}
-.anim-slide-left  { animation: slideInLeft 0.3s ease-out both; }
-.anim-slide-right { animation: slideInRight 0.3s ease-out both; }
-.anim-scale       { animation: scaleIn 0.2s ease-out both; }
-.anim-row         { animation: fadeIn 0.2s ease-out both; animation-delay: calc(var(--row-index, 0) * 0.04s); }
-.anim-row-new     { animation: rowHighlight 1.5s ease-out; }
-.anim-pulse-gold  { animation: pulseGold 2s infinite; }
-.anim-pulse-once  { animation: pulseGold 1s ease 1; }
-
-.shimmer-bar {
-  background: linear-gradient(90deg, var(--muted) 25%, var(--border) 50%, var(--muted) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-}
-
-/* Button lift on hover */
-.btn-lift {
-  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
-}
-.btn-lift:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(11, 47, 39, 0.25);
-}
-.btn-lift:active:not(:disabled) {
-  transform: translateY(0);
-}
-
-/* Card hover shadow */
-.card-hover {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  transition: box-shadow 0.2s ease;
-}
-.card-hover:hover {
-  box-shadow: 0 4px 16px rgba(11, 47, 39, 0.1);
-}
-
-/* Status badge hover */
-.badge-pop {
-  transition: transform 0.1s ease;
-}
-.badge-pop:hover {
-  transform: scale(1.05);
 }
 
 /* Print only the designated print target(s), hide everything else (FIX 8) */
@@ -400,6 +239,8 @@ body {
 
   /* Keep each customer block together on one page where possible */
   .customer-print-section { page-break-inside: avoid; }
+  /* …but the first block starts under the title, not on a new page, when it is a long one */
+  .customer-print-section:first-of-type { page-break-inside: auto; }
 
   /* Wide report tables (Order History, status reports) must fit the page — no
      horizontal clipping. Distribute columns across the full width and let text wrap

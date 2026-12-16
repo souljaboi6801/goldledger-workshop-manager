@@ -610,7 +610,7 @@ function EmployeesReport() {
   );
 }
 
-/* ─── Due report (payment records + View → DuePaymentBill) ───────── */
+/* ─── Due report (one line per bill + its payment timeline) ───────── */
 interface DueOrderRow {
   id: string;
   tokenNo: number;

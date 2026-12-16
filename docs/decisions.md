@@ -316,3 +316,12 @@ decision changes, add a new entry that says which one it replaces.
 - **Options considered:** pages of 20 rows; letting the whole page grow.
 - **Why:** with many orders the page became very long, and search or Print was far away.
 - **Trade-offs:** on a phone there are two things to scroll, the list and the page.
+
+## 34. A bill always looks like paper, and risky clicks ask first
+- **Date:** 2026-12-16
+- **Decision:** The bill keeps its light colours in dark mode and has tighter spacing in print.
+  Every delete on the Master pages asks first, and a WhatsApp reminder always shows a preview.
+- **Options considered:** a dark bill on screen; deleting at once with an undo.
+- **Why:** what you see on screen is what prints, and most bills now fit on one page. A wrong
+  click could remove an employee or send a message to a customer.
+- **Trade-offs:** one more click for each delete or reminder.

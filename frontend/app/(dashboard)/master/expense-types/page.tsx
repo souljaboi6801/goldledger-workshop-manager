@@ -7,31 +7,25 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Trash2, Tag, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { ColumnDef } from "@tanstack/react-table";
-import { Button } from "@/components/ui/button";
-import { DataTable } from "@/components/data-table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { DeleteDialog, FormDialog, MasterHeading, RowActions, TextField } from "@/components/master-parts";
+import { Cell, ListState, PanelHeading, RowsTable, SearchBox } from "@/components/screen-parts";
 import { apiFetch, readError } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import type { ExpenseType } from "@/types";
 
 const schema = z.object({ name: z.string().min(1, "Name required") });
-type FormType = z.infer<typeof schema>;
+type TypeForm = z.infer<typeof schema>;
 
 export default function ExpenseTypesPage() {
   const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ExpenseType | null>(null);
 
-  const form = useForm<FormType>({
-    resolver: zodResolver(schema),
-    defaultValues: { name: "" },
-  });
+  const form = useForm<TypeForm>({ resolver: zodResolver(schema), defaultValues: { name: "" } });
 
-  const { data: types, isLoading } = useQuery({
+  const { data: types = [], isLoading } = useQuery({
     queryKey: ["expense-types"],
     queryFn: async () => {
       const res = await apiFetch("/expense-types");
@@ -40,19 +34,14 @@ export default function ExpenseTypesPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: FormType) => {
-      const res = await apiFetch("/expense-types", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
+    mutationFn: async (data: TypeForm) => {
+      const res = await apiFetch("/expense-types", { method: "POST", body: JSON.stringify(data) });
       if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["expense-types"] });
       toast.success("Expense type created");
       setDialogOpen(false);
-      form.reset();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -64,68 +53,51 @@ export default function ExpenseTypesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["expense-types"] });
-      toast.success("Deleted");
+      toast.success("Expense type deleted");
     },
     onError: (e: Error) => toast.error(e.message),
+    onSettled: () => setDeleteTarget(null),
   });
 
-  const columns: ColumnDef<ExpenseType>[] = [
-    { accessorKey: "name", header: "Category Name" },
-    { accessorKey: "createdAt", header: "Created", cell: ({ row }) => formatDate(row.original.createdAt) },
-    {
-      id: "actions",
-      cell: ({ row }) => (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-destructive hover:text-destructive"
-          onClick={() => deleteMutation.mutate(row.original.id)}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
-      ),
-    },
-  ];
+  const rows = types.filter((t) => t.name.toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Tag className="h-6 w-6 text-[var(--c-primary)]" /> Expense Types
-          </h2>
-          <p className="text-muted-foreground text-sm mt-1">Manage expense categories</p>
-        </div>
-        <Button onClick={() => { form.reset(); setDialogOpen(true); }} className="bg-[var(--c-primary)] hover:bg-[var(--c-primary-dark)] text-white">
-          <Plus className="mr-2 h-4 w-4" /> Add Type
-        </Button>
-      </div>
+    <div className="max-w-3xl">
+      <MasterHeading title="Expense Types" addLabel="Add Type" onAdd={() => { form.reset({ name: "" }); setDialogOpen(true); }} />
+      <PanelHeading title="All types" count={isLoading ? undefined : rows.length}>
+        <SearchBox value={search} onChange={setSearch} placeholder="Search types..." />
+      </PanelHeading>
+      <ListState loading={isLoading} empty={rows.length === 0} title="No expense types found"
+        hint={search ? "Try a different name" : "Use Add Type to add the first one"}>
+        <RowsTable cardsBelow={0}>
+          <thead>
+            <tr>
+              <th>Category Name</th>
+              <th>Created</th>
+              <th><span className="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((t) => (
+              <tr key={t.id}>
+                <Cell label="Category Name" className="break-words font-medium">{t.name}</Cell>
+                <Cell label="Created" className="whitespace-nowrap tabular-nums">{formatDate(t.createdAt)}</Cell>
+                <td><RowActions name={t.name} onDelete={() => setDeleteTarget(t)} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </RowsTable>
+      </ListState>
 
-      <DataTable columns={columns} data={types ?? []} searchKey="name" isLoading={isLoading} />
+      <FormDialog title="Add Expense Type" open={dialogOpen} onOpenChange={setDialogOpen} form={form}
+        onSave={(v) => createMutation.mutate(v)} saving={createMutation.isPending} saveLabel="Add Type">
+        <TextField form={form} name="name" label="Category Name *" placeholder="e.g. Rent, Labour" />
+      </FormDialog>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Add Expense Type</DialogTitle></DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit((v) => createMutation.mutate(v))} className="space-y-4">
-              <FormField control={form.control} name="name" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Category Name *</FormLabel>
-                  <FormControl><Input placeholder="e.g. Rent, Labour" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" className="bg-[var(--c-primary)] hover:bg-[var(--c-primary-dark)] text-white" disabled={createMutation.isPending}>
-                  {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Create
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      <DeleteDialog title="Delete Expense Type" open={!!deleteTarget} onClose={() => setDeleteTarget(null)}
+        onDelete={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)} deleting={deleteMutation.isPending}>
+        Delete <strong>{deleteTarget?.name}</strong>? This cannot be undone.
+      </DeleteDialog>
     </div>
   );
 }

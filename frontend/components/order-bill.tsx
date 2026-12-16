@@ -7,7 +7,9 @@
  */
 
 import { formatMeasuredWeight } from "@/lib/weightCalc";
+import { dueTone } from "@/components/screen-parts";
 import { billDue, describeDue, dueTimeline, getOrderCurrentDue } from "@/lib/order-due";
+import { cn } from "@/lib/utils";
 
 const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 
@@ -67,23 +69,42 @@ function gMeasured(v?: number | null): string {
   return `${formatMeasuredWeight(v ?? 0)} g`;
 }
 
-const labelStyle: React.CSSProperties = { color: "#64748b", fontSize: "12px" };
-const valueStyle: React.CSSProperties = { color: "#0f172a", fontSize: "12px", fontWeight: 600, textAlign: "right" };
-const sectionStyle: React.CSSProperties = {
-  margin: "0 0 6px 0", fontSize: "11px", fontWeight: 700,
-  letterSpacing: "0.08em", color: "#1e3a5f", textTransform: "uppercase",
-};
-
-function Row({ label, value, color, weight }: { label: string; value: React.ReactNode; color?: string; weight?: number }) {
+/** A part of the bill. A line above it keeps the parts easy to find on paper. */
+function Part({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "2px 0" }}>
-      <span style={labelStyle}>{label}</span>
-      <span style={{ ...valueStyle, color: color ?? "#0f172a", fontWeight: weight ?? 600 }}>{value}</span>
+    <section className="mt-4 break-inside-avoid border-t pt-3 print:mt-2.5 print:pt-2">
+      <h3 className="mb-2 text-base font-semibold text-primary print:mb-1 print:text-sm">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** Facts side by side: as many in a row as fit. */
+function Facts({ children }: { children: React.ReactNode }) {
+  return <dl className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-5 gap-y-2.5 print:gap-y-1.5">{children}</dl>;
+}
+
+function Row({ label, value, className, wide = false }: {
+  label: string; value: React.ReactNode; className?: string; wide?: boolean | "two";
+}) {
+  return (
+    <div className={cn("min-w-0", wide && (wide === "two" ? "col-span-2" : "col-span-full"))}>
+      <dt className="text-[13px] text-muted-foreground print:leading-tight">{label}</dt>
+      <dd className={cn("break-words text-[15px] font-medium tabular-nums print:leading-tight", className)}>{value}</dd>
     </div>
   );
 }
 
-const Divider = () => <div style={{ borderTop: "1px dashed #e2e8f0", margin: "12px 0" }} />;
+/** An amount the customer looks for: the figure is large, the note under it says what it means. */
+function Amount({ label, value, note, tone }: { label: string; value: React.ReactNode; note?: React.ReactNode; tone: string }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 border-t pt-2 print:mt-1.5 print:pt-1.5">
+      <span className="text-[15px] font-semibold">{label}</span>
+      <span className={cn("text-lg font-semibold tabular-nums", tone)}>{value}</span>
+      {note && <p className="w-full text-right text-[13px] text-muted-foreground">{note}</p>}
+    </div>
+  );
+}
 
 function touchTypeLabel(o: BillOrder): string {
   if (o.touchType === "full") return "Full Touch";
@@ -91,10 +112,11 @@ function touchTypeLabel(o: BillOrder): string {
   return "Half Touch";
 }
 
-/* small table cell styles for the consolidated ITEMS section */
-const itTh: React.CSSProperties = { textAlign: "left", padding: "3px 5px", fontSize: "10.5px", color: "#64748b", borderBottom: "1px solid #cbd5e1", whiteSpace: "nowrap" };
-const itTd: React.CSSProperties = { padding: "3px 5px", fontSize: "11px", color: "#334155", borderBottom: "1px solid #eef2f7" };
+const th = "whitespace-nowrap px-1.5 py-1.5 text-left text-[13px] print:py-1 font-medium text-muted-foreground first:pl-0 last:pr-0";
+const td = "px-1.5 py-1.5 text-sm print:py-1 first:pl-0 last:pr-0";
+const num = "text-right tabular-nums";
 
+/** Always black on white, like paper, also in dark mode (see .paper in globals.css). */
 export function OrderBill({ items }: { items: BillOrder[] }) {
   if (!items || items.length === 0) return null;
   // Sort by id ASC so the "primary" record is deterministic and matches the
@@ -109,7 +131,6 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
   const first = sorted[0];
   const phone = !!first.phoneOrder;
   const bal = first.balance ?? first.orderBalance ?? 0;
-  const balColor = bal > 0 ? "#dc2626" : bal < 0 ? "#2563aa" : "#16a34a";
   const statusLabel = first.status.charAt(0).toUpperCase() + first.status.slice(1);
   const isDelivered = first.status === "delivered" || first.givenWeight != null;
   // Bill-level completion: the due/balance figures are only meaningful once EVERY item in
@@ -139,99 +160,102 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
   const { remaining: remainingForThisOrder, settled: isSettled, returned } = getOrderCurrentDue(items);
   const dueNow = billDue(items);
   const hasOrderPayments = orderPayments.length > 0;
+  const tone = (due: number) => (describeDue(due).side === "clear" ? "text-primary" : dueTone(due));
 
   return (
-    <div style={{ fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace", background: "#fff", padding: "20px", color: "#0f172a" }}>
-      <div style={{ textAlign: "center" }}>
-        <div style={{ fontSize: "18px", fontWeight: 700, color: "#1e3a5f", letterSpacing: "0.04em" }}>{SHOP_NAME}</div>
-        <div style={{ fontSize: "12px", color: "#64748b" }}>Gold Jewellery</div>
+    <div className="paper bg-background p-5 text-foreground print:p-0 print:leading-tight print:[zoom:0.94]">
+      <header className="text-center">
+        <div className="text-[22px] font-semibold leading-tight text-primary">{SHOP_NAME}</div>
+        <div className="text-sm text-muted-foreground">Gold Jewellery</div>
+      </header>
+
+      <div className="mt-3 border-t pt-3 print:mt-2 print:pt-2">
+        <Facts>
+          <Row label="Token" value={String(first.tokenNo).padStart(3, "0")} className="font-semibold" />
+          <Row label="Bill" value={first.billNo} className="font-semibold" />
+          <Row label="Date" value={fmtDate(first.recDate)} />
+          <Row label="Time" value={fmtTime(first.recDate)} />
+        </Facts>
       </div>
 
-      <Divider />
-      <Row label="Token" value={String(first.tokenNo).padStart(3, "0")} />
-      <Row label="Bill" value={first.billNo} />
-      <Row label="Date" value={fmtDate(first.recDate)} />
-      <Row label="Time" value={fmtTime(first.recDate)} />
+      <Part title="Customer Details">
+        <Facts>
+          <Row wide="two" label="Name" value={`${first.customer?.name ?? "—"}${first.customer?.customerCode ? ` (ID: ${first.customer.customerCode})` : ""}`} />
+          <Row label="Phone" value={first.customer?.phone || "—"} />
+          <Row label="Area" value={first.customer?.city || "—"} />
+        </Facts>
+      </Part>
 
-      <Divider />
-      <p style={sectionStyle}>Customer Details</p>
-      <Row label="Name" value={`${first.customer?.name ?? "—"}${first.customer?.customerCode ? ` (ID: ${first.customer.customerCode})` : ""}`} />
-      <Row label="Phone" value={first.customer?.phone || "—"} />
-      <Row label="Area" value={first.customer?.city || "—"} />
+      <Part title="Measurements (shared across all items)">
+        <Facts>
+          <Row label="Fineness" value={m((first.fineness ?? 0).toFixed(3))} />
+          <Row label="Touch Type" value={m(touchTypeLabel(first))} />
+          <Row label="Touch Value" value={m((first.touchValue ?? 0).toFixed(3))} />
+          <Row label="Weight (Original)" value={m(gMeasured(first.weight))} className="font-semibold" />
+          <Row label="Phone Order" value={phone ? "Yes" : "No"} />
+          <Row label="Previous Due" value={g(bal)} className={cn("font-semibold", tone(bal))} />
+          {first.weightRemarks?.trim() && <Row wide label="Weight Remarks" value={first.weightRemarks} />}
+        </Facts>
+      </Part>
 
-      <Divider />
-      <p style={sectionStyle}>Measurements (shared across all items)</p>
-      <Row label="Fineness" value={m((first.fineness ?? 0).toFixed(3))} />
-      <Row label="Touch Type" value={m(touchTypeLabel(first))} />
-      <Row label="Touch Value" value={m((first.touchValue ?? 0).toFixed(3))} />
-      <Row label="Weight (Original)" value={m(gMeasured(first.weight))} />
-      <Row label="Phone Order" value={phone ? "Yes" : "No"} />
-      <Row label="Previous Due" value={g(bal)} color={balColor} weight={700} />
-      {first.weightRemarks?.trim() && <Row label="Weight Remarks" value={first.weightRemarks} />}
-
-      <Divider />
-      <p style={sectionStyle}>Items ({items.length})</p>
-      <table style={{ width: "100%", borderCollapse: "collapse", marginTop: "2px" }}>
-        <thead>
-          <tr>
-            <th style={itTh}>#</th>
-            <th style={itTh}>Model</th>
-            <th style={itTh}>Length</th>
-            <th style={itTh}>Clip</th>
-            <th style={itTh}>Seal</th>
-            <th style={{ ...itTh, textAlign: "right" }}>Final Wt</th>
-            <th style={{ ...itTh, textAlign: "right" }}>Making</th>
-            <th style={itTh}>Employee</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((it, i) => (
-            <tr key={i}>
-              <td style={itTd}>{i + 1}</td>
-              <td style={itTd}>{it.model?.name ?? "—"}</td>
-              <td style={itTd}>{it.length ? `${it.length} ${it.lengthUnit ?? ""}`.trim() : "—"}</td>
-              <td style={itTd}>{it.clip || "—"}</td>
-              <td style={itTd}>{it.seal || "—"}</td>
-              <td style={{ ...itTd, textAlign: "right" }}>{g(it.finalWeight)}</td>
-              <td style={{ ...itTd, textAlign: "right" }}>{`₹${(it.makingCharges ?? 0).toLocaleString("en-IN")}`}</td>
-              <td style={itTd}>{it.employee?.name ?? "—"}</td>
-            </tr>
-          ))}
-          <tr>
-            <td style={{ ...itTd, fontWeight: 700, borderBottom: "none" }} colSpan={5}>Total</td>
-            <td style={{ ...itTd, textAlign: "right", fontWeight: 700, borderBottom: "none" }}>{g(itemsTotalFinal)}</td>
-            <td style={{ ...itTd, borderBottom: "none" }} colSpan={2} />
-          </tr>
-        </tbody>
-      </table>
-      {anyRemarks && (
-        <div style={{ marginTop: "6px" }}>
-          <p style={{ ...sectionStyle, margin: "0 0 2px 0" }}>Remarks</p>
-          {sorted.map((it, i) => (it.remarks ?? "").trim() ? (
-            <p key={i} style={{ ...labelStyle, fontSize: "11px", margin: "2px 0 0 0" }}>
-              <strong>#{i + 1} {it.model?.name ?? "Item"}</strong> — Remarks: {it.remarks}
-            </p>
-          ) : null)}
+      <Part title={`Items (${items.length})`}>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="border-b border-input">
+                <th className={th}>#</th>
+                <th className={th}>Model</th>
+                <th className={th}>Length</th>
+                <th className={th}>Clip</th>
+                <th className={th}>Seal</th>
+                <th className={cn(th, "text-right")}>Final Wt</th>
+                <th className={cn(th, "text-right")}>Making</th>
+                <th className={th}>Employee</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((it, i) => (
+                <tr key={i} className="border-b">
+                  <td className={td}>{i + 1}</td>
+                  <td className={td}>{it.model?.name ?? "—"}</td>
+                  <td className={td}>{it.length ? `${it.length} ${it.lengthUnit ?? ""}`.trim() : "—"}</td>
+                  <td className={td}>{it.clip || "—"}</td>
+                  <td className={td}>{it.seal || "—"}</td>
+                  <td className={cn(td, num, "whitespace-nowrap")}>{g(it.finalWeight)}</td>
+                  <td className={cn(td, num)}>{`₹${(it.makingCharges ?? 0).toLocaleString("en-IN")}`}</td>
+                  <td className={td}>{it.employee?.name ?? "—"}</td>
+                </tr>
+              ))}
+              <tr className="font-semibold">
+                <td className={td} colSpan={5}>Total</td>
+                <td className={cn(td, num, "whitespace-nowrap")}>{g(itemsTotalFinal)}</td>
+                <td colSpan={2} />
+              </tr>
+            </tbody>
+          </table>
         </div>
-      )}
+        {anyRemarks && (
+          <div className="mt-2 text-sm">
+            <p className="font-semibold text-primary">Remarks</p>
+            {sorted.map((it, i) => (it.remarks ?? "").trim() ? (
+              <p key={i}>
+                <strong className="font-semibold">#{i + 1} {it.model?.name ?? "Item"}</strong> — Remarks: {it.remarks}
+              </p>
+            ) : null)}
+          </div>
+        )}
+      </Part>
 
       {/* Partial bill — items still pending: show progress, NEVER a due/settled figure
           (due is deferred until the whole bill is finished). */}
       {!allItemsComplete && completedItems.length > 0 && (
-        <>
-          <Divider />
-          <p style={sectionStyle}>Completion Status</p>
-          <Row label="Progress" value={`${completedItems.length} of ${sorted.length} items completed`} />
-          <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "2px 0" }}>
-            <span style={labelStyle}>Remaining</span>
-            <span style={{ ...valueStyle, color: "#b45309", fontWeight: 600 }}>
-              {pendingItems.map((it) => it.model?.name ?? "Item").join(", ")}
-            </span>
-          </div>
-          <p style={{ ...labelStyle, color: "#94a3b8", fontSize: "11px", textAlign: "right", margin: "2px 0 0 0" }}>
-            Due will be calculated once all items are finished.
-          </p>
-        </>
+        <Part title="Completion Status">
+          <Facts>
+            <Row wide label="Progress" value={`${completedItems.length} of ${sorted.length} items completed`} />
+            <Row wide label="Remaining" value={pendingItems.map((it) => it.model?.name ?? "Item").join(", ")} />
+          </Facts>
+          <p className="mt-2 text-sm text-muted-foreground">Due will be calculated once all items are finished.</p>
+        </Part>
       )}
 
       {allItemsComplete && (() => {
@@ -242,231 +266,114 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
         const sumWastage = sorted.reduce((s, it) => s + (it.wastage ?? 0), 0);
         const totalW = sumFinished + sumWastage;
         const currentDue = totalW - (first.weight ?? 0);
-        const rawAbs = Math.abs(currentDue);
-        const cdColor = dueNow.color;
-        const cdHelper = dueNow.side === "clear" ? "Fully balanced" : `${dueNow.label} this amount from this order`;
+        const helper = dueNow.side === "clear" ? "Fully balanced" : `${dueNow.label} this amount from this order`;
+        // Total Due = Previous Due + this order's REMAINING contribution
+        // (0 if returned/settled), so it reflects the live running balance.
+        const totalDue = bal + remainingForThisOrder;
+        const tdSettled = Math.abs(totalDue) < 0.001;
         return (
-          <>
-            <Divider />
-            <p style={sectionStyle}>Completion</p>
-            <Row label="Finished Weight" value={g(sumFinished)} />
-            <Row label="Wastage" value={g(sumWastage)} />
-            <Row label="Total Weight" value={g(totalW)} />
+          <Part title="Completion">
+            <Facts>
+              <Row label="Finished Weight" value={g(sumFinished)} />
+              <Row label="Wastage" value={g(sumWastage)} />
+              <Row label="Total Weight" value={g(totalW)} className="font-semibold" />
+            </Facts>
 
             {/* Current Due — reflects settlement state, not the frozen raw figure */}
             {returned ? (
-              <>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "2px 0" }}>
-                  <span style={labelStyle}>Current Due</span>
-                  <span style={{ ...valueStyle, color: "#16a34a", fontWeight: 700 }}>
-                    ✓ Returned (was {rawAbs.toFixed(3)}g)
-                  </span>
-                </div>
-                <p style={{ ...labelStyle, color: "#16a34a", fontSize: "11px", textAlign: "right", margin: "2px 0 0 0" }}>
-                  Excess gold given back to customer at delivery
-                </p>
-              </>
+              <Amount label="Current Due" tone="text-primary" value={`✓ Returned (was ${Math.abs(currentDue).toFixed(3)}g)`}
+                note="Excess gold given back to customer at delivery" />
             ) : isSettled && hasOrderPayments ? (
-              <>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "2px 0" }}>
-                  <span style={labelStyle}>Current Due</span>
-                  <span style={{ ...valueStyle, color: "#16a34a", fontWeight: 700 }}>✓ Settled (0.000g)</span>
-                </div>
-                <p style={{ ...labelStyle, color: "#94a3b8", fontSize: "11px", textAlign: "right", margin: "2px 0 0 0" }}>
-                  was {g(currentDue)}, fully resolved
-                </p>
-              </>
-            ) : hasOrderPayments ? (
-              <>
-                <Row label="Current Due" value={g(remainingForThisOrder)} color={cdColor} weight={700} />
-                <p style={{ ...labelStyle, color: "#94a3b8", fontSize: "11px", textAlign: "right", margin: "2px 0 0 0" }}>
-                  {cdHelper} (originally {g(currentDue)})
-                </p>
-              </>
+              <Amount label="Current Due" tone="text-primary" value="✓ Settled (0.000g)" note={`was ${g(currentDue)}, fully resolved`} />
             ) : (
-              <>
-                <Row label="Current Due" value={g(remainingForThisOrder)} color={cdColor} weight={700} />
-                <p style={{ ...labelStyle, color: "#94a3b8", fontSize: "11px", textAlign: "right", margin: "2px 0 0 0" }}>
-                  {cdHelper}
-                </p>
-              </>
+              <Amount label="Current Due" tone={tone(remainingForThisOrder)} value={g(remainingForThisOrder)}
+                note={hasOrderPayments ? `${helper} (originally ${g(currentDue)})` : helper} />
             )}
-
-            {(() => {
-              // Total Due = Previous Due + this order's REMAINING contribution
-              // (0 if returned/settled), so it reflects the live running balance.
-              const totalDue = bal + remainingForThisOrder;
-              const tdSettled = Math.abs(totalDue) < 0.001;
-              const tdColor = tdSettled ? "#16a34a" : totalDue > 0 ? "#dc2626" : "#2563aa";
-              const tdHelper = tdSettled
-                ? null
-                : totalDue > 0
+            <Amount label="Total Due" tone={tdSettled ? "text-primary" : dueTone(totalDue)}
+              value={tdSettled ? "✓ 0.000 g — Fully Settled" : g(totalDue)}
+              note={tdSettled ? null : totalDue > 0
                 ? "Customer's total outstanding due after this order"
-                : "Shop's total outstanding due to customer after this order";
-              return (
-                <>
-                  <div style={{
-                    display: "flex", justifyContent: "space-between", gap: "12px",
-                    borderTop: "1px solid #e2e8f0", paddingTop: "8px", marginTop: "6px",
-                  }}>
-                    <span style={{ ...labelStyle, fontSize: "14px", fontWeight: 700, color: "#475569" }}>Total Due</span>
-                    <span style={{ ...valueStyle, fontSize: "14px", fontWeight: 700, color: tdColor }}>
-                      {tdSettled ? "✓ 0.000 g — Fully Settled" : g(totalDue)}
-                    </span>
-                  </div>
-                  {tdHelper && (
-                    <p style={{ ...labelStyle, color: "#94a3b8", fontSize: "11px", textAlign: "right", margin: "2px 0 0 0" }}>
-                      {tdHelper}
-                    </p>
-                  )}
-                </>
-              );
-            })()}
-          </>
+                : "Shop's total outstanding due to customer after this order"} />
+          </Part>
         );
       })()}
 
       {(isDelivered || first.expectedDelivery) && (
-        <>
-          <Divider />
-          <p style={sectionStyle}>Delivery</p>
-          {isDelivered && <Row label="Given Weight" value={gMeasured(first.givenWeight ?? first.weight)} />}
-          {isDelivered && <Row label="Delivered On" value={fmtDate(first.deliveredAt ?? first.recDate)} />}
-          <Row label="Expected Delivery" value={fmtDate(first.expectedDelivery)} />
-        </>
+        <Part title="Delivery">
+          <Facts>
+            {isDelivered && <Row label="Given Weight" value={gMeasured(first.givenWeight ?? first.weight)} />}
+            {isDelivered && <Row label="Delivered On" value={fmtDate(first.deliveredAt ?? first.recDate)} />}
+            <Row label="Expected Delivery" value={fmtDate(first.expectedDelivery)} />
+          </Facts>
+        </Part>
       )}
 
-      <Divider />
-      <Row label="Status" value={`${first.status === "completed" || first.status === "delivered" ? "✓ " : ""}${statusLabel}`} />
-      {/* Single employee line only as a fallback when every item shares one employee;
-          otherwise the per-item Employee column in the Items table is authoritative. */}
-      {allSameEmployee && <Row label="Employee" value={first.employee?.name ?? "—"} />}
+      <div className="mt-4 border-t pt-3 print:mt-2.5 print:pt-2">
+        <Facts>
+          <Row label="Status" value={`${first.status === "completed" || first.status === "delivered" ? "✓ " : ""}${statusLabel}`} />
+          {/* Single employee line only as a fallback when every item shares one employee;
+              otherwise the per-item Employee column in the Items table is authoritative. */}
+          {allSameEmployee && <Row label="Employee" value={first.employee?.name ?? "—"} />}
+        </Facts>
+      </div>
 
       {/* Settlement status — reflects the LIVE resolution state of this order's balance
           (gold returned at delivery, or payments linked via relatedOrderId), instead of
           freezing the original (possibly negative) figure. */}
-      {allItemsComplete && (returned || hasOrderPayments || Math.abs(rawOrderBalance) > 0.0005) && (() => {
-        const settledBox: React.CSSProperties = {
-          background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "6px",
-          padding: "10px 14px", color: "#16a34a", fontSize: "12px",
-        };
-        const pendingBox: React.CSSProperties = {
-          background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "6px",
-          padding: "10px 14px", color: "#1e40af", fontSize: "12px",
-        };
-        let body: React.ReactNode;
-        if (returned) {
-          body = (
-            <div style={settledBox}>
-              <p style={{ margin: 0, fontWeight: 700 }}>✓ Excess gold returned to customer at delivery</p>
-              <p style={{ margin: "3px 0 0 0", fontSize: "11px" }}>
-                {fmtDate(first.deliveredAt ?? first.recDate)} — was {Math.abs(rawOrderBalance).toFixed(3)}g
-              </p>
-            </div>
-          );
-        } else if (hasOrderPayments) {
-          body = (
-            <div style={isSettled ? settledBox : pendingBox}>
-              <p style={{ margin: "0 0 4px 0", fontWeight: 700 }}>
-                {isSettled ? "✓ Payment History:" : "Payment History:"}
-              </p>
-              {orderPayments.map((p, i) => (
-                <p key={i} style={{ margin: "2px 0 0 0", fontSize: "11px" }}>
-                  {fmtDate(p.paidAt)} — {p.byShop ? "Returned by shop" : "Paid"} {p.amountPaid.toFixed(3)}g
-                </p>
-              ))}
-              <p style={{ margin: "5px 0 0 0", fontWeight: 700 }}>
-                {isSettled ? "Fully Settled" : `${dueNow.label} ${dueNow.grams}g`}
-              </p>
-            </div>
-          );
-        } else {
-          body = (
-            <div style={pendingBox}>
-              <p style={{ margin: 0, fontWeight: 700 }}>
-                ⚠ Pending — {dueNow.label} {dueNow.grams}g
-              </p>
-            </div>
-          );
-        }
-        return (
-          <>
-            <Divider />
-            <p style={sectionStyle}>Settlement Status</p>
-            {body}
-          </>
-        );
-      })()}
+      {allItemsComplete && (returned || hasOrderPayments || Math.abs(rawOrderBalance) > 0.0005) && (
+        <Part title="Settlement Status">
+          <div className={cn("rounded-md border border-current px-4 py-2.5 text-sm", returned || isSettled ? "text-primary" : dueTone(remainingForThisOrder))}>
+            {returned ? (
+              <>
+                <p className="font-semibold">✓ Excess gold returned to customer at delivery</p>
+                <p>{fmtDate(first.deliveredAt ?? first.recDate)} — was {Math.abs(rawOrderBalance).toFixed(3)}g</p>
+              </>
+            ) : hasOrderPayments ? (
+              <>
+                <p className="font-semibold">{isSettled ? "✓ Payment History:" : "Payment History:"}</p>
+                {orderPayments.map((p, i) => (
+                  <p key={i}>{fmtDate(p.paidAt)} — {p.byShop ? "Returned by shop" : "Paid"} {p.amountPaid.toFixed(3)}g</p>
+                ))}
+                <p className="font-semibold">{isSettled ? "Fully Settled" : `${dueNow.label} ${dueNow.grams}g`}</p>
+              </>
+            ) : (
+              <p className="font-semibold">⚠ Pending — {dueNow.label} {dueNow.grams}g</p>
+            )}
+          </div>
+        </Part>
+      )}
 
       {/* The due of THIS bill after each payment. (A payment's stored balanceDue is the
           customer's total over all bills, which is a different figure.) */}
-      {hasOrderPayments && (() => {
-        return (
-          <>
-            <Divider />
-            <p style={sectionStyle}>Payment History For This Order</p>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px", marginTop: "4px" }}>
-              <thead>
-                <tr style={{ borderBottom: "1px solid #cbd5e1", color: "#64748b" }}>
-                  <th style={{ textAlign: "left", padding: "3px 4px" }}>Date</th>
-                  <th style={{ textAlign: "right", padding: "3px 4px" }}>Amount</th>
-                  <th style={{ textAlign: "right", padding: "3px 4px" }}>Remaining</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orderPayments.map((p, i) => {
-                  const after = describeDue(p.due);
-                  return (
-                    <tr key={i} style={{ borderBottom: "1px solid #eef2f7" }}>
-                      <td style={{ padding: "3px 4px", color: "#334155" }}>{fmtDate(p.paidAt)}</td>
-                      <td style={{ padding: "3px 4px", textAlign: "right", color: "#16a34a", fontWeight: 600 }}>{p.byShop ? "Returned" : "Paid"} {p.amountPaid.toFixed(3)}g</td>
-                      <td style={{ padding: "3px 4px", textAlign: "right", color: after.color, fontWeight: 600 }}>
-                        {after.grams}g {after.side === "clear" ? "✓ " : ""}{after.label}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </>
-        );
-      })()}
+      {hasOrderPayments && (
+        <Part title="Payment History For This Order">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="border-b border-input">
+                <th className={th}>Date</th>
+                <th className={cn(th, "text-right")}>Amount</th>
+                <th className={cn(th, "text-right")}>Remaining</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orderPayments.map((p, i) => {
+                const after = describeDue(p.due);
+                return (
+                  <tr key={i} className="border-b last:border-b-0">
+                    <td className={td}>{fmtDate(p.paidAt)}</td>
+                    <td className={cn(td, num, "font-medium")}>{p.byShop ? "Returned" : "Paid"} {p.amountPaid.toFixed(3)}g</td>
+                    <td className={cn(td, num, "font-medium", tone(p.due))}>
+                      {after.grams}g {after.side === "clear" ? "✓ " : ""}{after.label}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Part>
+      )}
 
-      <Divider />
-      <p style={{ textAlign: "center", color: "#94a3b8", fontSize: "11px", marginTop: "16px", marginBottom: 0 }}>
-        Thank you!
-      </p>
-    </div>
-  );
-}
-
-/** Due payment record card (Reports > Due "View"). */
-export interface DuePaymentRecord {
-  customerName: string;
-  customerCode?: string | null;
-  paidAt: string;
-  previousDue: number;
-  amountPaid: number;
-  balanceDue: number;
-  notes?: string | null;
-  relatedToken?: number | null;
-}
-
-export function DuePaymentBill({ record }: { record: DuePaymentRecord }) {
-  return (
-    <div style={{ fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace", background: "#fff", padding: "20px", color: "#0f172a" }}>
-      <div style={{ textAlign: "center", fontSize: "16px", fontWeight: 700, color: "#1e3a5f", letterSpacing: "0.04em" }}>
-        DUE PAYMENT RECORD
-      </div>
-      <Divider />
-      <Row label="Customer" value={`${record.customerName}${record.customerCode ? ` (ID: ${record.customerCode})` : ""}`} />
-      <Row label="Date" value={fmtDate(record.paidAt)} />
-      <Divider />
-      <Row label="Previous Due" value={g(record.previousDue)} />
-      <Row label="Amount Paid" value={g(record.amountPaid)} color="#16a34a" weight={700} />
-      <Row label="Balance Due" value={g(record.balanceDue)} color={record.balanceDue > 0 ? "#dc2626" : "#16a34a"} weight={700} />
-      <Row label="Notes" value={record.notes || "—"} />
-      <Row label="Related Order" value={record.relatedToken ? `Token #${record.relatedToken}` : "—"} />
+      <p className="mt-4 border-t pt-3 text-center print:mt-2.5 print:pt-2 text-sm text-muted-foreground">Thank you!</p>
     </div>
   );
 }

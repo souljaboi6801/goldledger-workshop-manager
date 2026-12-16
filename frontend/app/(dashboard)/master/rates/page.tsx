@@ -4,24 +4,17 @@ export const dynamic = "force-dynamic";
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { TrendingUp, Loader2, RefreshCw, Check } from "lucide-react";
+import { Check, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { ColumnDef } from "@tanstack/react-table";
-import { DataTable } from "@/components/data-table";
-import { inputClassName } from "@/components/ui/input";
+import { KARATS, RateChart, type Karat, type RatePoint } from "@/components/rate-chart";
+import { Cell, Field, ListState, Notice, PanelHeading, RowsTable, fieldClass } from "@/components/screen-parts";
+import { Button } from "@/components/ui/button";
 import { DecimalInput } from "@/components/ui/decimal-input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-} from "recharts";
+import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetch, readError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { GoldRate } from "@/types";
 
-const KARATS = ["24K", "22K", "18K"] as const;
-type Karat = (typeof KARATS)[number];
-
-type HistoryPoint = { date: string; "24K"?: number; "22K"?: number; "18K"?: number };
 type ScrapeResponse = {
   success: boolean;
   rates?: Record<string, number>;
@@ -29,8 +22,6 @@ type ScrapeResponse = {
   source?: string;
   note?: string;
 };
-
-const TOP_BORDER: Record<Karat, string> = { "24K": "var(--c-primary)", "22K": "#c8960c", "18K": "#64748b" };
 
 function timeSince(date: Date) {
   const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
@@ -57,7 +48,7 @@ export default function RatesPage() {
     queryKey: ["gold-rate-history"],
     queryFn: async () => {
       const res = await apiFetch("/gold-rate/history");
-      return ((await res.json()).data ?? []) as HistoryPoint[];
+      return ((await res.json()).data ?? []) as RatePoint[];
     },
   });
 
@@ -106,147 +97,91 @@ export default function RatesPage() {
       .filter((r) => r.karat === k)
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
 
-  const columns: ColumnDef<GoldRate>[] = [
-    { accessorKey: "karat", header: "Karat" },
-    { accessorKey: "ratePerGram", header: "Rate / Gram", cell: ({ row }) => formatCurrency(row.original.ratePerGram) },
-    { accessorKey: "updatedAt", header: "Updated At", cell: ({ row }) => formatDate(row.original.updatedAt) },
-  ];
-
   const hasHistory = history.length >= 2;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold flex items-center gap-2">
-          <TrendingUp className="h-6 w-6 text-[var(--c-primary)]" /> Gold Rates
-        </h2>
-        <p className="text-muted-foreground text-sm mt-1">Estimated live rates, trends and manual updates</p>
-      </div>
+    <div>
+      <h1 className="mb-5 text-[32px] font-semibold leading-tight">Gold Rates</h1>
 
-      {/* ── LIVE RATES (international price + duties) ── */}
-      <div style={{
-        background: "white", borderRadius: "10px", padding: "20px 24px",
-        border: fetchError ? "1px solid #fecaca" : "1px solid #e2e8f0",
-      }}>
-        <div style={{ marginBottom: "14px" }}>
-          <p style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "#1e3a5f", margin: 0 }}>
-            LIVE CHENNAI GOLD RATES
-          </p>
-          <p style={{ fontSize: "12px", color: "#94a3b8", margin: "2px 0 0 0" }}>
-            Source: {scrape?.source ?? "international price + Indian duties"}
-          </p>
-        </div>
-
-        {/* Display boxes */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {KARATS.map((k) => (
-            <div key={k} style={{
-              background: "white", border: "1px solid #e2e8f0",
-              borderTop: `3px solid ${TOP_BORDER[k]}`, borderRadius: "8px", padding: "16px 20px",
-            }}>
-              <p style={{ fontSize: "12px", color: "#64748b", fontWeight: 600, margin: 0 }}>{k} Gold</p>
-              {fetching && !liveRates ? (
-                <div className="shimmer-bar" style={{ height: "28px", borderRadius: "4px", margin: "6px 0" }} />
-              ) : (
-                <p style={{ fontSize: "24px", fontWeight: 800, color: "#0f172a", margin: "4px 0 0 0" }}>
-                  {liveRates ? `₹${liveRates[k]?.toLocaleString("en-IN") ?? "—"}` : "—"}
-                </p>
-              )}
-              <p style={{ fontSize: "11px", color: "#94a3b8", margin: 0 }}>per gram</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Editable pre-filled inputs */}
-        <p style={{ fontSize: "12px", color: "#64748b", margin: "16px 0 8px 0" }}>
-          These are estimated rates. Verify with your local GJF bulletin and adjust if needed.
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {KARATS.map((k) => (
-            <div key={k}>
-              <label style={{ fontSize: "12px", color: "#64748b", fontWeight: 600, display: "block", marginBottom: "4px" }}>
-                {k} (₹/g)
-              </label>
-              <DecimalInput className={inputClassName} placeholder="0"
-                value={valueFor(k)} onChange={(n) => setEdited((p) => ({ ...p, [k]: n }))} />
-            </div>
-          ))}
-        </div>
-
-        {/* Info note */}
-        <div style={{
-          background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "6px",
-          padding: "12px 16px", fontSize: "12px", color: "#92400e", marginTop: "14px",
-        }}>
-          ℹ️ These rates are calculated from international gold prices + Indian import duties (~20%).
-          Actual retail rates may vary by ₹100-500/g. Always verify with your local GJF or IBJA bulletin
-          before updating.
-        </div>
-
-        {/* Actions */}
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginTop: "14px" }}>
-          <span style={{ fontSize: "12px", color: fetchError ? "#dc2626" : "#94a3b8" }}>
-            {fetchError ? fetchError : lastFetched ? `Last fetched: ${timeSince(lastFetched)}` : "Fetching…"}
-          </span>
-          <div style={{ display: "flex", gap: "8px", marginLeft: "auto" }}>
-            <button onClick={() => { setEdited({}); fetchLiveRates(); }} disabled={fetching}
-              style={{ display: "inline-flex", alignItems: "center", gap: "6px", height: "34px", padding: "0 14px", borderRadius: "6px", border: "1px solid var(--c-primary)", background: "white", color: "var(--c-primary)", fontSize: "13px", fontWeight: 600, cursor: fetching ? "not-allowed" : "pointer" }}>
-              {fetching ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-              {fetching ? "Fetching…" : "Fetch Live Rates"}
-            </button>
-            <button onClick={() => applyMutation.mutate()} disabled={applyMutation.isPending}
-              style={{ display: "inline-flex", alignItems: "center", gap: "6px", height: "34px", padding: "0 14px", borderRadius: "6px", border: "none", background: "var(--c-primary)", color: "white", fontSize: "13px", fontWeight: 600, cursor: applyMutation.isPending ? "not-allowed" : "pointer" }}>
-              {applyMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-              Apply to Shop Rates
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── TREND GRAPH ── */}
-      <div style={{ background: "white", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "20px" }}>
-        <h3 style={{ color: "#0f172a", fontSize: "15px", fontWeight: 600, margin: 0 }}>Gold Rate Trend (Last 30 Days)</h3>
-        <p style={{ color: "#94a3b8", fontSize: "12px", margin: "2px 0 16px 0" }}>₹ per gram · Tamil Nadu market</p>
-        {hasHistory ? (
-          <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={history} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-              <XAxis dataKey="date" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
-              <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false}
-                tickFormatter={(v) => `₹${Number(v).toLocaleString("en-IN")}`} />
-              <Tooltip formatter={(value, name) => [`₹${Number(value).toLocaleString("en-IN")}`, name]} contentStyle={{ fontSize: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }} />
-              <Legend wrapperStyle={{ fontSize: "12px", color: "#64748b" }} iconType="circle" />
-              <Line type="monotone" dataKey="24K" stroke="#1e3a5f" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="22K" stroke="#c8960c" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="18K" stroke="#60a5fa" strokeWidth={2} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        ) : (
-          <div style={{ height: "200px", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: "13px" }}>
-            Rate history will appear here as you update rates
-          </div>
+      <section aria-label="Shop rates" className="mb-10">
+        <PanelHeading title="Shop rates, ₹ per gram" />
+        {isLoading ? <Skeleton className="h-16 w-full max-w-3xl" /> : (
+          <dl className="grid max-w-3xl grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+            {["24K", "22K", "18K", "14K"].map((karat) => {
+              const latest = latestByKarat(karat);
+              return (
+                <div key={karat}>
+                  <dt className="text-[15px] font-medium text-muted-foreground">{karat}</dt>
+                  <dd className="text-[30px] font-semibold leading-tight tabular-nums">{latest ? formatCurrency(latest.ratePerGram) : "—"}</dd>
+                </div>
+              );
+            })}
+          </dl>
         )}
+      </section>
+
+      <div className="mb-10 grid gap-x-10 gap-y-10 xl:grid-cols-2">
+        <section aria-label="Live rates" className="min-w-0">
+          <PanelHeading title="Live Chennai gold rates">
+            <Button variant="outline" onClick={() => { setEdited({}); fetchLiveRates(); }} disabled={fetching}>
+              {fetching ? <Loader2 className="animate-spin" /> : <RefreshCw />} {fetching ? "Fetching…" : "Fetch Live Rates"}
+            </Button>
+          </PanelHeading>
+          <p className="mb-4 text-[15px] text-muted-foreground">
+            Source: {scrape?.source ?? "international price + Indian duties"}
+            {lastFetched && `. Last fetched: ${timeSince(lastFetched)}`}
+          </p>
+          {fetchError && <Notice tone="error" className="mb-4">{fetchError}</Notice>}
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            {KARATS.map((k) => (
+              <div key={k}>
+                <p className="text-[15px] font-medium">{k} Gold</p>
+                {fetching && !liveRates ? <Skeleton className="my-1 h-8 w-28" /> : (
+                  <p className="mb-2 text-2xl font-semibold tabular-nums">{liveRates?.[k] != null ? `₹${liveRates[k].toLocaleString("en-IN")}` : "—"}</p>
+                )}
+                <Field label={`New ${k} rate (₹/g)`}>
+                  <DecimalInput className={fieldClass} placeholder="0" value={valueFor(k)} onChange={(n) => setEdited((p) => ({ ...p, [k]: n }))} />
+                </Field>
+              </div>
+            ))}
+          </div>
+
+          <Notice className="my-4">
+            These are estimated rates, calculated from international gold prices + Indian import duties (~20%). Actual
+            retail rates may vary by ₹100-500/g. Always verify with your local GJF or IBJA bulletin, and adjust if
+            needed, before updating.
+          </Notice>
+          <Button onClick={() => applyMutation.mutate()} disabled={applyMutation.isPending} className="w-full sm:w-auto">
+            {applyMutation.isPending ? <Loader2 className="animate-spin" /> : <Check />} Apply to Shop Rates
+          </Button>
+        </section>
+
+        <section aria-label="Gold rate trend" className="min-w-0">
+          <PanelHeading title="Gold rate trend (last 30 days)" />
+          {hasHistory ? <RateChart data={history} /> : (
+            <ListState loading={false} empty title="No trend yet" hint="Rate history will appear here as you update rates">{null}</ListState>
+          )}
+        </section>
       </div>
 
-      {/* ── CURRENT SHOP RATES ── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {["24K", "22K", "18K", "14K"].map((karat) => {
-          const latest = latestByKarat(karat);
-          return (
-            <Card key={karat}>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">{karat}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xl font-bold text-[var(--c-primary)]">{latest ? formatCurrency(latest.ratePerGram) : "—"}</p>
-                <p className="text-xs text-muted-foreground">per gram</p>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      <DataTable columns={columns} data={rates ?? []} isLoading={isLoading} />
+      <section aria-label="Saved rates" className="max-w-3xl">
+        <PanelHeading title="Saved rates" count={isLoading ? undefined : rates?.length} />
+        <ListState loading={isLoading} empty={!rates?.length} title="No rates saved yet" hint="Use Apply to Shop Rates to save the first ones">
+          <RowsTable cardsBelow={0}>
+            <thead><tr><th>Karat</th><th className="num">Rate / Gram</th><th className="after-num">Updated At</th></tr></thead>
+            <tbody>
+              {rates?.map((r) => (
+                <tr key={r.id}>
+                  <Cell className="font-semibold">{r.karat}</Cell>
+                  <Cell num className="font-medium">{formatCurrency(r.ratePerGram)}</Cell>
+                  <Cell className="after-num whitespace-nowrap tabular-nums">{formatDate(r.updatedAt)}</Cell>
+                </tr>
+              ))}
+            </tbody>
+          </RowsTable>
+        </ListState>
+      </section>
     </div>
   );
 }
