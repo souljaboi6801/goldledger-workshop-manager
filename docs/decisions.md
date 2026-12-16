@@ -376,3 +376,15 @@ decision changes, add a new entry that says which one it replaces.
   backend does the work, so GitHub never gets a database password.
 - **Trade-offs:** GitHub can start a job late, and in a public repository it stops schedules after
   60 days without activity. Everything in the shop tables goes, also what the admin added.
+
+## 40. The browser runs only our own scripts
+- **Date:** 2026-12-16
+- **Decision:** Every page gets a Content-Security-Policy with a new random nonce. Scripts without it
+  do not run, pages can talk only to our API and Supabase, and no other site can show the app in a
+  frame. API answers are never cached.
+- **Options considered:** a fixed policy that allows inline scripts; no policy.
+- **Why:** the login and the demo pass are in cookies that scripts can read, and the app shows text
+  that visitors typed. React already escapes that text; this is the second lock.
+- **Trade-offs:** every page is rendered for each visit. Inline styles stay allowed, because charts
+  and pop-ups need them. Zod runs in its slower mode, which forms do not notice. A new outside
+  service must be added in `frontend/lib/csp.ts`, and the microphone in `next.config.ts` (v2.1).

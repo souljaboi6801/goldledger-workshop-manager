@@ -167,7 +167,7 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       due page, WhatsApp preview, bill print view — screenshots saved
 - [x] Migration 0004: remove the authenticated role's direct access to the business tables
       (approved and applied to gold-due-dev on 2026-12-16)
-- [ ] Security check: RLS on all tables, no secrets in repo, security headers set
+- [x] Security check: RLS on all tables, no secrets in repo, security headers set
 - [ ] Sentry (free tier) error tracking on backend and frontend; alerts to my email;
       no personal data sent
 - [ ] README badges and numbers: CI status, test count, parity tests, eval score

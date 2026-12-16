@@ -1,4 +1,4 @@
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
@@ -30,6 +30,18 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 register_error_handlers(app)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """Customer data must not stay in a browser or proxy cache."""
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
 
 app.include_router(health.router)
 app.include_router(auth.router)

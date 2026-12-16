@@ -283,3 +283,10 @@ def test_verified_sessions_are_out_of_reach_of_the_public_api(local_engine):
                     ),
                     {"role": role, "table": table},
                 )
+
+
+def test_every_answer_carries_the_security_headers(api, auth):
+    for answer in (api.get("/health"), api.get("/customers"), api.get("/nothing-here")):
+        assert answer.headers["cache-control"] == "no-store"
+        assert answer.headers["x-content-type-options"] == "nosniff"
+        assert answer.headers["x-frame-options"] == "DENY"

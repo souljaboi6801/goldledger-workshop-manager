@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { toast } from "sonner";
 import { DeleteDialog, FormDialog, MasterHeading, RowActions, TextField } from "@/components/master-parts";
 import { Cell, ListState, PanelHeading, RowsTable, SearchBox } from "@/components/screen-parts";
