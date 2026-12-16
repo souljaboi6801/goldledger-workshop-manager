@@ -3,7 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { MessageSquare, Loader2, AlertCircle, SendHorizonal } from "lucide-react";
 import { toast } from "sonner";
 import { ColumnDef } from "@tanstack/react-table";
@@ -13,6 +13,8 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Order } from "@/types";
 import { apiFetch } from "@/lib/api";
+import { useBulkAlert } from "@/components/bulk-alert";
+import { sendAlert } from "@/lib/whatsapp-result";
 
 type DueEntry = {
   customerId: string;
@@ -25,7 +27,7 @@ type DueEntry = {
 
 export default function DuePage() {
   const [sendingAlert, setSendingAlert] = useState<string | null>(null);
-  const [sendingAll, setSendingAll] = useState(false);
+  const bulkAlert = useBulkAlert();
 
   const { data: dueOrders, isLoading } = useQuery({
     queryKey: ["orders-due"],
@@ -58,41 +60,16 @@ export default function DuePage() {
 
   const totalDueAmount = dueByCustomer.reduce((s, d) => s + d.totalDue, 0);
 
-  const sendAlert = async (entry: DueEntry) => {
+  const remind = async (entry: DueEntry) => {
     setSendingAlert(entry.customerId);
     try {
-      const res = await fetch("/api/whatsapp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: entry.phone, name: entry.customerName, amount: entry.totalDue }),
-      });
-      if (res.ok) {
-        toast.success(`Alert sent to ${entry.customerName}`);
-      } else {
-        const err = await res.json();
-        toast.error(err.error ?? "Failed to send");
-      }
+      const { skipped } = await sendAlert<{ skipped?: boolean }>({ customerId: entry.customerId });
+      if (skipped) toast.error(`${entry.customerName} has no phone number on file`);
+      else toast.success(`Alert sent to ${entry.customerName}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to send");
     } finally {
       setSendingAlert(null);
-    }
-  };
-
-  const sendAllAlerts = async () => {
-    setSendingAll(true);
-    try {
-      const res = await fetch("/api/whatsapp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bulk: true }),
-      });
-      const json = await res.json();
-      if (res.ok) {
-        toast.success(`Sent ${json.sent} alerts (${json.failed} failed)`);
-      } else {
-        toast.error(json.error ?? "Failed");
-      }
-    } finally {
-      setSendingAll(false);
     }
   };
 
@@ -118,7 +95,7 @@ export default function DuePage() {
         <Button
           size="sm"
           className="bg-green-600 hover:bg-green-700 text-white gap-2"
-          onClick={() => sendAlert(row.original)}
+          onClick={() => remind(row.original)}
           disabled={sendingAlert === row.original.customerId}
         >
           {sendingAlert === row.original.customerId ? (
@@ -144,11 +121,11 @@ export default function DuePage() {
           </p>
         </div>
         <Button
-          onClick={sendAllAlerts}
-          disabled={sendingAll || dueByCustomer.length === 0}
+          onClick={bulkAlert.openPreview}
+          disabled={bulkAlert.busy || dueByCustomer.length === 0}
           className="bg-green-600 hover:bg-green-700 text-white gap-2"
         >
-          {sendingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizonal className="h-4 w-4" />}
+          {bulkAlert.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizonal className="h-4 w-4" />}
           Send All Reminders
         </Button>
       </div>
@@ -169,6 +146,8 @@ export default function DuePage() {
         searchPlaceholder="Search customers..."
         isLoading={isLoading}
       />
+
+      {bulkAlert.dialog}
     </div>
   );
 }

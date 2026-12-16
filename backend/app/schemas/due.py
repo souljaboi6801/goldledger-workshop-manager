@@ -2,7 +2,8 @@ from pydantic import Field
 
 from app.schemas.common import RequestModel, ResponseModel
 from app.schemas.customers import CustomerOut
-from app.schemas.orders import DuePaymentOut, WhatsAppResult
+from app.schemas.orders import DuePaymentOut
+from app.services.whatsapp import WhatsAppResult
 
 
 class PaymentCreate(RequestModel):

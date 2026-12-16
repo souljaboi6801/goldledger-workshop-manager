@@ -231,3 +231,32 @@ decision changes, add a new entry that says which one it replaces.
 - **Options considered:** keep v1's behaviour; always recalculate; lock the weight field.
 - **Why:** v1 could save the weight of an old touch, which makes the due of the bill wrong.
 - **Trade-offs:** whoever types a weight must do it after the measurements. Edit Orders is unchanged.
+
+## 25. WhatsApp messages go only to numbers on an allow list
+- **Date:** 2026-12-16
+- **Decision:** The server sends only to `WHATSAPP_ALLOWED_NUMBERS`, and only from the Twilio sandbox.
+  If the setting is empty, nobody receives anything. The screens say when a message was not sent.
+- **Options considered:** trust the demo data; send everything to my number; an allow list.
+- **Why:** demo phone numbers are made up and could belong to real people. One check in the one place
+  that sends covers every screen, and later the AI workflow. This replaces decision 19.
+- **Trade-offs:** other demo customers never get a message. "Sent" means that Twilio accepted it, not
+  that it arrived.
+
+## 26. Message texts stay as in v1, except where they were wrong
+- **Date:** 2026-12-16
+- **Decision:** 17 texts recorded from v1's own code must match exactly. Changed on purpose: gold handed
+  back by the shop is called a return; "everything is clear" needs a total of zero; the delivery
+  message counts earlier payments; a due update lists at most 10 other bills.
+- **Options considered:** copy every text; rewrite them; copy and correct.
+- **Why:** customers know the texts, but a wrong due in a message is worse than a changed line.
+- **Trade-offs:** a message over 1600 characters (a bill with about ten items) is not sent, because
+  WhatsApp refuses it. The screen says so.
+
+## 27. A new source for the gold price, and no guessed exchange rate
+- **Date:** 2026-12-16
+- **Decision:** The world price comes from gold-api.com. If the price or the USD-INR rate is missing,
+  nothing is saved; the Gold Rates page shows the last saved rate, with a note.
+- **Options considered:** keep metals.live; goldapi.io with a key; gold-api.com without a key.
+- **Why:** metals.live, used by v1, did not answer. v1 also used a fixed 83.5 when the exchange rate
+  failed, which can save a wrong price without anyone noticing.
+- **Trade-offs:** two free services without any guarantee. The formula (x 1.20) is still an estimate.

@@ -38,7 +38,7 @@ def test_payment(admin, people, in_processing, pay):
     assert set(body["data"]) == PAYMENT_KEYS
     assert body["data"]["notes"] == "coin"
     assert (body["newTotalDue"], body["whatsapp"], body["customerName"]) == (
-        1.75, "none", "Test Customer",
+        1.75, "blocked", "Test Customer",
     )  # fmt: skip
     [listed] = admin.get(f"/due/payment?customerId={people['customer']}").json()["data"]
     assert set(listed) == PAYMENT_KEYS | {"customer"}

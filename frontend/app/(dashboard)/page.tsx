@@ -16,9 +16,9 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { WhatsAppPreviewDialog } from "@/components/whatsapp-preview-dialog";
+import { useBulkAlert } from "@/components/bulk-alert";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, readError } from "@/lib/api";
 
 interface NewOrder {
   id: string; tokenNo: number; recDate: string; weight: number;
@@ -64,24 +64,18 @@ function StatCard({
 
 export default function DashboardPage() {
   const qc = useQueryClient();
-  const [sendingAll, setSendingAll] = useState(false);
+  const bulkAlert = useBulkAlert();
   const [updatingRate, setUpdatingRate] = useState(false);
-  // FIX 4: bulk WhatsApp preview
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewMsg, setPreviewMsg] = useState("");
-  const [previewCount, setPreviewCount] = useState(0);
-  const [previewLoading, setPreviewLoading] = useState(false);
 
   const refreshRateFromMarket = async () => {
     setUpdatingRate(true);
     try {
-      const res = await fetch("/api/gold-rate/auto-update", { method: "POST" });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const res = await apiFetch("/gold-rate/auto-update", { method: "POST" });
+      if (res.ok) {
         await qc.invalidateQueries({ queryKey: ["gold-rates"] });
         toast.success("Rate updated from market");
       } else {
-        toast.error(data.error ?? "Failed to update rate");
+        toast.error(await readError(res));
       }
     } catch {
       toast.error("Failed to update rate");
@@ -154,52 +148,6 @@ export default function DashboardPage() {
     ?.filter(r => r.karat === "22K")
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
 
-  // FIX 4: build a preview (sample message + recipient count) before sending in bulk
-  const openBulkPreview = async () => {
-    setPreviewMsg("");
-    setPreviewCount(0);
-    setPreviewLoading(true);
-    setPreviewOpen(true);
-    try {
-      const res = await fetch("/api/whatsapp/send-alert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bulk: true, preview: true }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Failed to build preview");
-      setPreviewMsg(json.preview ?? "");
-      setPreviewCount(json.count ?? 0);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to build preview");
-      setPreviewOpen(false);
-    } finally {
-      setPreviewLoading(false);
-    }
-  };
-
-  const handleSendAllAlerts = async () => {
-    setSendingAll(true);
-    try {
-      const res = await fetch("/api/whatsapp/send-alert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bulk: true }),
-      });
-      const json = await res.json();
-      if (res.ok) {
-        setPreviewOpen(false);
-        toast.success(`Sent ${json.sent} alerts (${json.failed} failed)`);
-      } else {
-        toast.error(json.error ?? "Failed");
-      }
-    } catch {
-      toast.error("Failed to send alerts");
-    } finally {
-      setSendingAll(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div>
@@ -234,14 +182,14 @@ export default function DashboardPage() {
             )}
           </div>
           {oweList.length > 0 && (
-            <button onClick={openBulkPreview} disabled={sendingAll || previewLoading}
+            <button onClick={bulkAlert.openPreview} disabled={bulkAlert.busy}
               style={{
                 display: "inline-flex", alignItems: "center", gap: "8px",
                 background: "#ffffff", color: "#2d6a9f", border: "1px solid #2d6a9f",
                 borderRadius: "6px", padding: "7px 16px", fontSize: "13px", fontWeight: 600,
-                cursor: sendingAll || previewLoading ? "not-allowed" : "pointer",
+                cursor: bulkAlert.busy ? "not-allowed" : "pointer",
               }}>
-              {sendingAll || previewLoading ? <Loader2 size={15} className="animate-spin" /> : <MessageSquare size={15} />}
+              {bulkAlert.busy ? <Loader2 size={15} className="animate-spin" /> : <MessageSquare size={15} />}
               Send WhatsApp Alerts
             </button>
           )}
@@ -371,17 +319,7 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* FIX 4: bulk Tamil message preview before sending */}
-      <WhatsAppPreviewDialog
-        open={previewOpen}
-        onOpenChange={setPreviewOpen}
-        message={previewMsg}
-        loading={previewLoading}
-        sending={sendingAll}
-        bulk
-        bulkCount={previewCount}
-        onSend={() => handleSendAllAlerts()}
-      />
+      {bulkAlert.dialog}
     </div>
   );
 }

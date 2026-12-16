@@ -93,9 +93,9 @@ Done when: due numbers match the old app exactly, except where v1 was wrong
 (docs/known-issues-v1.md, sections 6-10).
 
 ## Phase 6 — WhatsApp, gold rate
-- [ ] WhatsApp: single alert, bulk alert with preview, delivery message, due update
+- [x] WhatsApp: single alert, bulk alert with preview, delivery message, due update
       (Tanglish, grouped by bill, max 10 bills) — sandbox, demo data, my number only
-- [ ] Gold rate: live (spot × USD-INR × 1.20), auto-update, history
+- [x] Gold rate: live (spot × USD-INR × 1.20), auto-update, history
 - No automatic due-reminders job: the Phase 10 morning workflow replaces it
 Done when: test messages arrive on my number only.
 

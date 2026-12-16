@@ -96,6 +96,14 @@ def isolate_external_services(monkeypatch, signing_key):
         raise AssertionError("a test tried to send a real email")
 
     monkeypatch.setattr("resend.Emails.send", blocked)
+
+    def no_network(*args, **kwargs):
+        raise AssertionError("a test tried to reach the internet")
+
+    # Whatever is in .env: no test can send a WhatsApp message or ask for gold prices.
+    monkeypatch.setattr("app.services.whatsapp._client", no_network)
+    monkeypatch.setattr("app.services.gold_rate.httpx.get", no_network)
+    monkeypatch.setattr(get_settings(), "whatsapp_allowed_numbers", "")
     assert get_settings().jwt_issuer.startswith("https://")
 
 

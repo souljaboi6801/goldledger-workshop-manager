@@ -37,7 +37,7 @@ The real shop is private, and none of its data is used here.
 | Orders: receiving → processing → completed → delivered | Done |
 | Bills with several items, printing | Done |
 | Gold dues, payments, reports, dashboard | Done |
-| WhatsApp messages in Tanglish, live gold rates | Planned for v2.0 |
+| WhatsApp messages in Tanglish, live gold rates | Done |
 | AI assistant by chat and voice, morning report | Planned for v2.1 |
 | New design for every screen | Planned for v2.2 |
 
@@ -53,7 +53,7 @@ flowchart LR
     API -->|checks token| Auth
     API --> DB[(Supabase Postgres)]
     API -->|login codes| Mail[Resend email]
-    API -.->|planned| WA[Twilio WhatsApp]
+    API -->|messages| WA[Twilio WhatsApp]
     Cron[GitHub Actions] -.->|planned: nightly reset, morning report| API
     API -.->|planned| AI[AI agent and workflow]
 ```

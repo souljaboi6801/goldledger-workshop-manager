@@ -150,3 +150,19 @@ longer recalculates it. Editing a queued item also switches that on.
 3. The printed "Total Outstanding" lets gold owed by the shop cancel gold owed by customers.
 
 **The fix:** one shared rule for all screens, always with the direction, and two separate totals.
+
+## 11. Wrong or missing details in WhatsApp messages
+1. Gold handed back by the shop is announced as "Pay" by the customer.
+2. "Your whole due is clear" is sent although the customer's total is not zero, if the rest belongs to
+   no bill.
+3. The delivery message shows the bill's first due, also if a part was already paid.
+4. A 10-digit number that starts with 91 is sent without the country code, so to a wrong number.
+5. The Due page (`/due`) sends to all customers at once, without a preview.
+
+**The fix:** all five are corrected in v2, with tests.
+
+## 12. The live gold rate has stopped working
+`api.metals.live` did not answer on 2026-12-16, so "update from market" fails. If only the exchange rate
+fails, v1 uses a fixed 83.5 and can save a wrong price.
+
+**The fix:** v2 uses gold-api.com and saves nothing if one of the two numbers is missing.

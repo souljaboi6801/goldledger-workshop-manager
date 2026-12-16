@@ -5,6 +5,7 @@ from pydantic import BeforeValidator, Field, StringConstraints
 from app.schemas.common import ClientDate, JsDatetime, RequestModel, ResponseModel
 from app.schemas.customers import CustomerOut
 from app.schemas.masters import EmployeeOut, ModelOut
+from app.services.whatsapp import WhatsAppResult
 
 
 class OrderOut(ResponseModel):
@@ -267,9 +268,6 @@ class AddWeight(RequestModel):
 
 
 # --- Results ---
-
-# "none": no message was attempted. Phase 6 adds the sending.
-WhatsAppResult = Literal["sent", "failed", "skipped", "none"]
 
 
 class NextToken(ResponseModel):

@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
  * are not editable.
  */
 export function WhatsAppPreviewDialog({
-  open, onOpenChange, message, loading = false, sending = false, bulk = false, bulkCount, onSend,
+  open, onOpenChange, message, loading = false, sending = false, bulk = false, bulkCount, note, onSend,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -22,6 +22,8 @@ export function WhatsAppPreviewDialog({
   bulk?: boolean;
   /** Number of recipients (bulk send). */
   bulkCount?: number;
+  /** Who will not get a message, and why. */
+  note?: string;
   /** Receives the possibly-edited message for a single send (undefined for bulk). */
   onSend: (customMessage?: string) => void;
 }) {
@@ -55,6 +57,9 @@ export function WhatsAppPreviewDialog({
           <p style={{ fontSize: "13px", color: "#475569", margin: "0 0 4px 0" }}>
             {recipientCount} customer{recipientCount === 1 ? "" : "s"} will receive similar messages with their own order details.
           </p>
+        )}
+        {!loading && note && (
+          <p style={{ fontSize: "12px", color: "#b45309", margin: 0 }}>{note}</p>
         )}
 
         <div style={{ maxHeight: "55vh", overflowY: "auto" }}>
@@ -167,12 +172,12 @@ export function WhatsAppPreviewDialog({
           <button
             type="button"
             onClick={handleSend}
-            disabled={sending || loading}
+            disabled={sending || loading || recipientCount === 0}
             style={{
               background: "#25D366", color: "white", border: "none",
               height: "36px", padding: "0 18px", borderRadius: "6px",
               fontSize: "13px", fontWeight: 600,
-              cursor: sending || loading ? "not-allowed" : "pointer",
+              cursor: sending || loading || recipientCount === 0 ? "not-allowed" : "pointer",
               display: "inline-flex", alignItems: "center", gap: "6px",
             }}
           >

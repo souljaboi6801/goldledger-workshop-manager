@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     admin_2fa_email: str | None = None
     resend_api_key: SecretStr | None = None
     resend_from: str | None = None
+    twilio_account_sid: str | None = None
+    twilio_auth_token: SecretStr | None = None
+    twilio_whatsapp_from: str | None = None
+    # Comma separated. Only these numbers can receive WhatsApp messages. Empty: nobody.
+    whatsapp_allowed_numbers: str = ""
 
     @property
     def app_db_url(self) -> URL:

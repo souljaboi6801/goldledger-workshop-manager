@@ -10,11 +10,13 @@ from app.routers import (
     employees,
     expense_types,
     expenses,
+    gold_rate,
     health,
     models,
     orders,
     rates,
     reports,
+    whatsapp,
 )
 from app.security import require_user
 
@@ -43,5 +45,7 @@ for module in (
     orders,
     due,
     reports,
+    gold_rate,
+    whatsapp,
 ):
     app.include_router(module.router, dependencies=[Depends(require_user)])

@@ -29,6 +29,7 @@ import { PrintArea } from "@/components/print-area";
 import { OrderBill, type BillOrder } from "@/components/order-bill";
 import { calcWeight, formatMeasuredWeight } from "@/lib/weightCalc";
 import { apiFetch, readError } from "@/lib/api";
+import { savedText, type WhatsAppResult } from "@/lib/whatsapp-result";
 
 /* ─── Types ─────────────────────────────────────────────────────── */
 interface Customer { id: string; customerCode: string | null; name: string; phone: string; city: string | null; totalDue: number; }
@@ -758,16 +759,13 @@ export function ReceivingTab() {
         }),
       });
       if (!res.ok) throw new Error(await readError(res));
-      return (await res.json()) as { count: number; whatsapp?: "sent" | "skipped" | "failed" | "none" };
+      return (await res.json()) as { count: number; whatsapp?: WhatsAppResult };
     },
     onSuccess: async (data) => {
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["next-token"] });
       const base = `${data.count} item${data.count === 1 ? "" : "s"} submitted`;
-      if (data.whatsapp === "sent") toast.success(`${base} and WhatsApp confirmation sent`);
-      else if (data.whatsapp === "failed") toast.success(`${base}, but WhatsApp failed to send`);
-      else if (data.whatsapp === "skipped") toast.success(`${base} (no WhatsApp sent — customer has no phone number)`);
-      else toast.success(base);
+      toast.success(savedText(base, data.whatsapp, `${base} and WhatsApp confirmation sent`));
       setDraftItems([]);
       await resetForm();
     },

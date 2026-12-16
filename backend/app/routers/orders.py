@@ -38,7 +38,7 @@ from app.schemas.orders import (
     OrderUpdate,
     WeightAddedOut,
 )
-from app.services import bills
+from app.services import bills, notify
 from app.services.order_queries import orders_for_bill
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -184,7 +184,7 @@ def create_bill(body: BillCreate, db: Db):
     ]
     db.add_all(orders)
     commit_or_409(db, _CONFLICTS)
-    return {"count": len(orders), "orders": orders}
+    return {"whatsapp": notify.receiving(db, orders[0]), "count": len(orders), "orders": orders}
 
 
 @router.put("/{order_id}", response_model=DataResponse[OrderFull])
@@ -277,6 +277,7 @@ def deliver_batch(body: BatchIds, db: Db):
         apply_changes(order, {"status": "delivered", "given_weight": order.weight})
     db.commit()
     return {
+        "whatsapp": notify.delivery(db, batch),
         "delivered": len(batch),
         "is_final": all(row.status == "delivered" for row in rows),
         "customer_name": rows[0].customer.name,
@@ -303,14 +304,21 @@ def edit_order(order_id: str, body: OrderEdit, db: Db):
         changes["processing_confirmed_at"] = utcnow()
     bills.apply_bill_edit(rows, order, changes)
     commit_or_409(db, _CONFLICTS)
-    return {"data": order}
+    # The customer gets the corrected details only while the work has not started.
+    waiting = order.status in ("receiving", "pending")
+    whatsapp = notify.receiving(db, order, corrected=True) if waiting else "none"
+    return {"whatsapp": whatsapp, "data": order}
 
 
 @router.post("/{order_id}/add-weight", response_model=WeightAddedOut)
 def add_weight(order_id: str, body: AddWeight, db: Db):
     added = bills.add_weight(db, order_id, body.amount, body.note.strip())
     db.commit()
+    whatsapp = "none"
+    if added.new_due is not None:
+        whatsapp = notify.due_changed(db, db.get_one(Order, order_id), body.amount)
     return {
+        "whatsapp": whatsapp,
         "previous_weight": added.previous_weight,
         "new_weight": added.new_weight,
         "due_changed": added.new_due is not None,

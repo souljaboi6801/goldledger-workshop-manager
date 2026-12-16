@@ -8,6 +8,7 @@ from app.db import get_db
 from app.models import DuePayment
 from app.schemas.common import DataResponse
 from app.schemas.due import CustomerPayment, PaymentCreate, PaymentSaved
+from app.services import notify
 from app.services.bills import record_payment
 
 router = APIRouter(prefix="/due", tags=["due"])
@@ -33,7 +34,14 @@ def create_payment(body: PaymentCreate, db: Db):
         gold_returned=body.gold_returned,
     )
     db.commit()
+    whatsapp = notify.due_changed(
+        db,
+        payment.related_order,
+        body.amount_paid,
+        returned_by_shop=payment.balance_due > payment.previous_due,
+    )
     return {
+        "whatsapp": whatsapp,
         "data": payment,
         "new_total_due": customer.total_due,
         "customer_name": customer.name,

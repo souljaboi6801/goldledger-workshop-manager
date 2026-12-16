@@ -14,6 +14,7 @@ import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 import { WhatsAppPreviewDialog } from "@/components/whatsapp-preview-dialog";
 import { useDueFormStore } from "@/lib/stores/due-form-store";
 import { apiFetch, readError } from "@/lib/api";
+import { savedText, sendAlert, type WhatsAppResult } from "@/lib/whatsapp-result";
 import { checkPayment, describeDue, getOrderCurrentDue } from "@/lib/order-due";
 import type { BillOrder } from "@/components/order-bill";
 
@@ -212,7 +213,7 @@ export function DueTab() {
         body: JSON.stringify({ ...data, relatedOrderId: applyToOrderId || null, goldReturned: shopOwes }),
       });
       if (!res.ok) throw new Error(await readError(res));
-      return (await res.json()) as { newTotalDue: number; whatsapp?: "sent" | "failed" | "skipped" | "none"; customerName?: string };
+      return (await res.json()) as { newTotalDue: number; whatsapp?: WhatsAppResult; customerName?: string };
     },
     onSuccess: async (res) => {
       // FIX 3: aggressively refresh so Current Due / Balance Due / history
@@ -233,13 +234,14 @@ export function DueTab() {
       setApplyToOrderId("");
       qc.invalidateQueries({ queryKey: ["customer-due-orders", customerId] });
       const who = res?.customerName ?? "customer";
-      if (res?.whatsapp === "sent") toast.success(`✓ Payment recorded — WhatsApp confirmation sent to ${who}`);
-      else if (res?.whatsapp === "failed") toast.success(`Payment recorded — WhatsApp message could not be sent`);
-      else if (res?.whatsapp === "skipped") toast.success(`Payment recorded (no phone on file — no WhatsApp sent)`);
-      else {
-        const { label, grams } = describeDue(res?.newTotalDue ?? 0);
-        toast.success(`Payment recorded. New total: ${label} ${grams}g`);
-      }
+      const { label, grams } = describeDue(res?.newTotalDue ?? 0);
+      toast.success(
+        savedText(
+          `Payment recorded. New total: ${label} ${grams}g`,
+          res?.whatsapp,
+          `✓ Payment recorded — WhatsApp confirmation sent to ${who}`
+        )
+      );
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -261,14 +263,8 @@ export function DueTab() {
     setPreviewLoading(true);
     setPreviewOpen(true);
     try {
-      const res = await fetch("/api/whatsapp/send-alert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerId, preview: true }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Failed to build preview");
-      setPreviewMsg(json.message ?? "");
+      const { message } = await sendAlert<{ message: string }>({ customerId, preview: true });
+      setPreviewMsg(message);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to build preview");
       setPreviewOpen(false);
@@ -279,12 +275,8 @@ export function DueTab() {
 
   const alertMutation = useMutation({
     mutationFn: async (customMessage?: string) => {
-      const res = await fetch("/api/whatsapp/send-alert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerId, customMessage }),
-      });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to send");
+      const { skipped } = await sendAlert<{ skipped?: boolean }>({ customerId, customMessage });
+      if (skipped) throw new Error("This customer has no phone number on file");
     },
     onSuccess: () => {
       setPreviewOpen(false);

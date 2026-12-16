@@ -75,7 +75,7 @@ def test_create_saves_every_field(admin, people):
         "items": [item, {"touchType": "full", "modelId": ""}],
     }
     answer = admin.post("/orders/bulk-submit", json=body).json()
-    assert (answer["success"], answer["count"], answer["whatsapp"]) == (True, 2, "none")
+    assert (answer["success"], answer["count"], answer["whatsapp"]) == (True, 2, "blocked")
     first, second = answer["orders"]
     assert set(first) == ORDER_KEYS
     for key, value in (item | {"remarks": None}).items():
@@ -229,7 +229,7 @@ def test_only_finished_orders_are_delivered(admin, in_processing):
     finish(admin, ids[:1])
     first = admin.post("/orders/deliver-batch", json={"orderIds": ids[:1]}).json()
     assert first == {
-        "delivered": 1, "isFinal": False, "whatsapp": "none", "customerName": "Test Customer",
+        "delivered": 1, "isFinal": False, "whatsapp": "blocked", "customerName": "Test Customer",
     }  # fmt: skip
     finish(admin, ids[1:])
     last = admin.post(f"/orders/{ids[1]}/deliver", json={"givenWeight": 10}).json()["data"]
@@ -265,7 +265,7 @@ def test_rename_moves_the_whole_bill(admin, new_bill):
     # Saving with the same number is not a rename.
     assert admin.patch(url, json={"billNo": "A", "length": "9"}).status_code == 200
     answer = admin.patch(url, json={"billNo": " C "}).json()
-    assert (answer["data"]["billNo"], answer["whatsapp"]) == ("C", "none")
+    assert (answer["data"]["billNo"], answer["whatsapp"]) == ("C", "blocked")
     items = admin.get("/orders/bill-group?billNo=C&tokenNo=1").json()["items"]
     assert [item["id"] for item in items] == ids
 

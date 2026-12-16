@@ -56,7 +56,7 @@ export default function RatesPage() {
   const { data: history = [] } = useQuery({
     queryKey: ["gold-rate-history"],
     queryFn: async () => {
-      const res = await fetch("/api/gold-rate/history");
+      const res = await apiFetch("/gold-rate/history");
       return ((await res.json()).data ?? []) as HistoryPoint[];
     },
   });
@@ -65,7 +65,7 @@ export default function RatesPage() {
   const { data: scrape, isFetching: fetching, refetch: fetchLiveRates, dataUpdatedAt } = useQuery({
     queryKey: ["gold-rate-scrape"],
     queryFn: async () => {
-      const res = await fetch("/api/gold-rate/scrape");
+      const res = await apiFetch("/gold-rate/scrape");
       return (await res.json()) as ScrapeResponse;
     },
     refetchOnWindowFocus: false,

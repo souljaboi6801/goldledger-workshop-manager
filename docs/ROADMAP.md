@@ -10,7 +10,7 @@ steps. Items are ticked when they are finished.
 - [x] Customers, jewellery models, employees, gold rates and expenses
 - [x] Orders from receiving to delivery, including bills with several items
 - [x] Gold dues, payments, reports and dashboard
-- [ ] WhatsApp messages and live gold rates
+- [x] WhatsApp messages and live gold rates
 - [ ] Live demo: one click, no sign-up, with fictional data that resets every night
 
 ## v2.1 AI — an assistant that knows the workshop

@@ -1,5 +1,6 @@
 """Shop gold rates. Every saved rate is also added to the history for the trend graph."""
 
+from collections.abc import Mapping
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -33,8 +34,12 @@ def create_rate(body: RateCreate, db: Db):
 def create_rates(body: RatesBulkCreate, db: Db) -> RatesBulkResponse:
     if not body.rates or min(body.rates.values()) <= 0:
         raise HTTPException(400, "No valid rates provided")
-    for karat, rate in body.rates.items():
-        db.add(GoldRate(karat=karat, rate_per_gram=rate))
-        db.add(GoldRateHistory(karat=karat, rate=rate, source=body.source))
+    save_rates(db, body.rates, body.source)
     db.commit()
     return RatesBulkResponse(count=len(body.rates))
+
+
+def save_rates(db: Session, rates: Mapping[str, float], source: str) -> None:
+    for karat, rate in rates.items():
+        db.add(GoldRate(karat=karat, rate_per_gram=rate))
+        db.add(GoldRateHistory(karat=karat, rate=rate, source=source))

@@ -133,7 +133,7 @@ export function DeliveryTab() {
       (groups.get(key) ?? groups.set(key, []).get(key)!).push(o);
     }
 
-    let delivered = 0, sent = 0, done = 0;
+    let delivered = 0, sent = 0, done = 0, failed = 0, blocked = 0, notDelivered = 0;
     const skipped: string[] = [];
     try {
       for (const [, group] of groups) {
@@ -149,13 +149,18 @@ export function DeliveryTab() {
           delivered += data.delivered ?? group.length;
           if (data.whatsapp === "sent") sent++;
           else if (data.whatsapp === "skipped") skipped.push(group[0].customer.name);
-        } catch { /* WhatsApp/delivery failure on one bill must not block the rest */ }
+          else if (data.whatsapp === "blocked") blocked++;
+          else failed++;
+        } catch { notDelivered += group.length; /* one bill must not block the rest */ }
       }
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["customers"] });
       let msg = `${delivered} order(s) delivered, ${sent} WhatsApp message(s) sent`;
       if (skipped.length) msg += ` · Skipped (no phone): ${skipped.join(", ")}`;
-      toast.success(msg);
+      if (blocked) msg += ` · ${blocked} not sent (demo only messages the test number)`;
+      if (failed) msg += ` · ${failed} could not be sent`;
+      if (notDelivered) toast.error(`${msg} · ${notDelivered} order(s) NOT delivered, please reload`);
+      else toast.success(msg);
       setSelected(new Set());
     } catch { toast.error("Some deliveries failed"); }
     finally { setBusy(false); }

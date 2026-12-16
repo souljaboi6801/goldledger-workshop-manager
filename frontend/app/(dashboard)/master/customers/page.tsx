@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { apiFetch, readError } from "@/lib/api";
+import { sendAlert } from "@/lib/whatsapp-result";
 import { formatDate } from "@/lib/utils";
 import type { Customer, Order } from "@/types";
 
@@ -167,20 +168,15 @@ export default function CustomersPage() {
     }
     setSendingAlert(customer.id);
     try {
-      // Use the tracking endpoint so lastWhatsAppAlertAt is recorded.
-      const res = await fetch("/api/whatsapp/send-alert", {
-        method: "POST",
-        body: JSON.stringify({ customerId: customer.id }),
-      });
-      const data = await res.json();
-      if (res.ok && data.skipped) {
+      const { skipped } = await sendAlert<{ skipped?: boolean }>({ customerId: customer.id });
+      if (skipped) {
         toast.error(`${customer.name} has no phone number on file`);
-      } else if (res.ok) {
+      } else {
         toast.success(`WhatsApp alert sent to ${customer.name}`);
         queryClient.invalidateQueries({ queryKey: ["customers"] });
-      } else {
-        toast.error(data.error ?? "Failed to send");
       }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to send");
     } finally {
       setSendingAlert(null);
     }
