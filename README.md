@@ -89,7 +89,7 @@ drafts will be shown here.
 
 ## Run locally
 
-You need Python 3.12 with [uv](https://docs.astral.sh/uv/), Node.js 20 or later, and your own
+You need Python 3.12 with [uv](https://docs.astral.sh/uv/), Node.js 22, and your own
 empty Supabase project with one user created in Supabase Auth.
 
 ```bash

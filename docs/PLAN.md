@@ -160,8 +160,8 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       - morning-run (v2.1): daily, starts the Phase 10 morning workflow. It drafts the due
         reminders and waits for approval; nothing is sent automatically. Approved
         messages go only to DEMO_OWNER_PHONE
-- [ ] Alembic migrations run before each backend deploy
-- [ ] Two Vercel projects, frontend/ and backend/ (decision 35); CORS limited to the frontend URL;
+- [x] Alembic migrations run before each backend deploy
+- [ ] Two Vercel projects, frontend/ and backend/ (decision 35; steps in docs/DEPLOY.md); CORS limited to the frontend URL;
       NEXT_PUBLIC_API_URL points to the backend URL
 - [ ] Production smoke test with Playwright MCP: demo login, dashboard, create an order,
       due page, WhatsApp preview, bill print view — screenshots saved

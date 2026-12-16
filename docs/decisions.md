@@ -388,3 +388,14 @@ decision changes, add a new entry that says which one it replaces.
 - **Trade-offs:** every page is rendered for each visit. Inline styles stay allowed, because charts
   and pop-ups need them. Zod runs in its slower mode, which forms do not notice. A new outside
   service must be added in `frontend/lib/csp.ts`, and the microphone in `next.config.ts` (v2.1).
+
+## 41. Migrations run inside the deploy, next to the database
+- **Date:** 2026-12-16
+- **Decision:** Vercel runs the Alembic migrations before each production deploy of the backend, only
+  on gold-due-dev. Both projects run in Dublin, because the database is in Ireland.
+- **Options considered:** migrating by hand; a GitHub job; servers in India, nearer to the visitors.
+- **Why:** new code never meets an old database, and a failed migration keeps the old version online.
+  One page makes several database calls, so the distance to the database counts more than the
+  distance to the visitor.
+- **Trade-offs:** for a moment the old version runs on the new tables, so migrations may only add
+  things. A push goes online even if the GitHub checks are still running.
