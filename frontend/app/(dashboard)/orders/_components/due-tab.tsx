@@ -13,6 +13,7 @@ import { DecimalInput } from "@/components/ui/decimal-input";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 import { WhatsAppPreviewDialog } from "@/components/whatsapp-preview-dialog";
 import { useDueFormStore } from "@/lib/stores/due-form-store";
+import { apiFetch } from "@/lib/api";
 
 interface Customer { id: string; name: string; phone: string; city: string | null; totalDue: number; lastWhatsAppAlertAt?: string | null; }
 
@@ -112,7 +113,7 @@ export function DueTab() {
   const { data: allCustomers = [] } = useQuery({
     queryKey: ["customers"],
     queryFn: async () => {
-      const res = await fetch("/api/customers?pageSize=500");
+      const res = await apiFetch("/customers?pageSize=500");
       return ((await res.json()).data ?? []) as Customer[];
     },
   });
@@ -154,7 +155,7 @@ export function DueTab() {
     queryKey: ["customer-due-orders", customerId],
     queryFn: async () => {
       if (!customerId) return [] as CustDueOrder[];
-      const res = await fetch(`/api/customers/${customerId}/orders`);
+      const res = await apiFetch(`/customers/${customerId}/orders`);
       const json = await res.json();
       return (Array.isArray(json) ? json : json.data ?? []) as CustDueOrder[];
     },

@@ -13,6 +13,7 @@ import { PrintArea } from "@/components/print-area";
 import { PrintOrderTable, PRINT_COLUMNS } from "@/components/print-order-table";
 import { groupOrdersByBill } from "@/lib/group-orders-by-bill";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
+import { apiFetch } from "@/lib/api";
 
 interface HistoryOrder {
   id: string; tokenNo: number; billNo: string; recDate: string; createdAt: string;
@@ -72,7 +73,7 @@ export function HistoryTab() {
       if (search) params.set("search", search);
       if (from) params.set("from", from);
       if (to) params.set("to", to);
-      const res = await fetch(`/api/orders/history?${params.toString()}`);
+      const res = await apiFetch(`/orders/history?${params.toString()}`);
       if (!res.ok) throw new Error("Failed to load history");
       return ((await res.json()).data ?? []) as HistoryOrder[];
     },

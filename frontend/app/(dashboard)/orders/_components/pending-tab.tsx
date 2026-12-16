@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { StatusBadge } from "./receiving-tab";
 import { PrintList } from "@/components/print-area";
+import { apiFetch, readError } from "@/lib/api";
 
 interface Employee { id: string; name: string; role: string; }
 interface Order {
@@ -49,7 +50,7 @@ export function PendingTab() {
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["orders", "pending"],
     queryFn: async () => {
-      const res = await fetch("/api/orders?status=pending");
+      const res = await apiFetch("/orders?status=pending");
       if (!res.ok) {
         console.error("Pending orders fetch failed:", res.status);
         throw new Error("Failed to fetch pending orders");
@@ -63,7 +64,7 @@ export function PendingTab() {
   const { data: employees = [] } = useQuery({
     queryKey: ["employees"],
     queryFn: async () => {
-      const res = await fetch("/api/employees");
+      const res = await apiFetch("/employees");
       const j = await res.json();
       return (j.data ?? []) as Employee[];
     },
@@ -71,12 +72,11 @@ export function PendingTab() {
 
   const assignMutation = useMutation({
     mutationFn: async ({ id, employeeId }: { id: string; employeeId: string }) => {
-      const res = await fetch(`/api/orders/${id}/assign`, {
+      const res = await apiFetch(`/orders/${id}/assign`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ employeeId }),
       });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Assign failed");
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["orders"] }),
   });
@@ -84,8 +84,8 @@ export function PendingTab() {
   /* FIX 4: delete mutation for pending orders */
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/orders/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Delete failed");
+      const res = await apiFetch(`/orders/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: (_, deletedId) => {
       qc.invalidateQueries({ queryKey: ["orders", "pending"] });

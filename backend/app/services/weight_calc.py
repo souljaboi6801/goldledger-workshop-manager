@@ -14,7 +14,7 @@ _NUDGE = Decimal("1e-9")
 _LEADING_NUMBER = re.compile(r"\s*[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?", re.IGNORECASE)
 
 
-def _to_decimal(value: Number | None) -> Decimal:
+def to_decimal(value: Number | None) -> Decimal:
     """Convert through str so 91.6 becomes exactly 91.6. None and NaN count as 0."""
     number = Decimal(str(value)) if value is not None else Decimal(0)
     return number if number.is_finite() else Decimal(0)
@@ -40,11 +40,11 @@ def calc_weight(
 
     Any other touch type counts as half, as in the original.
     """
-    touch, fine = _to_decimal(touch_value), _to_decimal(fineness)
+    touch, fine = to_decimal(touch_value), to_decimal(fineness)
     if touch_type == "full":
         multiplier = FULL_PURITY
     elif touch_type == "purity":
-        multiplier = _to_decimal(custom_purity)
+        multiplier = to_decimal(custom_purity)
     else:
         multiplier = HALF_PURITY
     if not touch or not fine or not multiplier:
@@ -58,5 +58,5 @@ def format_measured_weight(value: Number | str | None) -> str:
         # Like parseFloat: read the leading number, ignore the rest.
         match = _LEADING_NUMBER.match(value)
         value = Decimal(match.group().strip()) if match else None
-    floored = floor_to_2(_to_decimal(value))
+    floored = floor_to_2(to_decimal(value))
     return f"{floored or Decimal(0):.3f}"

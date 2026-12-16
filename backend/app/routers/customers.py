@@ -10,12 +10,11 @@ from app.models import Customer, Order
 from app.schemas.common import DataResponse
 from app.schemas.customers import (
     CustomerCreate,
-    CustomerDetail,
     CustomerOut,
     CustomerPage,
     CustomerUpdate,
 )
-from app.schemas.orders import OrderForBill
+from app.schemas.orders import CustomerDetail, OrderForBill
 from app.services.customers import next_customer_code
 from app.services.order_queries import orders_for_bill
 

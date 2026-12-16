@@ -8,6 +8,7 @@ import { Loader2, CheckCircle, Printer, Package, Search } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PrintList } from "@/components/print-area";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
+import { apiFetch, readError } from "@/lib/api";
 
 interface Order {
   id: string; tokenNo: number; billNo: string; recDate: string; contactNo: string;
@@ -32,7 +33,7 @@ export function ProcessingTab() {
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["orders", "processing", "unconfirmed"],
     queryFn: async () => {
-      const res = await fetch("/api/orders/processing?confirmed=false");
+      const res = await apiFetch("/orders/processing?confirmed=false");
       if (!res.ok) throw new Error("Failed to fetch processing orders");
       return ((await res.json()).data ?? []) as Order[];
     },
@@ -41,12 +42,11 @@ export function ProcessingTab() {
 
   const confirmMutation = useMutation({
     mutationFn: async (ids: string[]) => {
-      const res = await fetch("/api/orders/confirm-processing", {
+      const res = await apiFetch("/orders/confirm-processing", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids }),
       });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to confirm");
+      if (!res.ok) throw new Error(await readError(res));
       return (await res.json()) as { count: number };
     },
     onSuccess: (data) => {

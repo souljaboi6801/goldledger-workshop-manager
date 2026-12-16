@@ -19,7 +19,8 @@ checked, because this project never connects to it.
 Bugs found while rebuilding the Next.js API in Python. The live app still has them. v2
 fixes them (Phases 4 and 5), with tests that show the old and the new result.
 
-Status: found by reading the code, not yet reproduced on a running app.
+Status: every bug below was reproduced by running v1's own API routes on a local database with
+generated data (2026-12-16). All of them are fixed in v2.
 
 Background: the items of a multi-item bill are separate `orders` rows with the same `billNo`
 and `tokenNo`. Every row stores the same given weight. The bill's due lives only on the
@@ -74,3 +75,38 @@ known. Deleting the **last** item of a bill still removes its due, as today.
 **Related case:** a batch's finished weight is stored on that batch's lowest row. Deleting that
 row before the bill is finished loses the weight, so the final due is too low. The same fix
 covers it.
+
+**Also fixed with section 1:** adding gold to a *finished* item while other items of the bill are
+still open. v1 lowered the customer's total straight away, before the bill had a due. v2 waits: the
+gold raises the given weight and is counted once, when the last item is finished.
+
+## 3. Add Weight on a bill where the shop owes the customer
+The total and the bill move in opposite directions.
+1. Finish a bill with 10.000 g given and 9.000 g used: the shop owes 1.000 g.
+2. Add Weight 2.000 g.
+3. The customer's total is **-3.000 g** (correct), but the bill shows **+1.000 g**, as if the
+   customer owed gold. Correct: **-3.000 g**.
+
+**Cause:** Add Weight is stored as a payment, and on a bill where the shop owes, payments count as
+gold the shop gave back.
+
+**The fix:** lower the bill's balance by the added gold and keep the payment record without linking
+it to the bill. If excess gold had been returned at delivery, that becomes a normal payment.
+
+## 4. Deleting the last unfinished item of a bill
+The due of the finished items is never added.
+1. Create a 2-item bill with 10.000 g given. Finish only the first item: 12.500 g used.
+2. Delete the second item.
+3. The customer's total stays **0.000 g**. Correct: **+2.500 g**.
+
+**Cause:** the due is worked out only when an item is completed, not when one is deleted.
+
+**The fix:** when a delete leaves only finished items, work out the bill's due then.
+
+## 5. Changing the given weight on one item of a bill
+The same cause as section 1, through the normal edit forms (Receiving and Edit Orders).
+1. Create a 2-item bill with 10.000 g given.
+2. Change the weight of the **second** item to 12.000 g.
+3. Finish both items with 12.000 g used. Due: **+2.000 g**. Correct: **0.000 g**.
+
+**The fix:** a changed given weight is saved on every item of the bill.

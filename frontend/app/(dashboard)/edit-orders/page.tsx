@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { DecimalInput } from "@/components/ui/decimal-input";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
+import { apiFetch, readError } from "@/lib/api";
 
 type Stage = "receiving" | "pending" | "processing" | "completed" | "delivery";
 const STAGES: { key: Stage; status: string; label: string; title: string }[] = [
@@ -63,17 +64,17 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["edit-orders", stage.status],
     queryFn: async () => {
-      const res = await fetch(`/api/orders?status=${stage.status}`);
+      const res = await apiFetch(`/orders?status=${stage.status}`);
       return ((await res.json()).data ?? []) as EditOrder[];
     },
   });
   const { data: employees = [] } = useQuery({
     queryKey: ["employees"],
-    queryFn: async () => { const res = await fetch("/api/employees"); return ((await res.json()).data ?? []) as Employee[]; },
+    queryFn: async () => { const res = await apiFetch("/employees"); return ((await res.json()).data ?? []) as Employee[]; },
   });
   const { data: models = [] } = useQuery({
     queryKey: ["models"],
-    queryFn: async () => { const res = await fetch("/api/models"); return ((await res.json()).data ?? []) as GoldModel[]; },
+    queryFn: async () => { const res = await apiFetch("/models"); return ((await res.json()).data ?? []) as GoldModel[]; },
   });
 
   const selected = orders.find((o) => o.id === selectedId) ?? null;
@@ -116,7 +117,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
     const trimmed = value.trim();
     if (!trimmed || trimmed === selected.billNo) { setBillNoError(null); return; }
     try {
-      const res = await fetch(`/api/orders/check-bill?billNo=${encodeURIComponent(trimmed)}&excludeId=${selected.id}`);
+      const res = await apiFetch(`/orders/check-bill?billNo=${encodeURIComponent(trimmed)}&excludeId=${selected.id}`);
       const json = await res.json();
       setBillNoError(json.exists ? "⚠ Bill number already exists" : null);
     } catch {
@@ -144,7 +145,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
       if (!selected) return;
       const trimmedBill = String(f.billNo ?? "").trim();
       if (trimmedBill !== selected.billNo) {
-        const checkRes = await fetch(`/api/orders/check-bill?billNo=${encodeURIComponent(trimmedBill)}&excludeId=${selected.id}`);
+        const checkRes = await apiFetch(`/orders/check-bill?billNo=${encodeURIComponent(trimmedBill)}&excludeId=${selected.id}`);
         const checkJson = await checkRes.json();
         if (checkJson.exists) {
           setBillNoError("⚠ Bill number already exists");
@@ -183,10 +184,10 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
       if (stage.key === "delivery") {
         Object.assign(payload, { expectedDelivery: f.expectedDelivery || null, goldReturnedImmediately: !!f.goldReturnedImmediately });
       }
-      const res = await fetch(`/api/orders/${selected.id}/edit`, {
+      const res = await apiFetch(`/orders/${selected.id}/edit`, {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to save");
+      if (!res.ok) throw new Error(await readError(res));
       return (await res.json()) as { data?: Partial<EditOrder>; whatsapp?: "sent" | "failed" | "skipped" | "none" };
     },
     onSuccess: (r) => {
@@ -216,11 +217,11 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
   const addWeightMutation = useMutation({
     mutationFn: async () => {
       if (!selected) return null;
-      const res = await fetch(`/api/orders/${selected.id}/add-weight`, {
+      const res = await apiFetch(`/orders/${selected.id}/add-weight`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amount: addAmount, note: addNote || undefined }),
       });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to add weight");
+      if (!res.ok) throw new Error(await readError(res));
       return (await res.json()) as { previousWeight: number; newWeight: number; dueChanged: boolean; oldDue: number | null; newDue: number | null; whatsapp?: "sent" | "failed" | "skipped" | "none"; customerName?: string };
     },
     onSuccess: (r) => {
@@ -248,8 +249,8 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
   const deleteMutation = useMutation({
     mutationFn: async () => {
       if (!selected) return;
-      const res = await fetch(`/api/orders/${selected.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to delete");
+      const res = await apiFetch(`/orders/${selected.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: () => {
       setDeleteOpen(false);

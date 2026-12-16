@@ -55,11 +55,11 @@ Done when: login works end to end and an API call without 2FA is rejected.
 Done when: all master screens work on the Python API.
 
 ## Phase 4 — Orders lifecycle
-- [ ] Create/bulk-submit, next-token, check-bill, bill-group, edit, add-weight, assign
-- [ ] Processing, confirm-processing, complete, complete-batch, completed-status
-- [ ] Deliver, deliver-batch, history
-- [ ] Tests compare totals/balances with the current Prisma logic
-- [ ] Multi-instance safety for bills (APPROVED — additive, existing data unchanged; any
+- [x] Create/bulk-submit, next-token, check-bill, bill-group, edit, add-weight, assign
+- [x] Processing, confirm-processing, complete, complete-batch, completed-status
+- [x] Deliver, deliver-batch, history
+- [x] Tests compare totals/balances with the current Prisma logic
+- [x] Multi-instance safety for bills (APPROVED — additive, existing data unchanged; any
       migration is shown before it is applied):
       The primary row only has to be the SAME row on every read. It does not have to be the
       first one created. Lowest id gives that as long as a bill's set of rows never grows.
@@ -74,10 +74,12 @@ Done when: all master screens work on the Python API.
          processing, so the due is added exactly once.
       5. Tests on a local Postgres: ids out of creation order, two last batches completed
          at once, the same batch sent twice, two bills submitted with the same number.
-- [ ] Fix both multi-item bugs in docs/known-issues-v1.md (add-weight on a
+- [x] Fix both multi-item bugs in docs/known-issues-v1.md (add-weight on a
       non-primary item, deleting the primary item), with tests that show the old wrong
       result and the new correct one
-- [ ] All 7 order tabs + edit-orders switched
+- [x] Fix three more v1 bill bugs found on the way (known-issues-v1.md, sections 3 to 5)
+- [x] All 7 order tabs + edit-orders switched (Due tab: payments follow in Phase 5, WhatsApp in
+      Phase 6)
 Done when: a full order goes receiving → delivered with identical numbers.
 
 ## Phase 5 — Due, payments, reports, dashboard

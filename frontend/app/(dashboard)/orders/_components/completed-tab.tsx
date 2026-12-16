@@ -12,6 +12,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { DecimalInput } from "@/components/ui/decimal-input";
 import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
 import { useCompletedFormStore } from "@/lib/stores/completed-form-store";
+import { apiFetch, readError } from "@/lib/api";
 
 interface Order {
   id: string; tokenNo: number; billNo: string; weight: number; finalWeight: number; wastage: number; contactNo: string;
@@ -60,7 +61,7 @@ export function CompletedTab() {
   const { data: processingOrders = [], isLoading } = useQuery({
     queryKey: ["orders", "processing", "confirmed"],
     queryFn: async () => {
-      const res = await fetch("/api/orders/processing?confirmed=true");
+      const res = await apiFetch("/orders/processing?confirmed=true");
       if (!res.ok) throw new Error("Failed to fetch processing orders");
       return ((await res.json()).data ?? []) as Order[];
     },
@@ -110,7 +111,7 @@ export function CompletedTab() {
     queryKey: ["bill-group", selectedGroup?.billNo, selectedGroup?.tokenNo],
     queryFn: async () => {
       if (!selectedGroup) return [] as { id: string; status: string; finishedWeight: number | null; wastage: number }[];
-      const res = await fetch(`/api/orders/bill-group?billNo=${encodeURIComponent(selectedGroup.billNo)}&tokenNo=${selectedGroup.tokenNo}`);
+      const res = await apiFetch(`/orders/bill-group?billNo=${encodeURIComponent(selectedGroup.billNo)}&tokenNo=${selectedGroup.tokenNo}`);
       if (!res.ok) return [];
       return ((await res.json()).items ?? []) as { id: string; status: string; finishedWeight: number | null; wastage: number }[];
     },
@@ -132,12 +133,11 @@ export function CompletedTab() {
   type BatchPayload = { orderIds: string[]; finishedWeight: number; wastage: number; isRework: boolean; goldReturnedImmediately: boolean };
   const completeMutation = useMutation({
     mutationFn: async (data: BatchPayload) => {
-      const res = await fetch(`/api/orders/complete-batch`, {
+      const res = await apiFetch(`/orders/complete-batch`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
+      if (!res.ok) throw new Error(await readError(res));
       return (await res.json()) as { newTotalDue?: number; count?: number; deferred?: boolean; completedCount?: number; totalCount?: number };
     },
     onSuccess: (res, vars) => {

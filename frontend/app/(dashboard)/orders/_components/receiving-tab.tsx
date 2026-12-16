@@ -28,6 +28,7 @@ import { useReceivingFormStore } from "@/lib/stores/receiving-form-store";
 import { PrintArea } from "@/components/print-area";
 import { OrderBill, type BillOrder } from "@/components/order-bill";
 import { calcWeight, formatMeasuredWeight } from "@/lib/weightCalc";
+import { apiFetch, readError } from "@/lib/api";
 
 /* ─── Types ─────────────────────────────────────────────────────── */
 interface Customer { id: string; customerCode: string | null; name: string; phone: string; city: string | null; totalDue: number; }
@@ -379,7 +380,7 @@ export function ReceivingTab() {
   const { data: nextTokenData, refetch: refetchNextToken } = useQuery({
     queryKey: ["next-token"],
     queryFn: async () => {
-      const res = await fetch("/api/orders/next-token");
+      const res = await apiFetch("/orders/next-token");
       if (!res.ok) throw new Error("Failed");
       return (await res.json()) as { nextToken: number };
     },
@@ -389,7 +390,7 @@ export function ReceivingTab() {
   const { data: customersData = [] } = useQuery({
     queryKey: ["customers"],
     queryFn: async () => {
-      const res = await fetch("/api/customers?pageSize=500");
+      const res = await apiFetch("/customers?pageSize=500");
       const j = await res.json();
       return (j.data ?? []) as Customer[];
     },
@@ -398,7 +399,7 @@ export function ReceivingTab() {
   const { data: modelsData = [] } = useQuery({
     queryKey: ["models"],
     queryFn: async () => {
-      const res = await fetch("/api/models");
+      const res = await apiFetch("/models");
       const j = await res.json();
       return (j.data ?? []) as GoldModel[];
     },
@@ -408,8 +409,8 @@ export function ReceivingTab() {
     queryKey: ["orders", "receiving-table"],
     queryFn: async () => {
       const [r1, r2] = await Promise.all([
-        fetch("/api/orders?status=receiving").then(r => r.json()),
-        fetch("/api/orders?status=pending").then(r => r.json()),
+        apiFetch("/orders?status=receiving").then(r => r.json()),
+        apiFetch("/orders?status=pending").then(r => r.json()),
       ]);
       const combined = [...(r1.data ?? []), ...(r2.data ?? [])] as Order[];
       return combined.sort((a, b) => b.tokenNo - a.tokenNo);
@@ -527,7 +528,7 @@ export function ReceivingTab() {
     const timer = setTimeout(async () => {
       setBillNoChecking(true);
       try {
-        const res = await fetch(`/api/orders/check-bill?billNo=${encodeURIComponent(billNoForCheck)}`);
+        const res = await apiFetch(`/orders/check-bill?billNo=${encodeURIComponent(billNoForCheck)}`);
         const data = await res.json();
         setBillNoError(data.exists ? `Bill number already used for ${data.customerName ?? "another order"}` : "");
       } catch {
@@ -598,9 +599,8 @@ export function ReceivingTab() {
 
   const createCustomerMutation = useMutation({
     mutationFn: async (payload: NewCustomerForm) => {
-      const res = await fetch("/api/customers", {
+      const res = await apiFetch("/customers", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
@@ -635,9 +635,8 @@ export function ReceivingTab() {
 
   const createModelMutation = useMutation({
     mutationFn: async (name: string) => {
-      const res = await fetch("/api/models", {
+      const res = await apiFetch("/models", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
       });
       if (!res.ok) {
@@ -682,7 +681,7 @@ export function ReceivingTab() {
     if (phone.length < 10 || selectedCustomerId) { setShowCreateFromPhone(false); return; }
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/customers/by-phone/${encodeURIComponent(phone)}`);
+        const res = await apiFetch(`/customers/by-phone/${encodeURIComponent(phone)}`);
         const data = await res.json();
         if (data && data.id) { fillCustomer(data as Customer); setShowCreateFromPhone(false); }
         else setShowCreateFromPhone(true);
@@ -697,7 +696,7 @@ export function ReceivingTab() {
     if (!code || code === (selectedCustomer?.customerCode ?? "")) { setCustomerIdError(""); return; }
     const t = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/customers/by-code/${encodeURIComponent(code)}`);
+        const res = await apiFetch(`/customers/by-code/${encodeURIComponent(code)}`);
         const data = await res.json();
         if (data && data.id) fillCustomer(data as Customer);
         else setCustomerIdError("No customer found with this ID");
@@ -712,12 +711,11 @@ export function ReceivingTab() {
   /* ── Mutations ── */
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<FormValues> }) => {
-      const res = await fetch(`/api/orders/${id}`, {
+      const res = await apiFetch(`/orders/${id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to update");
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: async () => {
       qc.invalidateQueries({ queryKey: ["orders"] });
@@ -731,9 +729,8 @@ export function ReceivingTab() {
   const bulkMutation = useMutation({
     mutationFn: async () => {
       const v = form.getValues();
-      const res = await fetch("/api/orders/bulk-submit", {
+      const res = await apiFetch("/orders/bulk-submit", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customerId: v.customerId,
           tokenNo: v.tokenNo,
@@ -756,8 +753,8 @@ export function ReceivingTab() {
           })),
         }),
       });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed to submit");
-      return (await res.json()) as { count: number; whatsapp?: "sent" | "skipped" | "failed" };
+      if (!res.ok) throw new Error(await readError(res));
+      return (await res.json()) as { count: number; whatsapp?: "sent" | "skipped" | "failed" | "none" };
     },
     onSuccess: async (data) => {
       qc.invalidateQueries({ queryKey: ["orders"] });
@@ -765,7 +762,8 @@ export function ReceivingTab() {
       const base = `${data.count} item${data.count === 1 ? "" : "s"} submitted`;
       if (data.whatsapp === "sent") toast.success(`${base} and WhatsApp confirmation sent`);
       else if (data.whatsapp === "failed") toast.success(`${base}, but WhatsApp failed to send`);
-      else toast.success(`${base} (no WhatsApp sent — customer has no phone number)`);
+      else if (data.whatsapp === "skipped") toast.success(`${base} (no WhatsApp sent — customer has no phone number)`);
+      else toast.success(base);
       setDraftItems([]);
       await resetForm();
     },
@@ -775,8 +773,8 @@ export function ReceivingTab() {
   /* DELETE mutation */
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/orders/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Delete failed");
+      const res = await apiFetch(`/orders/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await readError(res));
     },
     onSuccess: async (_, deletedId) => {
       qc.invalidateQueries({ queryKey: ["orders"] });

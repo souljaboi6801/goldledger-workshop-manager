@@ -158,3 +158,40 @@ decision changes, add a new entry that says which one it replaces.
 - **Why:** it is safe with several server instances, works with the transaction pooler and needs no
   schema change.
 - **Trade-offs:** customers are created one at a time, which is no problem at this size.
+
+## 17. Order flows are checked against recordings of v1
+- **Date:** 2026-12-16
+- **Decision:** 49 order flows were played through v1's own API routes on a local database and the
+  results saved as a test fixture. Python must end with the same dues, weights and payments.
+- **Options considered:** copy the formulas into the tests; compare by hand; record v1 itself.
+- **Why:** a copied formula repeats a reading mistake, a recording does not. It also keeps working
+  after the old routes are deleted in Phase 7.
+- **Trade-offs:** the recording cannot be extended once v1's routes are gone. Where v1 is known to be
+  wrong, the test holds the correct numbers instead.
+
+## 18. One module owns the bill rules, under row locks
+- **Date:** 2026-12-16
+- **Decision:** `app/services/bills.py` makes every change to a bill's due. It locks the bill's rows
+  first and the customer second, in one transaction. An item that has already moved on is refused
+  with a 409.
+- **Options considered:** v1's separate read and write steps; a version number on each row; locks.
+- **Why:** two requests at once could count a due twice or lose one. Locks need no schema change.
+- **Trade-offs:** requests for the same customer wait for each other for a moment. The tests run
+  real parallel requests, and they fail when the locks are taken out.
+
+## 19. Order endpoints do not send WhatsApp messages until Phase 6
+- **Date:** 2026-12-16
+- **Decision:** Orders are saved as before, but the API answers `whatsapp: "none"`.
+- **Options considered:** port the sending now; leave it to the WhatsApp phase.
+- **Why:** demo phone numbers are made up and could belong to real people, so sending has to wait for
+  the rule that only my own number receives messages.
+- **Trade-offs:** no order confirmations until Phase 6.
+
+## 20. Added gold lowers the bill's balance when the shop owes
+- **Date:** 2026-12-16
+- **Decision:** If the customer owed gold, added weight is a payment linked to the bill, as in v1. If
+  the shop owes, the bill's balance is lowered instead and the payment record is not linked.
+- **Options considered:** negative payments; changing the due formula; lowering the balance.
+- **Why:** a linked payment always moves a due towards zero, which is wrong when the shop owes. The
+  due formula stays as it is, and the printed bill adds up (gold used minus gold given).
+- **Trade-offs:** the added gold shows in the customer's payments, not in that bill's own history.

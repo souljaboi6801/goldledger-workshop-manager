@@ -8,6 +8,7 @@ import { Loader2, Truck, Package, Search, Printer, MessageSquare } from "lucide-
 import { Checkbox } from "@/components/ui/checkbox";
 import { PrintList } from "@/components/print-area";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
+import { apiFetch, readError } from "@/lib/api";
 
 interface Order {
   id: string; tokenNo: number; billNo: string; recDate: string; contactNo: string;
@@ -55,7 +56,7 @@ export function DeliveryTab() {
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["orders", "completed"],
     queryFn: async () => {
-      const res = await fetch("/api/orders/completed-status");
+      const res = await apiFetch("/orders/completed-status");
       if (!res.ok) throw new Error("Failed");
       return ((await res.json()).data ?? []) as Order[];
     },
@@ -63,12 +64,11 @@ export function DeliveryTab() {
 
   const deliverMutation = useMutation({
     mutationFn: async ({ id, givenWeight }: { id: string; givenWeight?: number }) => {
-      const res = await fetch(`/api/orders/${id}/deliver`, {
+      const res = await apiFetch(`/orders/${id}/deliver`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ givenWeight }),
       });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
+      if (!res.ok) throw new Error(await readError(res));
     },
   });
 
@@ -140,9 +140,8 @@ export function DeliveryTab() {
         done++;
         toast.message(`Delivering and sending messages… ${done}/${groups.size}`);
         try {
-          const res = await fetch("/api/orders/deliver-batch", {
+          const res = await apiFetch("/orders/deliver-batch", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ orderIds: group.map(o => o.id) }),
           });
           const data = await res.json();

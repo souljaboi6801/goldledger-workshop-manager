@@ -34,8 +34,8 @@ The real shop is private, and none of its data is used here.
 |---|---|
 | Login with password and emailed code, checked on the server | Done |
 | Customers, models, employees, gold rates, expenses | Done |
-| Orders: receiving → processing → completed → delivered | Planned for v2.0 |
-| Bills with several items, printing | Planned for v2.0 |
+| Orders: receiving → processing → completed → delivered | Done |
+| Bills with several items, printing | Done |
 | Gold dues, payments, reports, dashboard | Planned for v2.0 |
 | WhatsApp messages in Tanglish, live gold rates | Planned for v2.0 |
 | AI assistant by chat and voice, morning report | Planned for v2.1 |

@@ -93,7 +93,7 @@ export default function CustomersPage() {
   const { data: ordersData } = useQuery({
     queryKey: ["orders-all"],
     queryFn: async () => {
-      const res = await fetch("/api/orders?pageSize=1000");
+      const res = await apiFetch("/orders?pageSize=1000");
       const json = await res.json();
       return json.data as Order[];
     },
@@ -109,7 +109,6 @@ export default function CustomersPage() {
     mutationFn: async (data: CustomerForm) => {
       const res = await apiFetch("/customers", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error(await readError(res));
@@ -128,7 +127,6 @@ export default function CustomersPage() {
     mutationFn: async ({ id, data }: { id: string; data: Partial<CustomerForm> }) => {
       const res = await apiFetch(`/customers/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
       if (!res.ok) throw new Error(await readError(res));
@@ -172,7 +170,6 @@ export default function CustomersPage() {
       // Use the tracking endpoint so lastWhatsAppAlertAt is recorded.
       const res = await fetch("/api/whatsapp/send-alert", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ customerId: customer.id }),
       });
       const data = await res.json();

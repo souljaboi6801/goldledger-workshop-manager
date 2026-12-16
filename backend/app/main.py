@@ -11,6 +11,7 @@ from app.routers import (
     expenses,
     health,
     models,
+    orders,
     rates,
 )
 from app.security import require_user
@@ -30,5 +31,5 @@ app.include_router(auth.router)
 
 # Everything else needs a login that has passed 2FA. tests/test_auth.py fails if any
 # endpoint is left open.
-for module in (customers, models, employees, rates, expense_types, expenses):
+for module in (customers, models, employees, rates, expense_types, expenses, orders):
     app.include_router(module.router, dependencies=[Depends(require_user)])

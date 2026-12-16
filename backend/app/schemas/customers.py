@@ -3,7 +3,6 @@ from typing import Annotated, Any
 from pydantic import BeforeValidator, Field
 
 from app.schemas.common import JsDatetime, RequestModel, ResponseModel
-from app.schemas.orders import OrderWithMasters
 
 
 def _blank_to_none(value: Any) -> Any:
@@ -45,10 +44,6 @@ class CustomerOut(ResponseModel):
     last_whatsapp_alert_at: JsDatetime | None = Field(alias="lastWhatsAppAlertAt")
     created_at: JsDatetime
     updated_at: JsDatetime
-
-
-class CustomerDetail(CustomerOut):
-    orders: list[OrderWithMasters]
 
 
 class CustomerPage(ResponseModel):
