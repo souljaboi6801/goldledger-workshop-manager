@@ -322,7 +322,7 @@ def upgrade() -> None:
 
 
 def _enable_rls() -> None:
-    """Same rules as frontend/supabase/rls-policies.sql: the API roles get no OTP access."""
+    """The RLS rules from before Alembic. Migration 0004 later closes them completely."""
     for table in (*BUSINESS_TABLES, "LoginOtp"):
         op.execute(f'ALTER TABLE "{table}" ENABLE ROW LEVEL SECURITY')
 

@@ -61,9 +61,8 @@ decision changes, add a new entry that says which one it replaces.
 - **Trade-offs:** the backend connects as `postgres`, which bypasses RLS, so RLS does not protect
   against backend mistakes.
 - **Status (checked 2026-12-16):** RLS is on for all tables, and public sign-up is off on
-  gold-due-dev. **Still open:** the `authenticated` role can read and write the business tables
-  directly, without 2FA. Migration `0004` closes this. It is written and waiting for review, and
-  must be applied before v1 is public.
+  gold-due-dev. Migration `0004` (applied 2026-12-16) removed the `authenticated` role's direct
+  access and its policies, so only the backend can reach the tables.
 
 ## 7. Alembic baseline
 - **Date:** 2026-12-15

@@ -89,11 +89,11 @@ Done when: a full order goes receiving → delivered with identical numbers.
 - [ ] Golden test: every customer's due in Python = current app value
 Done when: due numbers match the old app exactly.
 
-## Phase 6 — WhatsApp, gold rate, scheduler
+## Phase 6 — WhatsApp, gold rate
 - [ ] WhatsApp: single alert, bulk alert with preview, delivery message, due update
       (Tanglish, grouped by bill, max 10 bills) — sandbox, demo data, my number only
 - [ ] Gold rate: live (spot × USD-INR × 1.20), auto-update, history
-- [ ] APScheduler job for automatic due reminders (off by default, config flag)
+- No automatic due-reminders job: the Phase 10 morning workflow replaces it
 Done when: test messages arrive on my number only.
 
 ## Phase 7 — Cleanup + go-live readiness
@@ -101,7 +101,7 @@ Done when: test messages arrive on my number only.
 - [ ] Frontend and backend ready for Vercel (FastAPI on the Python runtime, no Dockerfile);
       the deployment itself is Phase 9
 - [ ] Full side-by-side check: old app vs new app on the same data
-- [ ] Cut-over plan written (and NOT executed without my approval)
+- No cut-over plan: this project is a portfolio demo and does not replace the live app
 Done when: I sign off.
 
 ## Phase 8 — Modern UI redesign
@@ -126,27 +126,28 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
         - Secondary: a smaller "Admin login (email + 2FA)" section below an "or"
           divider. Admin keeps full server-side 2FA.
       • Demo session: a dedicated demo user/role; 2FA skipped ONLY for it; session
-        expires after a few hours; rate limits and the daily AI cap are applied per
-        demo session.
+        expires after a few hours; rate limits and the daily AI cap (v1.1) are applied
+        per demo session.
       • Abuse limits: new demo sessions are also limited per IP address, so clicking the
         button again does not give unlimited AI use.
       • Demo rules: WhatsApp/email never actually sent (preview only); everything can
         be tried; data resets nightly.
       • A slim "Demo mode — data resets every night" banner on every page, with a link
-        to the 2-minute video and the GitHub repo.
-      • A short welcome hint on first visit, e.g. "Try asking: How much gold is due from
+        to the GitHub repo (and to the 2-minute video from v1.1).
+      • v1.1: a short welcome hint on first visit, e.g. "Try asking: How much gold is due from
         Ramesh?" or tap 🎤 and speak an order.
-      • Friendly message when the daily AI limit is reached: "Today's AI demo limit is
+      • v1.1: friendly message when the daily AI limit is reached: "Today's AI demo limit is
         reached — watch the 2-minute video instead" with the video link.
       • Works on mobile.
 - [ ] Rate limiting on the auth endpoints (request-otp, verify-otp) and on demo session
       creation
-- [ ] Protected job endpoints: /jobs/reset-demo, /jobs/morning-run, /health
+- [ ] Protected job endpoints: /jobs/reset-demo, and /jobs/morning-run (v1.1). /health stays
+      public for the uptime monitor and shows only ok/not ok
 - [ ] GitHub Actions:
       - ci.yml: ruff + pytest (backend), lint + build (frontend) on every push/PR
       - keepalive: weekly call to /health so Supabase never pauses
       - reset-demo: nightly call to /jobs/reset-demo (re-seeds demo data)
-      - morning-run: daily, starts the Phase 10 morning workflow. It drafts the due
+      - morning-run (v1.1): daily, starts the Phase 10 morning workflow. It drafts the due
         reminders and waits for approval; nothing is sent automatically. Approved
         messages go only to DEMO_OWNER_PHONE
 - [ ] Alembic migrations run before each backend deploy
@@ -154,8 +155,8 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       NEXT_PUBLIC_API_URL points to the backend URL
 - [ ] Production smoke test with Playwright MCP: demo login, dashboard, create an order,
       due page, WhatsApp preview, bill print view — screenshots saved
-- [ ] Migration 0004: remove the authenticated role's direct access to the business tables.
-      Written, NOT applied. I review it first; must be applied before v1 is public
+- [x] Migration 0004: remove the authenticated role's direct access to the business tables
+      (approved and applied to gold-due-dev on 2026-12-16)
 - [ ] Security check: RLS on all tables, no secrets in repo, security headers set
 - [ ] Sentry (free tier) error tracking on backend and frontend; alerts to my email;
       no personal data sent
@@ -169,6 +170,7 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
         Wait until I confirm that I have it
       - Remove docs/known-issues-original-app.md and confirm the history squash removes it
         from git history
+      - Reword the other hints about the live app's gaps (docs/decisions.md, this plan)
 - [ ] Git history squashed into a fresh history and repo made public — ONLY after
       I approve
 Done when: the live demo link works from a fresh browser and I sign off.
@@ -204,10 +206,9 @@ are fixed (morning run). No router, no multi-agent in the main build.
 
       The AI never computes numbers. Merge into one morning report → owner approval
       screen (interrupt) → reminders sent only after approval. Postgres checkpointer.
-      Built and tested locally here; GitHub Actions trigger connected in Phase 9.
+      Built and tested locally first; then its GitHub Actions trigger is connected (the
+      Phase 9 steps are re-run for v1.1).
       Replaces the old automatic due-reminders job.
-- [ ] MCP server (read-only tools incl. get_loss_report) usable from Claude Desktop, with
-      setup steps in README
 - [ ] LangSmith tracing on the agent and the workflow (@traceable for non-LangChain code)
 - [ ] LangSmith evals: ~40 ledger questions, ~30 Tanglish orders (text) + ~20 voice
       samples, ~15 reminder drafts, ~15 loss-checker cases; code checks for numbers and
@@ -219,7 +220,11 @@ are fixed (morning run). No router, no multi-agent in the main build.
       AI_DAILY_BUDGET_USD
 - [ ] Portfolio hero flow (2-min video script in docs/): voice note → order draft →
       confirm → bill → next morning report with loss alert → approve reminder → sent
+Done when: all v1.1 features work end to end, evals pass at an agreed score, and I sign off.
+
+### After Phase 8 (v1.2)
+- [ ] MCP server (read-only tools incl. get_loss_report) usable from Claude Desktop, with
+      setup steps in README
 - [ ] Optional experiment (last): build a supervisor multi-agent version of the morning
       run and compare it with the workflow in LangSmith (accuracy, latency, cost);
       write the result and the design reasoning in the README
-Done when: all features work end to end, evals pass at an agreed score, and I sign off.
