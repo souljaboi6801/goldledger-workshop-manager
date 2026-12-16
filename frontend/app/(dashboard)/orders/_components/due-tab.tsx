@@ -57,7 +57,7 @@ const TH: React.CSSProperties = {
 };
 
 function inputFocus(e: React.FocusEvent<HTMLInputElement>) {
-  e.currentTarget.style.borderColor = "#2d6a9f";
+  e.currentTarget.style.borderColor = "var(--c-primary)";
   e.currentTarget.style.boxShadow = "0 0 0 3px rgba(45,106,159,0.12)";
 }
 function inputBlur(e: React.FocusEvent<HTMLInputElement>) {
@@ -324,7 +324,7 @@ export function DueTab() {
             padding: "14px 20px",
           }}>
             <span style={{
-              color: "#2d6a9f", fontSize: "12px", fontWeight: 700,
+              color: "var(--c-primary)", fontSize: "12px", fontWeight: 700,
               letterSpacing: "0.08em",
             }}>RECORD PAYMENT</span>
           </div>
@@ -385,8 +385,8 @@ export function DueTab() {
                       style={{
                         marginTop: "8px", width: "100%", height: "34px",
                         display: "flex", alignItems: "center", justifyContent: "center", gap: "6px",
-                        background: "var(--ord-card)", color: "#2d6a9f",
-                        border: "1px solid #2d6a9f", borderRadius: "6px",
+                        background: "var(--ord-card)", color: "var(--c-primary)",
+                        border: "1px solid var(--c-primary)", borderRadius: "6px",
                         fontSize: "13px", fontWeight: 600,
                         cursor: alertMutation.isPending || previewLoading ? "not-allowed" : "pointer",
                       }}
@@ -477,14 +477,14 @@ export function DueTab() {
                     className="btn-lift"
                     style={{
                       flex: 1,
-                      background: !canSubmit ? "#94a3b8" : "#2d6a9f",
+                      background: !canSubmit ? "#94a3b8" : "var(--c-primary)",
                       color: "white", border: "none", height: "36px",
                       borderRadius: "6px", fontSize: "13px", fontWeight: 600,
                       cursor: !canSubmit ? "not-allowed" : "pointer",
                       display: "flex", alignItems: "center", justifyContent: "center", gap: "6px",
                     }}
-                    onMouseOver={(e) => { if (canSubmit) e.currentTarget.style.background = "#1e4f7a"; }}
-                    onMouseOut={(e) => { if (canSubmit) e.currentTarget.style.background = "#2d6a9f"; }}
+                    onMouseOver={(e) => { if (canSubmit) e.currentTarget.style.background = "var(--c-primary-dark)"; }}
+                    onMouseOut={(e) => { if (canSubmit) e.currentTarget.style.background = "var(--c-primary)"; }}
                   >
                     {paymentMutation.isPending && <Loader2 size={14} className="animate-spin" />}
                     UPDATE
@@ -525,7 +525,7 @@ export function DueTab() {
             justifyContent: "space-between", alignItems: "center",
           }}>
             <span style={{
-              color: "#2d6a9f", fontSize: "12px", fontWeight: 700,
+              color: "var(--c-primary)", fontSize: "12px", fontWeight: 700,
               letterSpacing: "0.08em",
             }}>
               PAYMENT HISTORY {selectedCustomer ? `— ${selectedCustomer.name} (total of all bills)` : ""}

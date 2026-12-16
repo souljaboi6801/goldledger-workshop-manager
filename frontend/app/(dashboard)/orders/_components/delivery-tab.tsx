@@ -180,7 +180,7 @@ export function DeliveryTab() {
           justifyContent: "space-between", alignItems: "center",
         }}>
           <span style={{
-            color: "#2d6a9f", fontSize: "12px", fontWeight: 700,
+            color: "var(--c-primary)", fontSize: "12px", fontWeight: 700,
             letterSpacing: "0.08em",
           }}>ORDER DELIVERY</span>
           <span style={{
@@ -259,7 +259,7 @@ export function DeliveryTab() {
                       <td style={{ padding: "0 12px", height: "42px", textAlign: "center" }}>
                         <Checkbox checked={isSel} onCheckedChange={() => toggle(order.id)} />
                       </td>
-                      <td style={{ padding: "0 12px", color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{order.billNo}</td>
+                      <td style={{ padding: "0 12px", color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{order.billNo}</td>
                       <td style={{ padding: "0 12px", color: "#B8860B", fontWeight: 700 }}>{order.tokenNo}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "HH:mm")}</td>
@@ -300,8 +300,8 @@ export function DeliveryTab() {
             onClick={() => setTimeout(() => window.print(), 100)}
             className="btn-lift"
             style={{
-              background: "var(--ord-card)", color: "#2d6a9f",
-              border: "1px solid #2d6a9f", height: "36px", padding: "0 16px",
+              background: "var(--ord-card)", color: "var(--c-primary)",
+              border: "1px solid var(--c-primary)", height: "36px", padding: "0 16px",
               borderRadius: "6px", fontSize: "13px", fontWeight: 500,
               cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
             }}
@@ -318,8 +318,8 @@ export function DeliveryTab() {
               className="btn-lift"
               style={{
                 background: "white",
-                color: selected.size === 0 ? "#94a3b8" : "#2d6a9f",
-                border: `1px solid ${selected.size === 0 ? "#cbd5e1" : "#2d6a9f"}`,
+                color: selected.size === 0 ? "#94a3b8" : "var(--c-primary)",
+                border: `1px solid ${selected.size === 0 ? "#cbd5e1" : "var(--c-primary)"}`,
                 height: "36px", padding: "0 18px",
                 borderRadius: "6px", fontSize: "13px", fontWeight: 600,
                 cursor: selected.size === 0 || busy ? "not-allowed" : "pointer",
@@ -335,14 +335,14 @@ export function DeliveryTab() {
               disabled={selected.size === 0 || busy}
               className="btn-lift"
               style={{
-                background: selected.size === 0 ? "#94a3b8" : "#2d6a9f",
+                background: selected.size === 0 ? "#94a3b8" : "var(--c-primary)",
                 color: "white", border: "none", height: "36px", padding: "0 20px",
                 borderRadius: "6px", fontSize: "13px", fontWeight: 600,
                 cursor: selected.size === 0 || busy ? "not-allowed" : "pointer",
                 display: "flex", alignItems: "center", gap: "6px",
               }}
-              onMouseOver={(e) => { if (selected.size > 0 && !busy) e.currentTarget.style.background = "#1e4f7a"; }}
-              onMouseOut={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#2d6a9f"; }}
+              onMouseOver={(e) => { if (selected.size > 0 && !busy) e.currentTarget.style.background = "var(--c-primary-dark)"; }}
+              onMouseOut={(e) => { if (selected.size > 0) e.currentTarget.style.background = "var(--c-primary)"; }}
             >
               {busy ? <Loader2 size={14} className="animate-spin" /> : <MessageSquare size={14} />}
               SEND MESSAGE &amp; DELIVER ({selected.size})

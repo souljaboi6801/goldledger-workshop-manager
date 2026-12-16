@@ -316,7 +316,7 @@ export default function CustomersPage() {
           </h2>
           <p className="text-muted-foreground text-sm mt-1">Manage customer information</p>
         </div>
-        <Button onClick={openCreate} className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white btn-lift">
+        <Button onClick={openCreate} className="bg-[var(--c-primary)] hover:bg-[var(--c-primary-dark)] text-white btn-lift">
           <Plus className="mr-2 h-4 w-4" /> Add Customer
         </Button>
       </div>
@@ -392,7 +392,7 @@ export default function CustomersPage() {
                 </Button>
                 <Button
                   type="submit"
-                  className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white btn-lift"
+                  className="bg-[var(--c-primary)] hover:bg-[var(--c-primary-dark)] text-white btn-lift"
                   disabled={createMutation.isPending || updateMutation.isPending}
                 >
                   {(createMutation.isPending || updateMutation.isPending) && (

@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
-import { Gem, Loader2, ShieldCheck } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient as createSupabaseClient, type Session } from "@supabase/supabase-js";
 import { apiFetch } from "@/lib/api";
@@ -22,7 +22,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoginShowcase } from "@/components/login-showcase";
 
 const loginSchema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -183,24 +183,21 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#e8f4fd] to-[#f0f7ff] dark:from-zinc-900 dark:to-zinc-800 p-4">
-      <Card className="w-full max-w-md shadow-xl">
-        {step === "credentials" ? (
-          <>
-            <CardHeader className="text-center">
-              <div className="flex justify-center mb-4">
-                <div className="h-14 w-14 rounded-2xl bg-[#2d6a9f] flex items-center justify-center">
-                  <Gem className="h-7 w-7 text-white" />
-                </div>
-              </div>
-              <CardTitle className="text-2xl font-bold">
-                {process.env.NEXT_PUBLIC_SHOP_NAME ?? "Gold Admin"}
-              </CardTitle>
-              <CardDescription>Sign in to access the admin panel</CardDescription>
-            </CardHeader>
-            <CardContent>
+    <div className="grid min-h-screen lg:grid-cols-[19fr_17fr]">
+      <LoginShowcase />
+
+      <main className="flex flex-col">
+        <p className="bg-brand px-6 py-4 text-xl font-semibold text-white lg:hidden">GoldLedger</p>
+
+        <div className="mx-auto flex w-full max-w-[488px] flex-1 flex-col justify-center px-6 py-12">
+          {step === "credentials" ? (
+            <>
+              <h1 className="text-[34px] font-semibold leading-tight">Admin login</h1>
+              <p className="mt-2 text-muted-foreground">
+                Enter your password, then the 6-digit code we email you.
+              </p>
               <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <form onSubmit={form.handleSubmit(onSubmit)} className="mt-8 space-y-5">
                   <FormField
                     control={form.control}
                     name="email"
@@ -208,7 +205,7 @@ export default function LoginPage() {
                       <FormItem>
                         <FormLabel>Email</FormLabel>
                         <FormControl>
-                          <Input placeholder="admin@example.com" type="email" {...field} />
+                          <Input className="h-12" placeholder="admin@example.com" type="email" autoComplete="username" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -221,92 +218,65 @@ export default function LoginPage() {
                       <FormItem>
                         <FormLabel>Password</FormLabel>
                         <FormControl>
-                          <Input placeholder="••••••••" type="password" {...field} />
+                          <Input className="h-12" placeholder="••••••••" type="password" autoComplete="current-password" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <Button
-                    type="submit"
-                    className="w-full bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white"
-                    disabled={isLoading}
-                  >
-                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Sign In
+                  <Button type="submit" className="h-12 w-full text-base" disabled={isLoading}>
+                    {isLoading && <Loader2 className="animate-spin" />}
+                    Email me a login code
                   </Button>
                 </form>
               </Form>
-            </CardContent>
-          </>
-        ) : (
-          <>
-            <CardHeader className="text-center">
-              <div className="flex justify-center mb-4">
-                <div className="h-14 w-14 rounded-2xl bg-[#2d6a9f] flex items-center justify-center">
-                  <ShieldCheck className="h-7 w-7 text-white" />
-                </div>
-              </div>
-              <CardTitle className="text-2xl font-bold">Verification Required</CardTitle>
-              <CardDescription>
-                A 6-digit code has been sent to the admin email. Enter it below to continue.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+            </>
+          ) : (
+            <>
+              <h1 className="text-[34px] font-semibold leading-tight">Enter your code</h1>
+              <p id="otp-help" className="mt-2 text-muted-foreground">
+                We sent a 6-digit code to the admin email.
+              </p>
               <form
                 onSubmit={(e) => { e.preventDefault(); handleVerify(); }}
-                className="space-y-4"
+                className="mt-8 space-y-5"
               >
-                <input
-                  autoFocus
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={otp}
-                  onChange={(e) => { setOtp(e.target.value.replace(/\D/g, "").slice(0, 6)); setOtpError(""); }}
-                  placeholder="------"
-                  style={{
-                    width: "100%", height: "56px", textAlign: "center",
-                    fontSize: "32px", fontWeight: 700, letterSpacing: "12px",
-                    borderRadius: "8px", border: `1px solid ${otpError ? "#dc2626" : "#e2e8f0"}`,
-                    color: "#0f172a", outline: "none", fontFamily: "ui-monospace, monospace",
-                  }}
-                />
-                {otpError && (
-                  <p style={{ color: "#dc2626", fontSize: "13px", textAlign: "center", margin: 0 }}>
-                    {otpError}
-                  </p>
-                )}
-                <Button
-                  type="submit"
-                  className="w-full bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white"
-                  disabled={verifying || otp.length !== 6}
-                >
-                  {verifying && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <div>
+                  <Input
+                    autoFocus
+                    aria-label="6-digit code"
+                    aria-describedby={otpError ? "otp-error" : "otp-help"}
+                    aria-invalid={!!otpError}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => { setOtp(e.target.value.replace(/\D/g, "").slice(0, 6)); setOtpError(""); }}
+                    className="h-16 text-center text-[32px] font-semibold tracking-[12px] sm:text-[32px] aria-invalid:border-destructive"
+                  />
+                  {otpError && (
+                    <p id="otp-error" role="alert" className="mt-2 text-sm font-medium text-destructive">
+                      {otpError}
+                    </p>
+                  )}
+                </div>
+                <Button type="submit" className="h-12 w-full text-base" disabled={verifying || otp.length !== 6}>
+                  {verifying && <Loader2 className="animate-spin" />}
                   Verify
                 </Button>
-                <div className="flex items-center justify-between text-sm">
-                  <button
-                    type="button"
-                    onClick={() => backToLogin()}
-                    className="text-muted-foreground hover:underline"
-                  >
-                    ← Back to login
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResend}
-                    disabled={cooldown > 0}
-                    className="text-[#2d6a9f] hover:underline disabled:text-muted-foreground disabled:no-underline disabled:cursor-not-allowed"
-                  >
+                <div className="flex items-center justify-between">
+                  <Button type="button" variant="link" className="px-0" onClick={() => backToLogin()}>
+                    Back to login
+                  </Button>
+                  <Button type="button" variant="link" className="px-0" onClick={handleResend} disabled={cooldown > 0}>
                     {cooldown > 0 ? `Resend code (${cooldown}s)` : "Resend code"}
-                  </button>
+                  </Button>
                 </div>
               </form>
-            </CardContent>
-          </>
-        )}
-      </Card>
+            </>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

@@ -38,7 +38,7 @@ const inpRo: React.CSSProperties = {
 };
 
 function inputFocus(e: React.FocusEvent<HTMLInputElement>) {
-  e.currentTarget.style.borderColor = "#2d6a9f";
+  e.currentTarget.style.borderColor = "var(--c-primary)";
   e.currentTarget.style.boxShadow = "0 0 0 3px rgba(45,106,159,0.12)";
 }
 function inputBlur(e: React.FocusEvent<HTMLInputElement>) {
@@ -211,7 +211,7 @@ export function CompletedTab() {
             padding: "14px 24px",
           }}>
             <span style={{
-              color: "#2d6a9f", fontSize: "13px", fontWeight: 700,
+              color: "var(--c-primary)", fontSize: "13px", fontWeight: 700,
               letterSpacing: "0.08em",
             }}>MARK AS COMPLETED</span>
           </div>
@@ -263,7 +263,7 @@ export function CompletedTab() {
                     background: "var(--ord-bg)", border: "1px solid var(--ord-border)",
                     borderRadius: "8px", padding: "12px 14px",
                   }}>
-                    <p style={{ fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", color: "#2d6a9f", margin: "0 0 8px 0" }}>
+                    <p style={{ fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", color: "var(--c-primary)", margin: "0 0 8px 0" }}>
                       ITEMS FINISHING THIS ROUND ({selectedItemIds.size}/{selectedGroup.items.length} selected)
                     </p>
                     {selectedGroup.items.map((it) => (
@@ -435,15 +435,15 @@ export function CompletedTab() {
                     })}
                     className="btn-lift"
                     style={{
-                      background: (!groupKey || selectedItemIds.size === 0) ? "#94a3b8" : "#2d6a9f",
+                      background: (!groupKey || selectedItemIds.size === 0) ? "#94a3b8" : "var(--c-primary)",
                       color: "white", border: "none", height: "36px",
                       padding: "0 18px", borderRadius: "6px",
                       fontSize: "13px", fontWeight: 600,
                       cursor: (!groupKey || selectedItemIds.size === 0) ? "not-allowed" : "pointer",
                       display: "flex", alignItems: "center", gap: "6px",
                     }}
-                    onMouseOver={(e) => { if (groupKey && selectedItemIds.size > 0) e.currentTarget.style.background = "#1e4f7a"; }}
-                    onMouseOut={(e) => { if (groupKey && selectedItemIds.size > 0) e.currentTarget.style.background = "#2d6a9f"; }}
+                    onMouseOver={(e) => { if (groupKey && selectedItemIds.size > 0) e.currentTarget.style.background = "var(--c-primary-dark)"; }}
+                    onMouseOut={(e) => { if (groupKey && selectedItemIds.size > 0) e.currentTarget.style.background = "var(--c-primary)"; }}
                   >
                     {completeMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                     SAVE

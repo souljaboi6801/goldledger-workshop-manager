@@ -119,7 +119,7 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
   };
   const td: React.CSSProperties = { padding: "10px 14px", fontSize: "12px", color: "#334155", whiteSpace: "nowrap" };
   const actBtn: React.CSSProperties = {
-    background: "white", border: "1px solid #e2e8f0", color: "#2d6a9f",
+    background: "white", border: "1px solid #e2e8f0", color: "var(--c-primary)",
     borderRadius: "4px", padding: "4px 10px", fontSize: "11px", fontWeight: 500,
     cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px",
   };
@@ -170,10 +170,10 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
                     <tr
                       onClick={() => openView(p)}
                       style={{ borderBottom: "1px solid #eef2f7", cursor: "pointer", background: baseBg }}
-                      onMouseOver={(e) => (e.currentTarget.style.background = "#f0f7ff")}
+                      onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
                       onMouseOut={(e) => (e.currentTarget.style.background = baseBg)}
                     >
-                      <td style={{ ...td, color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{grp.billNo}</td>
+                      <td style={{ ...td, color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{grp.billNo}</td>
                       <td style={{ ...td, color: "#B8860B", fontWeight: 700 }}>{grp.tokenNo}</td>
                       <td style={td}>{formatDate(p.recDate)}</td>
                       <td style={{ ...td, color: "#0f172a", fontWeight: 500 }}>{p.customer?.name ?? "—"}</td>
@@ -181,7 +181,7 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
                       <td style={td}>
                         {p.model?.name ?? "—"}{multi ? ` +${grp.items.length - 1} more` : ""}
                         {multi && (
-                          <span style={{ marginLeft: "6px", background: "#e8f4fd", color: "#2d6a9f", fontSize: "10px", fontWeight: 700, padding: "1px 7px", borderRadius: "10px" }}>
+                          <span style={{ marginLeft: "6px", background: "var(--c-primary-light)", color: "var(--c-primary)", fontSize: "10px", fontWeight: 700, padding: "1px 7px", borderRadius: "10px" }}>
                             {grp.items.length} items
                           </span>
                         )}
@@ -206,12 +206,12 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
                             </button>
                           )}
                           <button type="button" style={actBtn} onClick={() => openView(p)}
-                            onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
+                            onMouseOver={(e) => (e.currentTarget.style.background = "var(--c-primary-light)")}
                             onMouseOut={(e) => (e.currentTarget.style.background = "white")}>
                             <Eye size={14} /> View
                           </button>
                           <button type="button" style={actBtn} onClick={() => printRowOnly(p)}
-                            onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
+                            onMouseOver={(e) => (e.currentTarget.style.background = "var(--c-primary-light)")}
                             onMouseOut={(e) => (e.currentTarget.style.background = "white")}>
                             <Printer size={14} /> Print
                           </button>
@@ -241,8 +241,8 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
       {showPrintAll && !isLoading && orders.length > 0 && (
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <button type="button" onClick={printAll}
-            style={{ background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
-            onMouseOver={(e) => (e.currentTarget.style.background = "#e8f4fd")}
+            style={{ background: "white", border: "1px solid var(--c-primary)", color: "var(--c-primary)", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
+            onMouseOver={(e) => (e.currentTarget.style.background = "var(--c-primary-light)")}
             onMouseOut={(e) => (e.currentTarget.style.background = "white")}>
             <Printer size={15} /> Print All {tabName}
           </button>
@@ -270,7 +270,7 @@ function BillOrdersTable({ orders, isLoading, emptyText = "No orders found", tab
                 Close
               </button>
               <button type="button" onClick={printBill}
-                style={{ marginLeft: "auto", background: "#2d6a9f", color: "white", border: "none", height: "36px", padding: "0 18px", borderRadius: "6px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                style={{ marginLeft: "auto", background: "var(--c-primary)", color: "white", border: "none", height: "36px", padding: "0 18px", borderRadius: "6px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
                 <Printer size={14} /> Print Bill
               </button>
             </div>
@@ -357,7 +357,7 @@ function OrdersDrillTable({ url, customer }: {
       {customer && !isLoading && data.length > 0 && (
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <button type="button" onClick={handlePrint}
-            style={{ background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f", borderRadius: "6px", padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            style={{ background: "white", border: "1px solid var(--c-primary)", color: "var(--c-primary)", borderRadius: "6px", padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
             <Printer size={14} /> Print All Orders
           </button>
         </div>
@@ -436,7 +436,7 @@ function EmployeeOrdersTable({ url, employeeName }: { url: string; employeeName?
                 <tr key={it.id} style={rowStyle}>
                   {first && (
                     <>
-                      <td style={{ ...etd, color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace" }} rowSpan={grp.items.length}>{grp.billNo}</td>
+                      <td style={{ ...etd, color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace" }} rowSpan={grp.items.length}>{grp.billNo}</td>
                       <td style={{ ...etd, color: "#B8860B", fontWeight: 700 }} rowSpan={grp.items.length}>{grp.tokenNo}</td>
                       <td style={etd} rowSpan={grp.items.length}>{formatDate(p.recDate)}</td>
                       <td style={etd} rowSpan={grp.items.length}>{fmtTime(p.recDate)}</td>
@@ -444,7 +444,7 @@ function EmployeeOrdersTable({ url, employeeName }: { url: string; employeeName?
                       <td style={etd} rowSpan={grp.items.length}>{p.customer?.phone || "—"}</td>
                     </>
                   )}
-                  <td style={etd}>{it.model?.name ?? "—"}{grp.items.length > 1 && first ? <span style={{ marginLeft: "6px", background: "#e8f4fd", color: "#2d6a9f", fontSize: "10px", fontWeight: 700, padding: "1px 6px", borderRadius: "10px" }}>{grp.items.length} items</span> : null}</td>
+                  <td style={etd}>{it.model?.name ?? "—"}{grp.items.length > 1 && first ? <span style={{ marginLeft: "6px", background: "var(--c-primary-light)", color: "var(--c-primary)", fontSize: "10px", fontWeight: 700, padding: "1px 6px", borderRadius: "10px" }}>{grp.items.length} items</span> : null}</td>
                   {first && <td style={etd} rowSpan={grp.items.length}>{wt(p.weight, p.phoneOrder)}</td>}
                   <td style={etd}>{(it.finalWeight ?? 0) > 0 ? `${(it.finalWeight ?? 0).toFixed(3)}g` : "—"}</td>
                 </tr>
@@ -457,7 +457,7 @@ function EmployeeOrdersTable({ url, employeeName }: { url: string; employeeName?
       {employeeName && (
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <button type="button" onClick={handlePrint}
-            style={{ background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f", borderRadius: "6px", padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            style={{ background: "white", border: "1px solid var(--c-primary)", color: "var(--c-primary)", borderRadius: "6px", padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
             <Printer size={14} /> Print All Orders
           </button>
         </div>
@@ -541,7 +541,7 @@ function CustomersReport() {
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, phone or customer ID..." className="pl-9" />
         </div>
         <button type="button" onClick={handlePrintAllCustomers} disabled={preparing || rows.length === 0}
-          style={{ background: "#2d6a9f", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: preparing || rows.length === 0 ? "not-allowed" : "pointer", opacity: preparing || rows.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          style={{ background: "var(--c-primary)", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: preparing || rows.length === 0 ? "not-allowed" : "pointer", opacity: preparing || rows.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
           <Printer size={15} /> {preparing ? "Preparing…" : "Print All Customers"}
         </button>
       </div>
@@ -575,8 +575,8 @@ function CustomersReport() {
                   <React.Fragment key={cid}>
                     <tr
                       onClick={() => setExpandedId(isExpanded ? null : cid)}
-                      style={{ cursor: "pointer", background: isExpanded ? "#f0f7ff" : "transparent", borderBottom: isExpanded ? "none" : "1px solid #eef2f7", borderLeft: isExpanded ? "3px solid #2d6a9f" : "3px solid transparent" }}
-                      onMouseOver={(e) => { if (!isExpanded) e.currentTarget.style.background = "#f0f7ff"; }}
+                      style={{ cursor: "pointer", background: isExpanded ? "var(--ord-row-hover)" : "transparent", borderBottom: isExpanded ? "none" : "1px solid #eef2f7", borderLeft: isExpanded ? "3px solid var(--c-primary)" : "3px solid transparent" }}
+                      onMouseOver={(e) => { if (!isExpanded) e.currentTarget.style.background = "var(--ord-row-hover)"; }}
                       onMouseOut={(e) => { if (!isExpanded) e.currentTarget.style.background = "transparent"; }}
                     >
                       <td style={{ padding: "10px 16px", fontWeight: 500, color: "#0f172a" }}>
@@ -594,7 +594,7 @@ function CustomersReport() {
                     {isExpanded && (
                       <tr>
                         <td colSpan={5} style={{ padding: 0 }}>
-                          <div style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", borderLeft: "3px solid #2d6a9f", padding: "12px 24px" }}>
+                          <div style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", borderLeft: "3px solid var(--c-primary)", padding: "12px 24px" }}>
                             <OrdersDrillTable url={`/customers/${cid}/orders`}
                               customer={{ name: c.customer?.name ?? "—", customerCode: c.customer?.customerCode, phone: c.customer?.phone, totalDue: c.customer?.totalDue }} />
                           </div>
@@ -681,7 +681,7 @@ function EmployeesReport() {
     <div className="space-y-3">
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <button type="button" onClick={handlePrintAllEmployees} disabled={preparing || rows.length === 0}
-          style={{ background: "#2d6a9f", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: preparing || rows.length === 0 ? "not-allowed" : "pointer", opacity: preparing || rows.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          style={{ background: "var(--c-primary)", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: preparing || rows.length === 0 ? "not-allowed" : "pointer", opacity: preparing || rows.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
           <Printer size={15} /> {preparing ? "Preparing…" : "Print All Employees"}
         </button>
       </div>
@@ -710,8 +710,8 @@ function EmployeesReport() {
                 <React.Fragment key={eid}>
                   <tr
                     onClick={() => setExpandedId(isExpanded ? null : eid)}
-                    style={{ cursor: "pointer", background: isExpanded ? "#f0f7ff" : "transparent", borderBottom: isExpanded ? "none" : "1px solid #eef2f7", borderLeft: isExpanded ? "3px solid #2d6a9f" : "3px solid transparent" }}
-                    onMouseOver={(e) => { if (!isExpanded) e.currentTarget.style.background = "#f0f7ff"; }}
+                    style={{ cursor: "pointer", background: isExpanded ? "var(--ord-row-hover)" : "transparent", borderBottom: isExpanded ? "none" : "1px solid #eef2f7", borderLeft: isExpanded ? "3px solid var(--c-primary)" : "3px solid transparent" }}
+                    onMouseOver={(e) => { if (!isExpanded) e.currentTarget.style.background = "var(--ord-row-hover)"; }}
                     onMouseOut={(e) => { if (!isExpanded) e.currentTarget.style.background = "transparent"; }}
                   >
                     <td style={{ padding: "10px 16px", fontWeight: 500, color: "#0f172a" }}>{r.employee!.name}</td>
@@ -727,7 +727,7 @@ function EmployeesReport() {
                   {isExpanded && (
                     <tr>
                       <td colSpan={5} style={{ padding: 0 }}>
-                        <div style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", borderLeft: "3px solid #2d6a9f", padding: "12px 24px" }}>
+                        <div style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0", borderLeft: "3px solid var(--c-primary)", padding: "12px 24px" }}>
                           <EmployeeOrdersTable url={`/employees/${eid}/orders`} employeeName={r.employee!.name} />
                         </div>
                       </td>
@@ -859,7 +859,7 @@ function DueReport() {
         <span style={{ color: "#94a3b8" }}>–</span>
         <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
         <button type="button" onClick={handlePrintByCustomer} disabled={filtered.length === 0}
-          style={{ marginLeft: "auto", background: "#2d6a9f", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: filtered.length === 0 ? "not-allowed" : "pointer", opacity: filtered.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          style={{ marginLeft: "auto", background: "var(--c-primary)", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: filtered.length === 0 ? "not-allowed" : "pointer", opacity: filtered.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
           <Printer size={15} /> Print All Due Records
         </button>
       </div>
@@ -885,9 +885,9 @@ function DueReport() {
                 return (
                   <tr key={r.id} onClick={() => openTimeline(r)}
                     style={{ borderBottom: "1px solid #eef2f7", cursor: "pointer" }}
-                    onMouseOver={(e) => (e.currentTarget.style.background = "#f0f7ff")}
+                    onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
                     onMouseOut={(e) => (e.currentTarget.style.background = "transparent")}>
-                    <td style={{ ...td, color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{r.billNo}</td>
+                    <td style={{ ...td, color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{r.billNo}</td>
                     <td style={{ ...td, color: "#B8860B", fontWeight: 700 }}>{r.tokenNo}</td>
                     <td style={{ ...td, color: "#0f172a", fontWeight: 500 }}>{r.customerName}{r.customerCode ? ` (ID ${r.customerCode})` : ""}</td>
                     <td style={td}><DueWithSide due={r.originalDue} /></td>
@@ -899,7 +899,7 @@ function DueReport() {
                     </td>
                     <td style={td} onClick={(e) => e.stopPropagation()}>
                       <button type="button" onClick={() => openTimeline(r)}
-                        style={{ background: "white", border: "1px solid #e2e8f0", color: "#2d6a9f", borderRadius: "4px", padding: "4px 10px", fontSize: "11px", fontWeight: 500, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                        style={{ background: "white", border: "1px solid #e2e8f0", color: "var(--c-primary)", borderRadius: "4px", padding: "4px 10px", fontSize: "11px", fontWeight: 500, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}>
                         <Eye size={14} /> View Timeline
                       </button>
                     </td>
@@ -939,7 +939,7 @@ function DueReport() {
                       const cleared = describeDue(p.due).side === "clear";
                       return (
                         <div key={i} style={{ position: "relative", marginBottom: i < steps.length - 1 ? "16px" : 0 }}>
-                          <div style={{ position: "absolute", left: "-19px", top: "3px", width: "10px", height: "10px", borderRadius: "50%", background: cleared ? "#16a34a" : "#2d6a9f", border: "2px solid #fff", boxShadow: "0 0 0 1px #cbd5e1" }} />
+                          <div style={{ position: "absolute", left: "-19px", top: "3px", width: "10px", height: "10px", borderRadius: "50%", background: cleared ? "#16a34a" : "var(--c-primary)", border: "2px solid #fff", boxShadow: "0 0 0 1px #cbd5e1" }} />
                           <p style={{ color: "#475569", fontSize: "12px", margin: 0 }}>
                             {formatDate(p.paidAt)}, {new Date(p.paidAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
                           </p>
@@ -961,7 +961,7 @@ function DueReport() {
           })()}
           <div style={{ borderTop: "1px solid #e2e8f0", marginTop: "16px", paddingTop: "12px", display: "flex", justifyContent: "flex-end", gap: "8px" }}>
             <button type="button" onClick={handlePrintTimeline}
-              style={{ background: "#2d6a9f", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+              style={{ background: "var(--c-primary)", color: "white", border: "none", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
               <Printer size={15} /> Print
             </button>
             <button type="button" onClick={() => setTimelineOpen(false)}
@@ -1138,8 +1138,8 @@ function DeliveryReport() {
     <button type="button" onClick={onClick}
       style={{
         padding: "7px 14px", fontSize: "12px", fontWeight: 600, cursor: "pointer",
-        borderRadius: "6px", border: "1px solid", borderColor: active ? "#2d6a9f" : "#e2e8f0",
-        background: active ? "#2d6a9f" : "white", color: active ? "white" : "#475569",
+        borderRadius: "6px", border: "1px solid", borderColor: active ? "var(--c-primary)" : "#e2e8f0",
+        background: active ? "var(--c-primary)" : "white", color: active ? "white" : "#475569",
       }}>
       {label}
     </button>
@@ -1157,7 +1157,7 @@ function DeliveryReport() {
         <Input type="date" value={to} disabled={overdueMode}
           onChange={(e) => { setOverdueMode(false); setTo(e.target.value); }} className="w-40" />
         <button type="button" onClick={handlePrint} disabled={isLoading || data.length === 0}
-          style={{ marginLeft: "auto", background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: isLoading || data.length === 0 ? "not-allowed" : "pointer", opacity: isLoading || data.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          style={{ marginLeft: "auto", background: "white", border: "1px solid var(--c-primary)", color: "var(--c-primary)", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: isLoading || data.length === 0 ? "not-allowed" : "pointer", opacity: isLoading || data.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
           <Printer size={15} /> Print Delivery Report
         </button>
       </div>
@@ -1193,7 +1193,7 @@ function DeliveryReport() {
                 const s = deliveryBadge[deliveryStatusOf(o)];
                 return (
                   <tr key={o.id} style={{ borderBottom: "1px solid #eef2f7" }}>
-                    <td style={{ ...td, color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{o.billNo}</td>
+                    <td style={{ ...td, color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>{o.billNo}</td>
                     <td style={{ ...td, color: "#B8860B", fontWeight: 700 }}>{o.tokenNo}</td>
                     <td style={{ ...td, color: "#0f172a", fontWeight: 500 }}>{o.customer?.name ?? "—"}</td>
                     <td style={td}>{o.customer?.phone || <span style={{ color: "#94a3b8", fontStyle: "italic" }}>No phone</span>}</td>
@@ -1258,7 +1258,7 @@ export default function ReportsPage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold flex items-center gap-2">
-          <FileText className="h-6 w-6 text-[#2d6a9f]" /> Reports
+          <FileText className="h-6 w-6 text-[var(--c-primary)]" /> Reports
         </h2>
         <p className="text-muted-foreground text-sm mt-1">Order records by stage — view &amp; print bills</p>
       </div>

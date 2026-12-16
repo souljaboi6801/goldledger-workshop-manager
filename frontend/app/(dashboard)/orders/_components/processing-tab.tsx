@@ -88,7 +88,7 @@ export function ProcessingTab() {
           justifyContent: "space-between", alignItems: "center",
         }}>
           <span style={{
-            color: "#2d6a9f", fontSize: "12px", fontWeight: 700,
+            color: "var(--c-primary)", fontSize: "12px", fontWeight: 700,
             letterSpacing: "0.08em",
           }}>PROCESSING ORDERS</span>
           <span style={{
@@ -167,7 +167,7 @@ export function ProcessingTab() {
                       onMouseOver={(e) => { if (!isSel) e.currentTarget.style.background = "var(--ord-row-hover)"; }}
                       onMouseOut={(e) => { if (!isSel) e.currentTarget.style.background = i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)"; }}
                     >
-                      <td style={{ padding: "0 12px", height: "42px", color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{order.billNo}</td>
+                      <td style={{ padding: "0 12px", height: "42px", color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{order.billNo}</td>
                       <td style={{ padding: "0 12px", color: "#B8860B", fontWeight: 700 }}>{order.tokenNo}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "HH:mm")}</td>
@@ -199,14 +199,14 @@ export function ProcessingTab() {
             disabled={selected.size === 0 || confirmMutation.isPending}
             className={`btn-lift ${selected.size > 0 ? "anim-pulse-gold" : ""}`}
             style={{
-              background: selected.size === 0 ? "#94a3b8" : "#2d6a9f",
+              background: selected.size === 0 ? "#94a3b8" : "var(--c-primary)",
               color: "white", border: "none", height: "36px", padding: "0 18px",
               borderRadius: "6px", fontSize: "13px", fontWeight: 600,
               cursor: selected.size === 0 ? "not-allowed" : "pointer",
               display: "flex", alignItems: "center", gap: "6px",
             }}
-            onMouseOver={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#1e4f7a"; }}
-            onMouseOut={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#2d6a9f"; }}
+            onMouseOver={(e) => { if (selected.size > 0) e.currentTarget.style.background = "var(--c-primary-dark)"; }}
+            onMouseOut={(e) => { if (selected.size > 0) e.currentTarget.style.background = "var(--c-primary)"; }}
           >
             {confirmMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={14} />}
             CONFIRM &amp; MOVE TO COMPLETED QUEUE ({selected.size})
@@ -215,8 +215,8 @@ export function ProcessingTab() {
             onClick={() => setTimeout(() => window.print(), 100)}
             className="btn-lift"
             style={{
-              background: "var(--ord-card)", color: "#2d6a9f",
-              border: "1px solid #2d6a9f", height: "36px", padding: "0 16px",
+              background: "var(--ord-card)", color: "var(--c-primary)",
+              border: "1px solid var(--c-primary)", height: "36px", padding: "0 16px",
               borderRadius: "6px", fontSize: "13px", fontWeight: 500,
               cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
             }}

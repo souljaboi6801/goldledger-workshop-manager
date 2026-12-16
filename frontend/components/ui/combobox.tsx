@@ -163,7 +163,7 @@ export function Combobox({
               <div
                 onClick={create}
                 className="cursor-pointer border-t px-3 py-2.5 text-sm font-medium"
-                style={{ color: "#2d6a9f" }}
+                style={{ color: "var(--c-primary)" }}
               >
                 + Create new: &quot;{search.trim()}&quot;
               </div>

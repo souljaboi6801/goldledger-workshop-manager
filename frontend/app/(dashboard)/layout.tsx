@@ -22,14 +22,14 @@ export default async function DashboardLayout({
     <div className="flex h-screen overflow-hidden">
       <PrintOrientation />
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:flex-shrink-0">
+      <aside className="hidden lg:flex lg:flex-col lg:w-58 lg:flex-shrink-0">
         <Sidebar />
       </aside>
 
       {/* Main content */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        <Topbar title="Gold Admin" />
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</main>
+        <Topbar />
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:px-10 lg:py-8">{children}</main>
       </div>
     </div>
   );

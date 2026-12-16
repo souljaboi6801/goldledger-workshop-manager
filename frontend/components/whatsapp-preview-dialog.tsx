@@ -82,7 +82,7 @@ export function WhatsAppPreviewDialog({
                     borderRadius: "6px",
                     padding: "4px 10px",
                     fontSize: "11px",
-                    color: "#2d6a9f",
+                    color: "var(--c-primary)",
                     display: "flex",
                     alignItems: "center",
                     gap: "4px",
@@ -140,7 +140,7 @@ export function WhatsAppPreviewDialog({
               <span
                 onClick={() => setEditableMessage(message)}
                 style={{
-                  color: "#2d6a9f", fontSize: "11px", textDecoration: "underline",
+                  color: "var(--c-primary)", fontSize: "11px", textDecoration: "underline",
                   cursor: "pointer", display: "inline-block", marginTop: "4px",
                 }}
               >

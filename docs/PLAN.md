@@ -109,9 +109,9 @@ Done when: test messages arrive on my number only.
 Done when: I sign off.
 
 ## Phase 8 — Modern UI redesign
-- [ ] Design direction proposed in Figma — I approve
-- [ ] Design system and shared components
-- [ ] App shell, login + 2FA, dashboard
+- [x] Design direction proposed in Figma — I approve
+- [x] Design system and shared components
+- [x] App shell, login + 2FA, dashboard
 - [ ] Login page redesign with the two-entry layout (see Phase 9, Demo access): the demo
       button is the clear main action; the admin login is visible but secondary.
 - [ ] Orders (all 7 tabs), edit orders, due, expense, reports

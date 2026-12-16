@@ -1,21 +1,17 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Anek_Tamil } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+// One typeface for English, Tamil and numbers.
+const anekTamil = Anek_Tamil({
+  variable: "--font-anek",
+  subsets: ["latin", "tamil"],
 });
 
 export const metadata: Metadata = {
-  title: "Gold Jewellery Admin",
-  description: "Gold Jewellery Shop Management Panel",
+  title: process.env.NEXT_PUBLIC_APP_NAME ?? "GoldLedger",
+  description: "Orders, gold weights and dues for a jewellery workshop",
 };
 
 export default function RootLayout({
@@ -26,7 +22,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${anekTamil.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full">

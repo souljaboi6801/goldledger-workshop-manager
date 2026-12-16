@@ -286,3 +286,15 @@ decision changes, add a new entry that says which one it replaces.
 - **Options considered:** wait for Phase 9; update now.
 - **Why:** 16.2.6 has known holes, including remote code execution and a way around the login redirect.
 - **Trade-offs:** none seen: the build and every screen were checked afterwards.
+
+## 31. Emerald and gold, with one meaning per colour
+- **Date:** 2026-12-16
+- **Decision:** The new design has an emerald frame, a white work area and one typeface (Anek
+  Tamil). Gold marks gold weights and what customers owe, sapphire what the shop owes, red only
+  mistakes and deleting.
+- **Options considered:** a pink frame, after the paper jewellers wrap gold in; the old blue;
+  emerald.
+- **Why:** pink was tried in Figma and felt less professional. Anek Tamil draws Tamil, English and
+  numbers in one style.
+- **Trade-offs:** screens not redesigned yet only take the new colours, so until the end of Phase 8
+  they still show dues in red.

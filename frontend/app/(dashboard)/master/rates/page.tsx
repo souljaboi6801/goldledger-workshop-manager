@@ -30,7 +30,7 @@ type ScrapeResponse = {
   note?: string;
 };
 
-const TOP_BORDER: Record<Karat, string> = { "24K": "#2d6a9f", "22K": "#c8960c", "18K": "#64748b" };
+const TOP_BORDER: Record<Karat, string> = { "24K": "var(--c-primary)", "22K": "#c8960c", "18K": "#64748b" };
 
 function timeSince(date: Date) {
   const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
@@ -118,7 +118,7 @@ export default function RatesPage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold flex items-center gap-2">
-          <TrendingUp className="h-6 w-6 text-[#2d6a9f]" /> Gold Rates
+          <TrendingUp className="h-6 w-6 text-[var(--c-primary)]" /> Gold Rates
         </h2>
         <p className="text-muted-foreground text-sm mt-1">Estimated live rates, trends and manual updates</p>
       </div>
@@ -190,12 +190,12 @@ export default function RatesPage() {
           </span>
           <div style={{ display: "flex", gap: "8px", marginLeft: "auto" }}>
             <button onClick={() => { setEdited({}); fetchLiveRates(); }} disabled={fetching}
-              style={{ display: "inline-flex", alignItems: "center", gap: "6px", height: "34px", padding: "0 14px", borderRadius: "6px", border: "1px solid #2d6a9f", background: "white", color: "#2d6a9f", fontSize: "13px", fontWeight: 600, cursor: fetching ? "not-allowed" : "pointer" }}>
+              style={{ display: "inline-flex", alignItems: "center", gap: "6px", height: "34px", padding: "0 14px", borderRadius: "6px", border: "1px solid var(--c-primary)", background: "white", color: "var(--c-primary)", fontSize: "13px", fontWeight: 600, cursor: fetching ? "not-allowed" : "pointer" }}>
               {fetching ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
               {fetching ? "Fetching…" : "Fetch Live Rates"}
             </button>
             <button onClick={() => applyMutation.mutate()} disabled={applyMutation.isPending}
-              style={{ display: "inline-flex", alignItems: "center", gap: "6px", height: "34px", padding: "0 14px", borderRadius: "6px", border: "none", background: "#2d6a9f", color: "white", fontSize: "13px", fontWeight: 600, cursor: applyMutation.isPending ? "not-allowed" : "pointer" }}>
+              style={{ display: "inline-flex", alignItems: "center", gap: "6px", height: "34px", padding: "0 14px", borderRadius: "6px", border: "none", background: "var(--c-primary)", color: "white", fontSize: "13px", fontWeight: 600, cursor: applyMutation.isPending ? "not-allowed" : "pointer" }}>
               {applyMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
               Apply to Shop Rates
             </button>
@@ -238,7 +238,7 @@ export default function RatesPage() {
                 <CardTitle className="text-sm font-medium text-muted-foreground">{karat}</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-xl font-bold text-[#2d6a9f]">{latest ? formatCurrency(latest.ratePerGram) : "—"}</p>
+                <p className="text-xl font-bold text-[var(--c-primary)]">{latest ? formatCurrency(latest.ratePerGram) : "—"}</p>
                 <p className="text-xs text-muted-foreground">per gram</p>
               </CardContent>
             </Card>

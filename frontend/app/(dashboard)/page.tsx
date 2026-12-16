@@ -4,16 +4,12 @@ export const dynamic = "force-dynamic";
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Users, ShoppingBag, AlertCircle, TrendingUp, MessageSquare, Loader2, RefreshCw,
-} from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MessageSquare, Loader2, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
-} from "recharts";
+import { DueChart, type DueMonth } from "@/components/due-chart";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { useBulkAlert } from "@/components/bulk-alert";
@@ -29,35 +25,16 @@ interface NewOrder {
 
 interface Customer { id: string; name: string; totalDue: number; }
 
-const STATUS_COLORS: Record<string, string> = {
-  receiving: "info", pending: "warning", processing: "secondary",
-  completed: "success", delivered: "outline", rework: "destructive",
-};
+const grams = (v: number) => `${v.toFixed(3)} g`;
 
-function StatCard({
-  title, value, icon: Icon, isLoading, subtitle, valueColor = "#0f172a", valueSize = "28px", action,
-}: {
-  title: string; value: string | number; icon: React.ComponentType<{ className?: string }>;
-  isLoading?: boolean; subtitle?: string; valueColor?: string; valueSize?: string; action?: React.ReactNode;
-}) {
+function Figure({ title, value, note }: { title: string; value: React.ReactNode; note?: React.ReactNode }) {
   return (
-    <div style={{
-      background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px",
-      padding: "20px 24px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-    }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span style={{ color: "#64748b", fontSize: "13px", fontWeight: 500 }}>{title}</span>
-        <Icon className="h-[18px] w-[18px] text-[#2d6a9f] opacity-70" />
+    <div className="flex items-center justify-between gap-4 sm:block">
+      <div className="text-base text-muted-foreground sm:text-[15px] sm:font-medium">{title}</div>
+      <div className="text-right sm:text-left">
+        <div className="text-xl font-semibold tabular-nums sm:text-[30px] sm:leading-tight">{value}</div>
+        {note && <div className="text-sm text-muted-foreground">{note}</div>}
       </div>
-      {isLoading ? (
-        <Skeleton className="h-7 w-24 mt-2" />
-      ) : (
-        <>
-          <div style={{ color: valueColor, fontSize: valueSize, fontWeight: 700, marginTop: "8px" }}>{value}</div>
-          {subtitle && <p style={{ color: "#94a3b8", fontSize: "12px", marginTop: "4px" }}>{subtitle}</p>}
-          {action}
-        </>
-      )}
     </div>
   );
 }
@@ -101,7 +78,7 @@ export default function DashboardPage() {
     },
   });
 
-  const { data: allCustomers } = useQuery({
+  const { data: allCustomers, isLoading: duesLoading } = useQuery({
     queryKey: ["customers-all"],
     queryFn: async () => {
       const res = await apiFetch("/customers?pageSize=500");
@@ -137,7 +114,7 @@ export default function DashboardPage() {
     queryFn: async () => {
       const res = await apiFetch(`/dashboard/due-trend?year=${new Date().getFullYear()}`);
       return (await res.json()) as {
-        data: { month: string; customersOwe: number; shopOwes: number }[];
+        data: DueMonth[];
         totalCustomersOwe: number;
         totalShopOwes: number;
       };
@@ -148,124 +125,110 @@ export default function DashboardPage() {
     ?.filter(r => r.karat === "22K")
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
 
+  const status = (order: NewOrder) => (
+    <Badge variant={order.status === "rework" ? "destructive" : "secondary"} className="capitalize">
+      {order.status}
+    </Badge>
+  );
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 style={{ color: "#0f172a", fontSize: "24px", fontWeight: 700, marginBottom: "4px" }}>Dashboard</h2>
-        <p style={{ color: "#64748b", fontSize: "14px", fontWeight: 400, margin: 0 }}>Overview of your jewellery shop</p>
-      </div>
-
-      {(oweList.length > 0 || shopList.length > 0) && (
-        <div style={{
-          background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px",
-          padding: "14px 20px", display: "flex", alignItems: "center",
-          justifyContent: "space-between", gap: "12px", flexWrap: "wrap",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            {oweList.length > 0 && (
-              <span style={{
-                display: "inline-flex", alignItems: "center", gap: "6px",
-                background: "#fef2f2", color: "#dc2626", border: "1px solid #fecaca",
-                borderRadius: "6px", padding: "6px 12px", fontSize: "13px", fontWeight: 600,
-              }}>
-                ↑ {oweList.length} customer{oweList.length > 1 ? "s" : ""} owe shop · {oweTotal.toFixed(3)}g
-              </span>
-            )}
-            {shopList.length > 0 && (
-              <span style={{
-                display: "inline-flex", alignItems: "center", gap: "6px",
-                background: "#eff6ff", color: "#2563aa", border: "1px solid #bfdbfe",
-                borderRadius: "6px", padding: "6px 12px", fontSize: "13px", fontWeight: 600,
-              }}>
-                ↓ {shopList.length} customer{shopList.length > 1 ? "s" : ""} shop owes · {shopTotal.toFixed(3)}g
-              </span>
-            )}
-          </div>
-          {oweList.length > 0 && (
-            <button onClick={bulkAlert.openPreview} disabled={bulkAlert.busy}
-              style={{
-                display: "inline-flex", alignItems: "center", gap: "8px",
-                background: "#ffffff", color: "#2d6a9f", border: "1px solid #2d6a9f",
-                borderRadius: "6px", padding: "7px 16px", fontSize: "13px", fontWeight: 600,
-                cursor: bulkAlert.busy ? "not-allowed" : "pointer",
-              }}>
-              {bulkAlert.busy ? <Loader2 size={15} className="animate-spin" /> : <MessageSquare size={15} />}
-              Send WhatsApp Alerts
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Total Customers" value={customersData ?? 0} icon={Users} isLoading={customersLoading} />
-        <StatCard title="Today's Rate (22K)"
-          value={latestRate22K ? `₹${Math.round(latestRate22K.ratePerGram).toLocaleString("en-IN")}` : "Tap to set rate"}
-          subtitle={latestRate22K ? "per gram · Updated today" : "Set in Master → Gold Rates"}
-          icon={TrendingUp}
-          valueColor={latestRate22K ? "#0f172a" : "#94a3b8"} valueSize={latestRate22K ? "28px" : "18px"}
-          action={
-            <button onClick={refreshRateFromMarket} disabled={updatingRate}
-              style={{ marginTop: "6px", fontSize: "11px", color: "#2d6a9f", background: "none", border: "none", padding: 0, cursor: updatingRate ? "not-allowed" : "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-              {updatingRate ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
-              {updatingRate ? "Updating…" : "Refresh from market"}
-            </button>
-          } />
-        <StatCard title="Due Customers" value={dueCustomersCount} icon={AlertCircle} subtitle="With pending balance"
-          valueColor={dueCustomersCount > 0 ? "#dc2626" : "#0f172a"} />
-        <StatCard title="Pending Orders" value={pendingCount ?? 0} icon={ShoppingBag} subtitle="Awaiting assignment"
-          valueColor={(pendingCount ?? 0) > 0 ? "#d97706" : "#0f172a"} />
-      </div>
-
-      <div style={{
-        background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px",
-        padding: "24px", boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-      }}>
-        <h3 style={{ color: "#0f172a", fontSize: "15px", fontWeight: 600, margin: "0 0 2px 0" }}>
-          Monthly Due Breakdown ({new Date().getFullYear()})
-        </h3>
-        <p style={{ color: "#94a3b8", fontSize: "12px", margin: "0 0 18px 0" }}>
-          Outstanding amounts by direction, per month
-        </p>
-        {dueTrend ? (
-          <>
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={dueTrend.data} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                <XAxis dataKey="month" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} />
-                <YAxis
-                  tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false}
-                  tickFormatter={(v) => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 3 })}g`}
-                />
-                <Tooltip
-                  formatter={(value, name) => [`${Number(value).toFixed(3)}g`, name]}
-                  contentStyle={{ fontSize: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}
-                />
-                <Legend wrapperStyle={{ fontSize: "12px", color: "#64748b" }} iconType="circle" />
-                <Bar dataKey="customersOwe" name="Customers Owe Shop" fill="#dc2626" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="shopOwes" name="Shop Owes Customers" fill="#2563aa" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-            <p style={{ color: "#475569", fontSize: "13px", marginTop: "12px", textAlign: "center" }}>
-              Currently: <strong style={{ color: "#dc2626" }}>{(dueTrend.totalCustomersOwe ?? 0).toFixed(3)}g</strong> owed to shop,{" "}
-              <strong style={{ color: "#2563aa" }}>{(dueTrend.totalShopOwes ?? 0).toFixed(3)}g</strong> owed to customers
-            </p>
-          </>
-        ) : (
-          <Skeleton className="h-[280px] w-full" />
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-[32px] font-semibold leading-tight">Dashboard</h1>
+        {oweList.length > 0 && (
+          <Button onClick={bulkAlert.openPreview} disabled={bulkAlert.busy} className="w-full sm:w-auto">
+            {bulkAlert.busy ? <Loader2 className="animate-spin" /> : <MessageSquare />}
+            Send WhatsApp Alerts
+          </Button>
         )}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Recent Orders</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {ordersLoading ? (
-            <div className="space-y-2">
-              {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+      {/* Gold balance: the two totals, and a bar that compares them */}
+      {duesLoading ? (
+        <Skeleton className="h-[118px] w-full" />
+      ) : (
+        <section aria-label="Gold balance">
+          <div className="sm:flex sm:justify-between">
+            <div>
+              <p className="text-[17px] font-medium text-muted-foreground">
+                {oweList.length === 1 ? "1 customer owes the shop" : `${oweList.length} customers owe the shop`}
+              </p>
+              <p className="text-[52px] font-semibold leading-[1.1] tabular-nums text-gold sm:text-[60px]">{grams(oweTotal)}</p>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
+            <div className="mt-1 flex items-baseline justify-between sm:mt-0 sm:block sm:text-right">
+              <p className="text-[17px] font-medium text-muted-foreground">
+                The shop owes {shopList.length} customer{shopList.length === 1 ? "" : "s"}
+              </p>
+              <p className="text-2xl font-semibold leading-[1.1] tabular-nums text-sapphire sm:text-[60px]">{grams(shopTotal)}</p>
+            </div>
+          </div>
+          <div aria-hidden className="mt-3 flex h-3.5 gap-[3px]">
+            {oweTotal > 0 && <div className="rounded-[2px] bg-gold-fill" style={{ flexGrow: oweTotal, flexBasis: 0 }} />}
+            {shopTotal > 0 && <div className="rounded-[2px] bg-sapphire-fill" style={{ flexGrow: shopTotal, flexBasis: 0 }} />}
+            {oweTotal + shopTotal === 0 && <div className="flex-1 rounded-[2px] bg-muted" />}
+          </div>
+        </section>
+      )}
+
+      <section aria-label="Today" className="grid gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+        <Figure title="Total Customers" value={customersLoading ? <Skeleton className="h-8 w-16" /> : customersData ?? 0} />
+        <Figure title="Due Customers" value={dueCustomersCount} note="With pending balance" />
+        <Figure title="Pending Orders" value={pendingCount ?? 0} note="Awaiting assignment" />
+        <Figure
+          title="Today's Rate (22K)"
+          value={latestRate22K ? `₹${Math.round(latestRate22K.ratePerGram).toLocaleString("en-IN")}` : "Not set"}
+          note={
+            <>
+              {latestRate22K && <span className="block">per gram, updated {format(new Date(latestRate22K.updatedAt), "d MMM")}</span>}
+              <button
+                type="button"
+                onClick={refreshRateFromMarket}
+                disabled={updatingRate}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 dark:text-ring"
+              >
+                {updatingRate ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                {updatingRate ? "Updating…" : "Refresh from market"}
+              </button>
+            </>
+          }
+        />
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xl font-semibold">Monthly due, {new Date().getFullYear()}</h2>
+        {dueTrend ? <DueChart data={dueTrend.data} /> : <Skeleton className="h-[260px] w-full" />}
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-xl font-semibold">Recent Orders</h2>
+        {ordersLoading ? (
+          <div className="space-y-2">
+            {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+          </div>
+        ) : !ordersData?.length ? (
+          <p className="text-muted-foreground">No orders yet. Add the first one in Orders, Receiving.</p>
+        ) : (
+          <>
+            {/* Phones: a list, so nothing scrolls sideways */}
+            <ul className="divide-y md:hidden">
+              {ordersData.map((order) => (
+                <li key={order.id} className="flex items-center justify-between gap-4 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-[17px] font-semibold">{order.tokenNo}&ensp;{order.customer.name}</p>
+                    <p className="truncate text-[15px] text-muted-foreground">
+                      {[order.model?.name, order.customer.city, format(new Date(order.recDate), "dd/MM/yy")].filter(Boolean).join(", ")}
+                    </p>
+                    {order.orderBalance > 0 && <p className="text-[15px] font-medium text-gold">Balance {grams(order.orderBalance)}</p>}
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-lg font-semibold tabular-nums text-gold">{formatMeasuredWeight(order.weight)} g</p>
+                    {status(order)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="hidden md:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -273,51 +236,33 @@ export default function DashboardPage() {
                     <TableHead>Customer</TableHead>
                     <TableHead>Area</TableHead>
                     <TableHead>Model</TableHead>
-                    <TableHead>Weight</TableHead>
-                    <TableHead>Balance</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Weight</TableHead>
+                    <TableHead className="text-right">Balance</TableHead>
+                    <TableHead className="pl-8">Status</TableHead>
                     <TableHead>Date</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {!ordersData?.length ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-center text-muted-foreground h-20">
-                        No orders yet
+                  {ordersData.map((order) => (
+                    <TableRow key={order.id}>
+                      <TableCell className="font-semibold">{order.tokenNo}</TableCell>
+                      <TableCell className="font-medium">{order.customer.name}</TableCell>
+                      <TableCell>{order.customer.city ?? "—"}</TableCell>
+                      <TableCell>{order.model?.name ?? "—"}</TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums text-gold">{formatMeasuredWeight(order.weight)} g</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {order.orderBalance > 0 ? <span className="font-semibold text-gold">{order.orderBalance.toFixed(3)}</span> : "—"}
                       </TableCell>
+                      <TableCell className="pl-8">{status(order)}</TableCell>
+                      <TableCell className="tabular-nums">{format(new Date(order.recDate), "dd/MM/yy")}</TableCell>
                     </TableRow>
-                  ) : (
-                    ordersData.map((order) => (
-                      <TableRow key={order.id}>
-                        <TableCell className="font-bold text-[#B8860B]">{order.tokenNo}</TableCell>
-                        <TableCell className="font-medium">{order.customer.name}</TableCell>
-                        <TableCell className="text-muted-foreground">{order.customer.city ?? "—"}</TableCell>
-                        <TableCell>{order.model?.name ?? "—"}</TableCell>
-                        <TableCell>{formatMeasuredWeight(order.weight)}g</TableCell>
-                        <TableCell>
-                          {order.orderBalance > 0 ? (
-                            <span className="text-destructive font-medium">{order.orderBalance.toFixed(3)}</span>
-                          ) : (
-                            <span className="text-green-600">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={(STATUS_COLORS[order.status] ?? "secondary") as "default"}>
-                            {order.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">
-                          {format(new Date(order.recDate), "dd/MM/yy")}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
+                  ))}
                 </TableBody>
               </Table>
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </>
+        )}
+      </section>
 
       {bulkAlert.dialog}
     </div>

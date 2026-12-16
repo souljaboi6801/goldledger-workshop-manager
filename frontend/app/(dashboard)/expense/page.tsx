@@ -49,7 +49,7 @@ type ExpenseForm = z.infer<typeof expenseSchema>;
 
 interface ExpenseType { id: string; name: string; }
 
-const PIE_COLORS = ["#2d6a9f", "#B8860B", "#DAA520", "#CD853F", "#D2691E", "#8B6914", "#F0A500", "#4f93c4"];
+const PIE_COLORS = ["var(--c-primary)", "#B8860B", "#DAA520", "#CD853F", "#D2691E", "#8B6914", "#F0A500", "#4f93c4"];
 const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 type View = "daily" | "monthly" | "yearly";
 
@@ -273,8 +273,8 @@ export default function ExpensePage() {
             type="button"
             onClick={() => openEdit(row.original)}
             title="Edit"
-            style={{ background: "transparent", border: "none", borderRadius: "6px", padding: "6px", color: "#2d6a9f", cursor: "pointer", display: "inline-flex" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = "#e8f4fd")}
+            style={{ background: "transparent", border: "none", borderRadius: "6px", padding: "6px", color: "var(--c-primary)", cursor: "pointer", display: "inline-flex" }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--c-primary-light)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
           >
             <Pencil size={16} />
@@ -298,7 +298,7 @@ export default function ExpensePage() {
     <button key={v} type="button" onClick={() => setView(v)}
       style={{
         padding: "6px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer",
-        background: view === v ? "#2d6a9f" : "white",
+        background: view === v ? "var(--c-primary)" : "white",
         color: view === v ? "white" : "#64748b",
         border: "1px solid #e2e8f0", borderLeft: v === "daily" ? "1px solid #e2e8f0" : "none",
         borderRadius: v === "daily" ? "6px 0 0 6px" : v === "yearly" ? "0 6px 6px 0" : "0",
@@ -312,13 +312,13 @@ export default function ExpensePage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Receipt className="h-6 w-6 text-[#2d6a9f]" /> Expenses
+            <Receipt className="h-6 w-6 text-[var(--c-primary)]" /> Expenses
           </h2>
           <p className="text-muted-foreground text-sm mt-1">Track all business expenses</p>
         </div>
         <Button
           onClick={() => { form.reset({ category: "", amount: 0, note: "", date: new Date().toISOString().split("T")[0] }); setDialogOpen(true); }}
-          className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white"
+          className="bg-[var(--c-primary)] hover:bg-[var(--c-primary-dark)] text-white"
         >
           <Plus className="mr-2 h-4 w-4" /> Add Expense
         </Button>
@@ -349,7 +349,7 @@ export default function ExpensePage() {
                 <XAxis dataKey="label" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={{ stroke: "#e2e8f0" }} tickLine={false} interval="preserveStartEnd" />
                 <YAxis tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={(v) => `₹${Number(v).toLocaleString("en-IN")}`} />
                 <Tooltip formatter={(value) => [formatCurrency(Number(value)), "Spent"]} contentStyle={{ fontSize: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }} />
-                <Bar dataKey="amount" name="Spent" fill="#2d6a9f" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="amount" name="Spent" fill="var(--c-primary)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
             <p style={{ color: "#475569", fontSize: "13px", marginTop: "12px", textAlign: "center" }}>
@@ -385,12 +385,12 @@ export default function ExpensePage() {
         <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="w-40" title="To date" />
         {filterActive && (
           <button type="button" onClick={() => { setFromDate(""); setToDate(""); }}
-            style={{ fontSize: "12px", color: "#2d6a9f", background: "none", border: "none", textDecoration: "underline", cursor: "pointer" }}>
+            style={{ fontSize: "12px", color: "var(--c-primary)", background: "none", border: "none", textDecoration: "underline", cursor: "pointer" }}>
             Clear Filter
           </button>
         )}
         <button type="button" onClick={handlePrint} disabled={dateFiltered.length === 0}
-          style={{ marginLeft: "auto", background: "white", border: "1px solid #2d6a9f", color: "#2d6a9f", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: dateFiltered.length === 0 ? "not-allowed" : "pointer", opacity: dateFiltered.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          style={{ marginLeft: "auto", background: "white", border: "1px solid var(--c-primary)", color: "var(--c-primary)", borderRadius: "6px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: dateFiltered.length === 0 ? "not-allowed" : "pointer", opacity: dateFiltered.length === 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
           <Printer size={15} /> Print All Expenses
         </button>
       </div>
@@ -445,7 +445,7 @@ export default function ExpensePage() {
               )} />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white" disabled={createMutation.isPending}>
+                <Button type="submit" className="bg-[var(--c-primary)] hover:bg-[var(--c-primary-dark)] text-white" disabled={createMutation.isPending}>
                   {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Save
                 </Button>
@@ -508,7 +508,7 @@ export default function ExpensePage() {
               )} />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>Cancel</Button>
-                <Button type="submit" className="bg-[#2d6a9f] hover:bg-[#1e4f7a] text-white" disabled={updateMutation.isPending}>
+                <Button type="submit" className="bg-[var(--c-primary)] hover:bg-[var(--c-primary-dark)] text-white" disabled={updateMutation.isPending}>
                   {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Save Changes
                 </Button>

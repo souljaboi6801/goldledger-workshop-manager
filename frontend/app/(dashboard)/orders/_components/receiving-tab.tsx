@@ -133,7 +133,7 @@ const inpDisabled: React.CSSProperties = {
 };
 
 function inputFocus(e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) {
-  e.currentTarget.style.borderColor = "#2d6a9f";
+  e.currentTarget.style.borderColor = "var(--c-primary)";
   e.currentTarget.style.boxShadow = "0 0 0 3px rgba(45,106,159,0.12)";
 }
 function inputBlur(e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) {
@@ -279,7 +279,7 @@ function ReceivingRow({
         transition: "background-color 0.12s ease, border-left-width 0.1s ease",
       } as React.CSSProperties}
     >
-      <td style={{ padding: "0 12px", height: "42px", color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>
+      <td style={{ padding: "0 12px", height: "42px", color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>
         {order.billNo}
       </td>
       <td style={{ padding: "0 12px", color: "#B8860B", fontWeight: 700, whiteSpace: "nowrap" }}>
@@ -948,7 +948,7 @@ export function ReceivingTab() {
           justifyContent: "space-between", alignItems: "center", flexShrink: 0,
         }}>
           <span style={{
-            color: "#2d6a9f", fontSize: "13px", fontWeight: 700,
+            color: "var(--c-primary)", fontSize: "13px", fontWeight: 700,
             letterSpacing: "0.08em",
           }}>
             {selectedOrderId ? "EDIT ORDER" : "NEW ORDER"}
@@ -974,7 +974,7 @@ export function ReceivingTab() {
                 placeholder="Enter bill no"
                 title="Bill number (required)"
                 style={{
-                  background: "#2d6a9f", color: "white",
+                  background: "var(--c-primary)", color: "white",
                   border: billNoError ? "1px solid #fca5a5" : "1px solid transparent",
                   borderRadius: "6px", padding: "4px 12px", fontSize: "12px",
                   fontWeight: 700, width: "140px", textAlign: "center", outline: "none",
@@ -1027,9 +1027,9 @@ export function ReceivingTab() {
                   <div
                     onClick={() => openCreateCustomerFromPhone((contactNoValue ?? "").trim())}
                     style={{
-                      marginTop: "6px", padding: "8px 12px", background: "#f0f7ff",
+                      marginTop: "6px", padding: "8px 12px", background: "var(--ord-row-hover)",
                       border: "1px solid #bfdbfe", borderRadius: "6px", fontSize: "12px",
-                      color: "#2d6a9f", cursor: "pointer", display: "flex",
+                      color: "var(--c-primary)", cursor: "pointer", display: "flex",
                       alignItems: "center", gap: "6px",
                     }}
                   >
@@ -1246,7 +1246,7 @@ export function ReceivingTab() {
                     baseStyle={{
                       width: "36px", height: "36px", flexShrink: 0, borderRadius: "6px",
                       border: "1px solid var(--ord-border)", background: "var(--ord-card)",
-                      color: lockMeasure ? "#cbd5e1" : "#2d6a9f",
+                      color: lockMeasure ? "#cbd5e1" : "var(--c-primary)",
                       cursor: lockMeasure ? "not-allowed" : "pointer",
                       display: "inline-flex", alignItems: "center", justifyContent: "center",
                     }}
@@ -1407,7 +1407,7 @@ export function ReceivingTab() {
             {/* draft items list (only in new-order mode) */}
             {!selectedOrderId && draftItems.length > 0 && (
               <div style={{
-                background: "#f0f7ff", border: "1px solid #bfdbfe",
+                background: "var(--ord-row-hover)", border: "1px solid #bfdbfe",
                 borderRadius: "8px", padding: "12px", margin: "12px 0",
               }}>
                 <p style={{
@@ -1418,7 +1418,7 @@ export function ReceivingTab() {
                 </p>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
                   <thead>
-                    <tr style={{ color: "#2d6a9f", textAlign: "left" }}>
+                    <tr style={{ color: "var(--c-primary)", textAlign: "left" }}>
                       <th style={{ padding: "4px 6px", fontWeight: 700 }}>#</th>
                       <th style={{ padding: "4px 6px", fontWeight: 700 }}>Model</th>
                       <th style={{ padding: "4px 6px", fontWeight: 700 }}>Weight</th>
@@ -1484,12 +1484,12 @@ export function ReceivingTab() {
               <HoverButton onClick={onSave} disabled={updateMutation.isPending}
                 className="btn-lift"
                 baseStyle={{
-                  background: "#2d6a9f", color: "white", border: "none",
+                  background: "var(--c-primary)", color: "white", border: "none",
                   height: "36px", padding: "0 18px", borderRadius: "6px",
                   fontSize: "13px", fontWeight: 600, cursor: "pointer",
                   display: "flex", alignItems: "center", gap: "6px",
                 }}
-                hoverStyle={{ background: "#1e4f7a" }}
+                hoverStyle={{ background: "var(--c-primary-dark)" }}
               >
                 {updateMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                 <span>SAVE</span>
@@ -1514,16 +1514,16 @@ export function ReceivingTab() {
                 disabled={!!billNoError || billNoChecking}
                 className="btn-lift"
                 baseStyle={{
-                  background: editingDraftItemId ? "#2d6a9f" : "white",
-                  color: editingDraftItemId ? "white" : "#2d6a9f",
-                  border: "1px solid #2d6a9f",
+                  background: editingDraftItemId ? "var(--c-primary)" : "white",
+                  color: editingDraftItemId ? "white" : "var(--c-primary)",
+                  border: "1px solid var(--c-primary)",
                   height: "36px", padding: "0 16px", borderRadius: "6px",
                   fontSize: "13px", fontWeight: 600,
                   cursor: (!!billNoError || billNoChecking) ? "not-allowed" : "pointer",
                   opacity: (!!billNoError || billNoChecking) ? 0.6 : 1,
                   display: "flex", alignItems: "center", gap: "6px",
                 }}
-                hoverStyle={{ background: editingDraftItemId ? "#1e4f7a" : "#e8f4fd" }}
+                hoverStyle={{ background: editingDraftItemId ? "var(--c-primary-dark)" : "var(--c-primary-light)" }}
               >
                 {editingDraftItemId ? <Check size={14} /> : <Plus size={14} />}
                 <span>{editingDraftItemId ? "UPDATE ITEM" : "ADD ITEM"}</span>
@@ -1556,8 +1556,8 @@ export function ReceivingTab() {
                   background: (draftItems.length === 0 || !!billNoError || billNoChecking)
                     ? "#9ca3af"
                     : isSubmitHovered
-                      ? "#1e4f7a"
-                      : "#2d6a9f",
+                      ? "var(--c-primary-dark)"
+                      : "var(--c-primary)",
                   color: "white",
                   border: "none",
                   borderRadius: "6px",
@@ -1603,8 +1603,8 @@ export function ReceivingTab() {
           <HoverButton onClick={() => setTimeout(() => window.print(), 100)}
             className="btn-lift"
             baseStyle={{
-              background: "var(--ord-card)", color: "#2d6a9f",
-              border: "1px solid #2d6a9f", height: "36px", padding: "0 16px",
+              background: "var(--ord-card)", color: "var(--c-primary)",
+              border: "1px solid var(--c-primary)", height: "36px", padding: "0 16px",
               borderRadius: "6px", fontSize: "13px", fontWeight: 500,
               cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
               marginLeft: "auto",
@@ -1630,7 +1630,7 @@ export function ReceivingTab() {
           justifyContent: "space-between", alignItems: "center", flexShrink: 0,
         }}>
           <span style={{
-            color: "#2d6a9f", fontSize: "12px", fontWeight: 700,
+            color: "var(--c-primary)", fontSize: "12px", fontWeight: 700,
             letterSpacing: "0.08em",
           }}>RECEIVING ORDERS</span>
           <span style={{
@@ -1786,7 +1786,7 @@ export function ReceivingTab() {
               disabled={createCustomerMutation.isPending}
               className="btn-lift"
               style={{
-                background: "#2d6a9f", color: "white", border: "none",
+                background: "var(--c-primary)", color: "white", border: "none",
                 height: "36px", padding: "0 18px", borderRadius: "6px",
                 fontSize: "13px", fontWeight: 600, cursor: "pointer",
                 display: "flex", alignItems: "center", gap: "6px",
@@ -1834,7 +1834,7 @@ export function ReceivingTab() {
               disabled={createModelMutation.isPending}
               className="btn-lift"
               style={{
-                background: "#2d6a9f", color: "white", border: "none",
+                background: "var(--c-primary)", color: "white", border: "none",
                 height: "36px", padding: "0 18px", borderRadius: "6px",
                 fontSize: "13px", fontWeight: 600, cursor: "pointer",
                 display: "flex", alignItems: "center", gap: "6px",

@@ -40,7 +40,7 @@ export default function OrdersPage() {
 
       {/* ── Top header bar ── */}
       <div style={{
-        background: "#2d6a9f",
+        background: "var(--c-primary)",
         height: "52px",
         display: "flex",
         alignItems: "center",
@@ -79,7 +79,7 @@ export default function OrdersPage() {
               style={{
                 fontSize: "13px",
                 fontWeight: isActive ? 600 : 500,
-                color: isActive ? "#2d6a9f" : "var(--ord-text-secondary)",
+                color: isActive ? "var(--c-primary)" : "var(--ord-text-secondary)",
                 padding: "13px 20px",
                 background: "transparent",
                 border: "none",
@@ -91,7 +91,7 @@ export default function OrdersPage() {
               }}
               onMouseOver={(e) => {
                 if (!isActive) {
-                  e.currentTarget.style.color = "#2d6a9f";
+                  e.currentTarget.style.color = "var(--c-primary)";
                   e.currentTarget.style.background = "var(--ord-row-hover)";
                 }
               }}

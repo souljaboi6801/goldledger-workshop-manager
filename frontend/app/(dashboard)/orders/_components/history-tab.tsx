@@ -146,8 +146,8 @@ export function HistoryTab() {
             <button onClick={exportCSV}
               style={{
                 display: "inline-flex", alignItems: "center", gap: "6px", height: "32px",
-                padding: "0 12px", borderRadius: "6px", border: "1px solid #2d6a9f",
-                background: "var(--ord-card)", color: "#2d6a9f", fontSize: "12px",
+                padding: "0 12px", borderRadius: "6px", border: "1px solid var(--c-primary)",
+                background: "var(--ord-card)", color: "var(--c-primary)", fontSize: "12px",
                 fontWeight: 600, cursor: "pointer",
               }}>
               <Download size={14} /> Export CSV
@@ -155,8 +155,8 @@ export function HistoryTab() {
             <button onClick={handlePrintAll} disabled={orders.length === 0}
               style={{
                 display: "inline-flex", alignItems: "center", gap: "6px", height: "32px",
-                padding: "0 12px", borderRadius: "6px", border: "1px solid #2d6a9f",
-                background: "var(--ord-card)", color: "#2d6a9f", fontSize: "12px",
+                padding: "0 12px", borderRadius: "6px", border: "1px solid var(--c-primary)",
+                background: "var(--ord-card)", color: "var(--c-primary)", fontSize: "12px",
                 fontWeight: 600, cursor: orders.length === 0 ? "not-allowed" : "pointer",
                 opacity: orders.length === 0 ? 0.6 : 1,
               }}>
@@ -221,7 +221,7 @@ export function HistoryTab() {
                           {p.model?.name ?? "—"}{multi ? ` +${grp.items.length - 1} more` : ""}
                           {multi && (
                             <span style={{
-                              marginLeft: "6px", background: "#e8f4fd", color: "#2d6a9f",
+                              marginLeft: "6px", background: "var(--c-primary-light)", color: "var(--c-primary)",
                               fontSize: "10px", fontWeight: 700, padding: "1px 7px", borderRadius: "10px",
                             }}>
                               {grp.items.length} items
@@ -245,7 +245,7 @@ export function HistoryTab() {
                               </button>
                             )}
                             <button onClick={(e) => { e.stopPropagation(); setDetail(p); }} title="View bill"
-                              style={{ width: "28px", height: "28px", borderRadius: "4px", border: "none", background: "transparent", color: "#2d6a9f", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                              style={{ width: "28px", height: "28px", borderRadius: "4px", border: "none", background: "transparent", color: "var(--c-primary)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
                               <Eye size={15} />
                             </button>
                             <button onClick={(e) => { e.stopPropagation(); setDetail(p); setTimeout(() => window.print(), 150); }} title="Print bill"

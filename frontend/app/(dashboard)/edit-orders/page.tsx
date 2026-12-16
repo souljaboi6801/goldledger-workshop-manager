@@ -306,7 +306,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
       {/* ═══ LEFT: FORM ═══ */}
       <div className="card-hover" style={{ background: "var(--ord-card)", borderRadius: "10px", border: "1px solid #e2e8f0", overflow: "hidden", display: "flex", flexDirection: "column" }}>
         <div style={{ background: "var(--ord-formhead-bg)", borderBottom: "1px solid #e2e8f0", padding: "14px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
-          <span style={{ color: "#2d6a9f", fontSize: "13px", fontWeight: 700, letterSpacing: "0.08em" }}>{stage.title}</span>
+          <span style={{ color: "var(--c-primary)", fontSize: "13px", fontWeight: 700, letterSpacing: "0.08em" }}>{stage.title}</span>
           {selected && (
             <div style={{ display: "flex", gap: "8px" }}>
               <span style={{ background: "#c8960c", color: "white", padding: "4px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: 700 }}>TOKEN: {String(selected.tokenNo).padStart(3, "0")}</span>
@@ -318,7 +318,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
                     onChange={(e) => set("billNo", e.target.value)}
                     onBlur={(e) => checkBillNo(e.target.value)}
                     style={{
-                      background: "#1e3a5f", color: "white", border: `1px solid ${billNoError ? "#dc2626" : "#2d6a9f"}`,
+                      background: "#1e3a5f", color: "white", border: `1px solid ${billNoError ? "#dc2626" : "var(--c-primary)"}`,
                       borderRadius: "6px", padding: "4px 12px", fontWeight: 600, fontSize: "14px",
                       width: "90px", minWidth: "80px", textAlign: "center", outline: "none",
                     }}
@@ -376,20 +376,20 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
                 <label style={lbl}>Weight (g){stage.key === "receiving" ? "" : " (Original)"}</label>
                 <DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.weight ?? 0)} onChange={(n) => set("weight", n)} />
                 <button type="button" onClick={() => { setAddOpen((o) => !o); setAddResult(null); }}
-                  style={{ marginTop: "4px", background: "none", border: "none", color: "#2d6a9f", fontSize: "12px", cursor: "pointer", padding: 0, textDecoration: addOpen ? "underline" : "none" }}
+                  style={{ marginTop: "4px", background: "none", border: "none", color: "var(--c-primary)", fontSize: "12px", cursor: "pointer", padding: 0, textDecoration: addOpen ? "underline" : "none" }}
                   onMouseOver={(e) => (e.currentTarget.style.textDecoration = "underline")}
                   onMouseOut={(e) => (e.currentTarget.style.textDecoration = addOpen ? "underline" : "none")}>
                   + Add Weight
                 </button>
                 {addResult && <p style={{ color: "#16a34a", fontSize: "11px", margin: "4px 0 0 0" }}>{addResult}</p>}
                 {addOpen && (
-                  <div style={{ marginTop: "8px", padding: "12px", background: "#f0f7ff", border: "1px solid #bfdbfe", borderRadius: "6px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <div style={{ marginTop: "8px", padding: "12px", background: "var(--ord-row-hover)", border: "1px solid #bfdbfe", borderRadius: "6px", display: "flex", flexDirection: "column", gap: "8px" }}>
                     <div><label style={lbl}>Amount (g) *</label><DecimalInput style={inp} value={addAmount} onChange={setAddAmount} placeholder="0.000" decimals={3} /></div>
                     <div><label style={lbl}>Note (optional)</label><input style={inp} value={addNote} onChange={(e) => setAddNote(e.target.value)} placeholder="Reason..." /></div>
                     {isLockedDue && <p style={{ color: "#b45309", fontSize: "11px", margin: 0 }}>Order already completed — this will reduce the customer&apos;s due by the added amount and log a payment.</p>}
                     <div style={{ display: "flex", gap: "8px" }}>
                       <button type="button" onClick={() => addWeightMutation.mutate()} disabled={addAmount <= 0 || addWeightMutation.isPending}
-                        style={{ background: "#2d6a9f", color: "white", border: "none", height: "32px", padding: "0 14px", borderRadius: "6px", fontSize: "12px", fontWeight: 600, cursor: addAmount <= 0 ? "not-allowed" : "pointer", opacity: addAmount <= 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                        style={{ background: "var(--c-primary)", color: "white", border: "none", height: "32px", padding: "0 14px", borderRadius: "6px", fontSize: "12px", fontWeight: 600, cursor: addAmount <= 0 ? "not-allowed" : "pointer", opacity: addAmount <= 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
                         {addWeightMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Add
                       </button>
                       <button type="button" onClick={() => { setAddOpen(false); setAddAmount(0); setAddNote(""); }}
@@ -447,7 +447,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <label style={lbl}>Balance</label>
                       <button type="button" onClick={recomputeTotals}
-                        style={{ background: "none", border: "none", color: "#2d6a9f", fontSize: "11px", cursor: "pointer", padding: 0 }}>↺ recompute</button>
+                        style={{ background: "none", border: "none", color: "var(--c-primary)", fontSize: "11px", cursor: "pointer", padding: 0 }}>↺ recompute</button>
                     </div>
                     <DecimalInput placeholder="0.000" decimals={3} style={{ ...inp, border: `1px solid ${balance > 0 ? "#fecaca" : balance < 0 ? "#bfdbfe" : "#bbf7d0"}`, background: balance > 0 ? "#fef2f2" : balance < 0 ? "#eff6ff" : "#f0fdf4", fontWeight: 700, color: balColor }} value={balance} onChange={(n) => set("balance", n)} />
                     <p style={{ fontSize: "11px", margin: "4px 0 0 0", color: balColor }}>{balLabel}</p>
@@ -482,7 +482,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
           <div style={{ borderTop: "1px solid #e2e8f0", padding: "12px 20px", flexShrink: 0 }}>
             <div style={{ display: "flex", gap: "8px" }}>
               <button type="button" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !!billNoError}
-                style={{ background: "#2d6a9f", color: "white", border: "none", height: "38px", padding: "0 20px", borderRadius: "6px", fontSize: "13px", fontWeight: 600, cursor: billNoError ? "not-allowed" : "pointer", opacity: billNoError ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                style={{ background: "var(--c-primary)", color: "white", border: "none", height: "38px", padding: "0 20px", borderRadius: "6px", fontSize: "13px", fontWeight: 600, cursor: billNoError ? "not-allowed" : "pointer", opacity: billNoError ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
                 {saveMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} SAVE CHANGES
               </button>
               <button type="button" onClick={() => setDeleteOpen(true)}
@@ -504,7 +504,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
         <div style={{ borderBottom: "1px solid #e2e8f0", padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexShrink: 0 }}>
           <span style={{ color: "#1e3a5f", fontSize: "12px", fontWeight: 700, letterSpacing: "0.1em" }}>
             {stage.label.toUpperCase()} ORDERS
-            <span style={{ marginLeft: "8px", background: "#e8f4fd", color: "#2d6a9f", fontSize: "11px", fontWeight: 700, padding: "1px 8px", borderRadius: "10px" }}>{filtered.length}</span>
+            <span style={{ marginLeft: "8px", background: "var(--c-primary-light)", color: "var(--c-primary)", fontSize: "11px", fontWeight: 700, padding: "1px 8px", borderRadius: "10px" }}>{filtered.length}</span>
           </span>
           <div style={{ position: "relative", width: "200px" }}>
             <Search size={14} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "#94a3b8" }} />
@@ -525,11 +525,11 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
                   const isSel = o.id === selectedId;
                   return (
                     <tr key={o.id} onClick={() => setSelectedId(o.id)}
-                      style={{ cursor: "pointer", background: isSel ? "#e8f4fd" : i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)", borderBottom: "1px solid var(--ord-divider)", borderLeft: isSel ? "3px solid #1e3a5f" : "3px solid transparent" }}
+                      style={{ cursor: "pointer", background: isSel ? "var(--c-primary-light)" : i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)", borderBottom: "1px solid var(--ord-divider)", borderLeft: isSel ? "3px solid #1e3a5f" : "3px solid transparent" }}
                       onMouseOver={(e) => { if (!isSel) e.currentTarget.style.background = "var(--ord-row-hover)"; }}
                       onMouseOut={(e) => { if (!isSel) e.currentTarget.style.background = i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)"; }}>
                       {rowCells(o).map((c, j) => (
-                        <td key={j} style={{ ...TD, ...(j === 0 ? { color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace" } : j === 1 ? { color: "#c8960c", fontWeight: 700 } : {}) }}>{c}</td>
+                        <td key={j} style={{ ...TD, ...(j === 0 ? { color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace" } : j === 1 ? { color: "#c8960c", fontWeight: 700 } : {}) }}>{c}</td>
                       ))}
                     </tr>
                   );
@@ -569,7 +569,7 @@ export default function EditOrdersPage() {
   return (
     <div className="space-y-4">
       <div>
-        <div style={{ background: "#2d6a9f", color: "white", borderRadius: "10px", padding: "16px 20px" }}>
+        <div style={{ background: "var(--c-primary)", color: "white", borderRadius: "10px", padding: "16px 20px" }}>
           <h2 style={{ fontSize: "18px", fontWeight: 700, margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
             <PencilLine size={20} /> Edit Orders
           </h2>

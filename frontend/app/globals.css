@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* The app's own light/dark switch decides, not the computer's setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -20,11 +23,23 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-gold: #B8860B;
-  --color-gold-light: #DAA520;
-  --color-gold-dark: #8B6914;
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Brand: the emerald frame around the work area */
+  --color-brand: var(--brand);
+  --color-brand-active: var(--brand-active);
+  --color-brand-deep: #0b2f27;
+  --color-brand-card: #14493d;
+  --color-brand-mid: #1f6252;
+  --color-brand-mist: #eaf2ef;
+  --color-gold-bright: #f0c04a;
+  /* Gold = gold weights and what customers owe. Sapphire = what the shop owes. */
+  --color-gold: var(--gold);
+  --color-gold-fill: var(--gold-fill);
+  --color-gold-soft: var(--gold-soft);
+  --color-sapphire: var(--sapphire);
+  --color-sapphire-fill: var(--sapphire-fill);
+  --color-sapphire-soft: var(--sapphire-soft);
+  --font-sans: var(--font-anek), "Anek Tamil", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -32,134 +47,155 @@
 }
 
 :root {
-  /* FIX 5: align global theme with the Orders tab palette */
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #ffffff;
+  --foreground: #15211e;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #15211e;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #2d6a9f;
+  --popover-foreground: #15211e;
+  --primary: #14493d;
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #e8f4fd;
-  --accent-foreground: #1e4f7a;
-  --destructive: #ef4444;
+  --secondary: #eaf2ef;
+  --secondary-foreground: #0b2f27;
+  --muted: #eaf2ef;
+  --muted-foreground: #55655f;
+  --accent: #eaf2ef;
+  --accent-foreground: #0b2f27;
+  --destructive: #c22727;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #2d6a9f;
-  --radius: 0.625rem;
+  --border: #d8e2de;
+  --input: #c3d1cb;
+  --ring: #1f6252;
+  --radius: 0.5rem;
+  --brand: #14493d;
+  --brand-active: #0b2f27;
+  --gold: #855c00;
+  --gold-fill: #dda21a;
+  --gold-soft: #fbf2dc;
+  --sapphire: #1d5c9e;
+  --sapphire-fill: #1d5c9e;
+  --sapphire-soft: #e6eff8;
+  color-scheme: light;
 }
 
 .dark {
-  /* FIX 5 + FIX 7: slate-based dark theme matching the Orders tab */
-  --background: #0f172a;
-  --foreground: #f1f5f9;
-  --card: #1e293b;
-  --card-foreground: #f1f5f9;
-  --popover: #1e293b;
-  --popover-foreground: #f1f5f9;
-  --primary: #2d6a9f;
+  --background: #0e1714;
+  --foreground: #e6efeb;
+  --card: #15211d;
+  --card-foreground: #e6efeb;
+  --popover: #15211d;
+  --popover-foreground: #e6efeb;
+  --primary: #2f7f6b;
   --primary-foreground: #ffffff;
-  --secondary: #1e293b;
-  --secondary-foreground: #f1f5f9;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #1e3a5f;
-  --accent-foreground: #93c5fd;
-  --destructive: #7f1d1d;
-  --destructive-foreground: #fafafa;
-  --border: #334155;
-  --input: #334155;
-  --ring: #4a8bbf;
+  --secondary: #1c3029;
+  --secondary-foreground: #e6efeb;
+  --muted: #1a2a24;
+  --muted-foreground: #9db0a9;
+  --accent: #1c3029;
+  --accent-foreground: #d5e8e1;
+  --destructive: #d64545;
+  --destructive-foreground: #ffffff;
+  --border: #2b3b35;
+  --input: #3b4f48;
+  --ring: #5fb39d;
+  --brand: #0f332b;
+  --brand-active: #1b5546;
+  --gold: #f0c04a;
+  --gold-fill: #c48e14;
+  --gold-soft: #2b2612;
+  --sapphire: #8dbbea;
+  --sapphire-fill: #4a86c8;
+  --sapphire-soft: #16273a;
+  color-scheme: dark;
 }
 
-* {
-  border-color: var(--border);
+/* In the base layer, so a border colour set on a component still wins. */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-anek), "Anek Tamil", system-ui, sans-serif;
 }
 
 /* ─── New theme color tokens ──────────────────────────── */
 :root {
-  --c-primary:       #2d6a9f;
-  --c-primary-dark:  #1e4f7a;
-  --c-primary-light: #e8f4fd;
-  --c-primary-mid:   #4a8bbf;
+  --c-primary:       var(--primary);
+  --c-primary-dark:  var(--brand-active);
+  --c-primary-light: var(--accent);
+  --c-primary-mid:   #1f6252;
   --c-accent:        #c8960c;
   --c-accent-light:  #fdf3d7;
 
   /* FIX 7: Orders tab palette (light) — referenced from inline styles */
-  --ord-bg:           #f8fafc;
-  --ord-card:         #ffffff;
-  --ord-border:       #e2e8f0;
-  --ord-divider:      #f1f5f9;
-  --ord-formhead-bg:  #f0f7ff;
-  --ord-thead-bg:     #e8f4fd;
-  --ord-thead-text:   #1e4f7a;
-  --ord-thead-border: #bfdbfe;
+  --ord-bg:           var(--background);
+  --ord-card:         var(--card);
+  --ord-border:       var(--border);
+  --ord-divider:      #eaf2ef;
+  --ord-formhead-bg:  #eaf2ef;
+  --ord-thead-bg:     #eaf2ef;
+  --ord-thead-text:   #0b2f27;
+  --ord-thead-border: #d8e2de;
   --ord-row:          #ffffff;
-  --ord-row-alt:      #fafbfc;
-  --ord-row-hover:    #f0f7ff;
-  --ord-row-sel:      #e8f4fd;
-  --ord-text:         #0f172a;
-  --ord-text-secondary: #475569;
-  --ord-text-muted:   #64748b;
-  --ord-label:        #475569;
-  --ord-section:      #4a8bbf;
+  --ord-row-alt:      #ffffff;
+  --ord-row-hover:    #f3f8f6;
+  --ord-row-sel:      #eaf2ef;
+  --ord-text:         var(--foreground);
+  --ord-text-secondary: var(--muted-foreground);
+  --ord-text-muted:   var(--muted-foreground);
+  --ord-label:        var(--muted-foreground);
+  --ord-section:      #1f6252;
   --ord-input-bg:     #ffffff;
-  --ord-calc-bg:      #e8f4fd;
-  --ord-calc-border:  #bfdbfe;
-  --ord-calc-text:    #1e4f7a;
-  --ord-ro-bg:        #f8fafc;
-  --ord-ro-border:    #e2e8f0;
-  --ord-ro-text:      #64748b;
-  --ord-pill-bg:      #dbeafe;
-  --ord-pill-text:    #2d6a9f;
-  --ord-bill-bg:      #2d6a9f;
+  --ord-calc-bg:      #fbf2dc;
+  --ord-calc-border:  #ecd9a6;
+  --ord-calc-text:    #855c00;
+  --ord-ro-bg:        #f3f8f6;
+  --ord-ro-border:    #d8e2de;
+  --ord-ro-text:      #55655f;
+  --ord-pill-bg:      #eaf2ef;
+  --ord-pill-text:    #0b2f27;
+  --ord-bill-bg:      #14493d;
   --ord-clear-bg:     #ffffff;
-  --ord-clear-text:   #475569;
+  --ord-clear-text:   #55655f;
 }
 
 .dark {
+  --c-primary-light: var(--accent);
+  --c-primary-dark:  #256757;
   /* FIX 7: Orders tab palette (dark) */
-  --ord-bg:           #0f172a;
-  --ord-card:         #1e293b;
-  --ord-border:       #334155;
-  --ord-divider:      #334155;
-  --ord-formhead-bg:  #1e293b;
-  --ord-thead-bg:     #1e293b;
-  --ord-thead-text:   #94a3b8;
-  --ord-thead-border: #334155;
-  --ord-row:          #1e293b;
-  --ord-row-alt:      #243044;
-  --ord-row-hover:    #2d3f5c;
-  --ord-row-sel:      #1e3a5f;
-  --ord-text:         #f1f5f9;
-  --ord-text-secondary: #94a3b8;
-  --ord-text-muted:   #64748b;
-  --ord-label:        #94a3b8;
-  --ord-section:      #475569;
-  --ord-input-bg:     #1e293b;
-  --ord-calc-bg:      #1e3461;
-  --ord-calc-border:  #3b4fd8;
-  --ord-calc-text:    #93c5fd;
-  --ord-ro-bg:        #161f2e;
-  --ord-ro-border:    #1e293b;
-  --ord-ro-text:      #64748b;
-  --ord-pill-bg:      #1e3a5f;
-  --ord-pill-text:    #93c5fd;
-  --ord-bill-bg:      #334155;
-  --ord-clear-bg:     #1e293b;
-  --ord-clear-text:   #94a3b8;
+  --ord-bg:           var(--background);
+  --ord-card:         var(--card);
+  --ord-border:       var(--border);
+  --ord-divider:      #2b3b35;
+  --ord-formhead-bg:  #15211d;
+  --ord-thead-bg:     #1a2a24;
+  --ord-thead-text:   #d5e8e1;
+  --ord-thead-border: #2b3b35;
+  --ord-row:          #15211d;
+  --ord-row-alt:      #15211d;
+  --ord-row-hover:    #1c3029;
+  --ord-row-sel:      #1c3029;
+  --ord-text:         var(--foreground);
+  --ord-text-secondary: var(--muted-foreground);
+  --ord-text-muted:   var(--muted-foreground);
+  --ord-label:        var(--muted-foreground);
+  --ord-section:      #5fb39d;
+  --ord-input-bg:     #15211d;
+  --ord-calc-bg:      #2b2612;
+  --ord-calc-border:  #57491c;
+  --ord-calc-text:    #f0c04a;
+  --ord-ro-bg:        #111c18;
+  --ord-ro-border:    #2b3b35;
+  --ord-ro-text:      #9db0a9;
+  --ord-pill-bg:      #1c3029;
+  --ord-pill-text:    #d5e8e1;
+  --ord-bill-bg:      #1b5546;
+  --ord-clear-bg:     #15211d;
+  --ord-clear-text:   #9db0a9;
 }
 
 /* ─── Animations ─────────────────────────────────────── */
@@ -222,7 +258,7 @@ body {
 .anim-pulse-once  { animation: pulseGold 1s ease 1; }
 
 .shimmer-bar {
-  background: linear-gradient(90deg, #f0f7ff 25%, #dbeafe 50%, #f0f7ff 75%);
+  background: linear-gradient(90deg, var(--muted) 25%, var(--border) 50%, var(--muted) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
 }
@@ -233,7 +269,7 @@ body {
 }
 .btn-lift:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(45, 106, 159, 0.25);
+  box-shadow: 0 4px 12px rgba(11, 47, 39, 0.25);
 }
 .btn-lift:active:not(:disabled) {
   transform: translateY(0);
@@ -245,7 +281,7 @@ body {
   transition: box-shadow 0.2s ease;
 }
 .card-hover:hover {
-  box-shadow: 0 4px 16px rgba(45, 106, 159, 0.1);
+  box-shadow: 0 4px 16px rgba(11, 47, 39, 0.1);
 }
 
 /* Status badge hover */
@@ -279,6 +315,8 @@ body {
     padding: 20px !important;
     background: #fff !important;
     color: #000 !important;
+    /* Printed pages keep their own font, whatever the screens use. */
+    font-family: Arial, Helvetica, sans-serif !important;
   }
 
   /* Never print chrome */

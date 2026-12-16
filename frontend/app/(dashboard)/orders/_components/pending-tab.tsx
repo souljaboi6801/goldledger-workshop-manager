@@ -144,7 +144,7 @@ export function PendingTab() {
           justifyContent: "space-between", alignItems: "center",
         }}>
           <span style={{
-            color: "#2d6a9f", fontSize: "12px", fontWeight: 700,
+            color: "var(--c-primary)", fontSize: "12px", fontWeight: 700,
             letterSpacing: "0.08em",
           }}>PENDING ORDERS</span>
           <span style={{
@@ -236,7 +236,7 @@ export function PendingTab() {
                       <td style={{ padding: "0 12px", height: "42px", textAlign: "center" }}>
                         <Checkbox checked={isSel} onCheckedChange={() => toggleSelect(order.id)} />
                       </td>
-                      <td style={{ padding: "0 12px", color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{order.billNo}</td>
+                      <td style={{ padding: "0 12px", color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{order.billNo}</td>
                       <td style={{ padding: "0 12px", color: "#B8860B", fontWeight: 700 }}>{order.tokenNo}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>{format(new Date(order.recDate), "HH:mm")}</td>
@@ -309,14 +309,14 @@ export function PendingTab() {
             disabled={selected.size === 0}
             className={`btn-lift ${selected.size > 0 ? "anim-pulse-gold" : ""}`}
             style={{
-              background: selected.size === 0 ? "#94a3b8" : "#2d6a9f",
+              background: selected.size === 0 ? "#94a3b8" : "var(--c-primary)",
               color: "white", border: "none", height: "36px", padding: "0 18px",
               borderRadius: "6px", fontSize: "13px", fontWeight: 600,
               cursor: selected.size === 0 ? "not-allowed" : "pointer",
               display: "flex", alignItems: "center", gap: "6px",
             }}
-            onMouseOver={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#1e4f7a"; }}
-            onMouseOut={(e) => { if (selected.size > 0) e.currentTarget.style.background = "#2d6a9f"; }}
+            onMouseOver={(e) => { if (selected.size > 0) e.currentTarget.style.background = "var(--c-primary-dark)"; }}
+            onMouseOut={(e) => { if (selected.size > 0) e.currentTarget.style.background = "var(--c-primary)"; }}
           >
             <UserCheck size={14} />
             ASSIGN ({selected.size})
@@ -325,8 +325,8 @@ export function PendingTab() {
             onClick={() => setTimeout(() => window.print(), 100)}
             className="btn-lift"
             style={{
-              background: "var(--ord-card)", color: "#2d6a9f",
-              border: "1px solid #2d6a9f", height: "36px", padding: "0 16px",
+              background: "var(--ord-card)", color: "var(--c-primary)",
+              border: "1px solid var(--c-primary)", height: "36px", padding: "0 16px",
               borderRadius: "6px", fontSize: "13px", fontWeight: 500,
               cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
             }}
@@ -347,7 +347,7 @@ export function PendingTab() {
               padding: "16px 24px",
             }}>
               <DialogTitle style={{
-                color: "#2d6a9f", fontSize: "14px", fontWeight: 700,
+                color: "var(--c-primary)", fontSize: "14px", fontWeight: 700,
                 letterSpacing: "0.08em",
               }}>
                 CONFIRM ASSIGNMENT
@@ -374,7 +374,7 @@ export function PendingTab() {
                         background: i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)",
                         borderBottom: "1px solid var(--ord-divider)",
                       } as React.CSSProperties}>
-                      <td style={{ padding: "0 12px", height: "42px", color: "#2d6a9f", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{order.billNo}</td>
+                      <td style={{ padding: "0 12px", height: "42px", color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>{order.billNo}</td>
                       <td style={{ padding: "0 12px", color: "#B8860B", fontWeight: 700 }}>{order.tokenNo}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{format(new Date(order.recDate), "dd/MM/yy")}</td>
                       <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
@@ -419,13 +419,13 @@ export function PendingTab() {
               disabled={assignMutation.isPending}
               className="btn-lift"
               style={{
-                background: "#2d6a9f", color: "white", border: "none",
+                background: "var(--c-primary)", color: "white", border: "none",
                 height: "36px", padding: "0 18px", borderRadius: "6px",
                 fontSize: "13px", fontWeight: 600, cursor: "pointer",
                 display: "flex", alignItems: "center", gap: "6px",
               }}
-              onMouseOver={(e) => (e.currentTarget.style.background = "#1e4f7a")}
-              onMouseOut={(e) => (e.currentTarget.style.background = "#2d6a9f")}
+              onMouseOver={(e) => (e.currentTarget.style.background = "var(--c-primary-dark)")}
+              onMouseOut={(e) => (e.currentTarget.style.background = "var(--c-primary)")}
             >
               {assignMutation.isPending && <Loader2 size={13} className="animate-spin" />}
               CONFIRM ASSIGN
