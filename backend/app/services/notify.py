@@ -100,6 +100,8 @@ def _load(db: Session, query: Select[tuple[Order]]) -> list[Order]:
 def _send(
     db: Session, customer: Customer, text: Callable[[], str], *, about_due: bool = False
 ) -> WhatsAppResult:
+    if db.info.get("demo"):
+        return "demo"  # a demo visitor can look at every message, but never send one
     try:
         body, phone = text(), customer.phone
         # Give the database connection back while waiting for Twilio.

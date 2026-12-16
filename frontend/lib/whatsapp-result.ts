@@ -1,11 +1,12 @@
 import { apiFetch, readError } from "@/lib/api";
 
 /** What the API did with a WhatsApp message after saving. "none": there was nothing to send. */
-export type WhatsAppResult = "sent" | "failed" | "skipped" | "blocked" | "none";
+export type WhatsAppResult = "sent" | "failed" | "skipped" | "blocked" | "none" | "demo";
 
 const NOT_SENT: Partial<Record<WhatsAppResult, string>> = {
   failed: "WhatsApp message could not be sent",
   skipped: "no WhatsApp sent, customer has no phone number",
+  demo: "demo mode, so no WhatsApp is sent",
   blocked: "no WhatsApp sent, this demo only messages the test number",
 };
 

@@ -17,3 +17,8 @@ class OtpErrorResponse(BaseModel):
 
 class MeResponse(BaseModel):
     email: str
+
+
+class DemoStarted(BaseModel):
+    token: str
+    seconds: int

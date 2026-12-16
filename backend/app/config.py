@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     twilio_whatsapp_from: str | None = None
     # Comma separated. Only these numbers can receive WhatsApp messages. Empty: nobody.
     whatsapp_allowed_numbers: str = ""
+    # Switches "Try the live demo" off. It only ever works on gold-due-dev.
+    demo_enabled: bool = True
+    vercel: bool = False  # set by Vercel itself
 
     @property
     def app_db_url(self) -> URL:

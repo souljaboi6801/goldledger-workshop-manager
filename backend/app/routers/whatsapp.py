@@ -24,6 +24,8 @@ from app.services.whatsapp import is_allowed
 router = APIRouter(prefix="/whatsapp", tags=["whatsapp"])
 Db = Annotated[Session, Depends(get_db)]
 
+DEMO = "Demo mode: this is a preview only, nothing is sent"
+
 
 @router.post(
     "/send-alert",
@@ -40,6 +42,8 @@ def send_alert(body: AlertRequest, db: Db):
     if body.preview:
         return AlertPreview(message=notify.due_alert_text(db, customer))
 
+    if db.info.get("demo"):
+        raise HTTPException(409, DEMO)
     result = notify.due_alert(db, customer, body.custom_message.strip() or None)
     if result == "skipped":
         return AlertSkipped(customer_name=customer.name)
@@ -56,7 +60,11 @@ def _bulk(db: Session, *, preview: bool) -> BulkPreview | BulkResult:
         select(Customer).where(Customer.total_due >= SETTLED).order_by(Customer.name, Customer.id)
     ).all()
     without_phone = [customer.name for customer in owing if not customer.phone]
-    receivers = [customer for customer in owing if is_allowed(customer.phone)]
+    demo = db.info.get("demo")
+    if demo and not preview:
+        raise HTTPException(409, DEMO)
+    # A demo visitor sees who would get a message.
+    receivers = [c for c in owing if (c.phone if demo else is_allowed(c.phone))]
     blocked = len(owing) - len(without_phone) - len(receivers)
     if preview:
         sample = notify.due_alert_text(db, receivers[0]) if receivers else ""

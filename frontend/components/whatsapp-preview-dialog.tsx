@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Loader2, Pencil, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useIsDemo } from "@/lib/use-is-demo";
 import { cn } from "@/lib/utils";
 
 const bubbleClass = "rounded-md bg-muted px-4 py-3 text-[15px] leading-relaxed text-foreground";
@@ -43,6 +44,7 @@ export function WhatsAppPreviewDialog({
     setIsEditingMessage(false);
   }
 
+  const isDemo = useIsDemo();
   const canEdit = !bulk;
   const recipientCount = bulk ? (bulkCount ?? 0) : 1;
 
@@ -59,9 +61,10 @@ export function WhatsAppPreviewDialog({
 
         {!loading && (
           <p className="text-[15px]">
-            {recipientCount} customer{recipientCount === 1 ? "" : "s"} will receive similar messages with their own order details.
+            {recipientCount} customer{recipientCount === 1 ? "" : "s"} {isDemo ? "would" : "will"} receive similar messages with their own order details.
           </p>
         )}
+        {!loading && isDemo && <p className="rounded-md bg-gold-soft px-4 py-2.5 text-[15px] font-medium">Demo mode: this is a preview only, nothing is sent.</p>}
         {!loading && note && <p className="text-[15px] text-muted-foreground">{note}</p>}
 
         {loading ? (
@@ -100,7 +103,7 @@ export function WhatsAppPreviewDialog({
 
         <DialogFooter className="gap-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="button" onClick={handleSend} disabled={sending || loading || recipientCount === 0}>
+          <Button type="button" onClick={handleSend} disabled={isDemo || sending || loading || recipientCount === 0}>
             {sending ? <Loader2 className="animate-spin" /> : <Send />} Send
           </Button>
         </DialogFooter>

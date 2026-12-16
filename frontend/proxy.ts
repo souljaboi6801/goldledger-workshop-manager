@@ -1,7 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { DEMO_COOKIE } from "@/lib/demo";
 
 export async function proxy(request: NextRequest) {
+  // A demo visitor has no Supabase login. A made-up cookie opens only an empty screen: every
+  // number comes from the API, which checks the pass.
+  if (request.cookies.has(DEMO_COOKIE)) {
+    return request.nextUrl.pathname === "/login"
+      ? NextResponse.redirect(new URL("/", request.url))
+      : NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(

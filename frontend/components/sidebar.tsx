@@ -8,6 +8,8 @@ import {
   TrendingUp, UserCog, Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { endDemo } from "@/lib/demo";
+import { useIsDemo } from "@/lib/use-is-demo";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +46,14 @@ export function Sidebar({ onClose }: SidebarProps) {
 
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
+  const isDemo = useIsDemo();
+
   const handleSignOut = async () => {
+    if (isDemo) {
+      endDemo();
+      router.push("/login");
+      return;
+    }
     await createClient().auth.signOut();
     toast.success("Signed out successfully");
     router.push("/login");
@@ -87,7 +96,7 @@ export function Sidebar({ onClose }: SidebarProps) {
         </button>
         <button type="button" onClick={handleSignOut} className={item}>
           <LogOut className="h-5 w-5 shrink-0" strokeWidth={1.75} />
-          Sign out
+          {isDemo ? "Exit demo" : "Sign out"}
         </button>
       </div>
     </div>

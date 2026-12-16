@@ -3,21 +3,26 @@
 Supabase issues a token as soon as the password is right, so a valid token alone is not
 enough. Every token carries the id of its login session; /auth/verify-otp records that id,
 and protected endpoints check it.
+
+Demo visitors are the only exception: they have no Supabase token but a pass from this API.
 """
 
 import logging
 from dataclasses import dataclass
+from datetime import timedelta
 from functools import lru_cache
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
 from app.models import TwoFactorSession
+from app.services import demo
+from app.services.rate_limit import check_limit
 
 logger = logging.getLogger(__name__)
 _bearer = HTTPBearer(auto_error=False)
@@ -32,6 +37,7 @@ class CurrentUser:
     user_id: str
     email: str
     session_id: str
+    is_demo: bool = False
 
 
 @lru_cache
@@ -77,12 +83,27 @@ def require_token(
 
 
 def require_user(
-    user: Annotated[CurrentUser, Depends(require_token)],
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     db: Annotated[Session, Depends(get_db)],
 ) -> CurrentUser:
     """A valid token whose login session has passed 2FA. Every protected endpoint uses this."""
+    if credentials and credentials.credentials.startswith(demo.TOKEN_PREFIX):
+        return _demo_visitor(request, credentials.credentials, db)
+    user = require_token(credentials)
     verified = db.get(TwoFactorSession, user.session_id)
     if verified is None or verified.user_id != user.user_id:
         # 403 always means "2FA missing": the frontend sends the user back to login.
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Two-factor verification required")
     return user
+
+
+def _demo_visitor(request: Request, token: str, db: Session) -> CurrentUser:
+    session = demo.find_session(db, token)
+    if session is None:
+        raise _unauthorized()
+    if request.method != "GET":
+        check_limit(db, "demo-change", session.session_id, limit=200, window=timedelta(hours=1))
+    # The endpoint gets this same database session: notify.py never sends when it is marked.
+    db.info["demo"] = True
+    return CurrentUser("demo", "demo", session.session_id, is_demo=True)

@@ -2,15 +2,16 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient as createSupabaseClient, type Session } from "@supabase/supabase-js";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, readError } from "@/lib/api";
+import { endDemo, saveDemoToken } from "@/lib/demo";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,9 +54,28 @@ const createPendingClient = () =>
 
 type PendingLogin = { client: ReturnType<typeof createPendingClient>; session: Session };
 
+function DemoIntro() {
+  return (
+    <p className="mt-2 text-muted-foreground">
+      Take an order from receiving to delivery, record a due and print the bill.
+    </p>
+  );
+}
+
+/** Says why a visitor is back here after their demo visit ran out. */
+function DemoNote() {
+  if (useSearchParams().get("demo") !== "ended") return <DemoIntro />;
+  return (
+    <p role="status" className="mt-3 rounded-md bg-gold-soft px-4 py-2.5 text-[15px] font-medium">
+      Your demo visit has ended. You can start a new one.
+    </p>
+  );
+}
+
 export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+  const [startingDemo, setStartingDemo] = useState(false);
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
@@ -75,6 +95,22 @@ export default function LoginPage() {
     const t = setInterval(() => setCooldown((c) => (c <= 1 ? 0 : c - 1)), 1000);
     return () => clearInterval(t);
   }, [cooldown]);
+
+  /* The public demo: one click, no account. */
+  const startDemo = async () => {
+    setStartingDemo(true);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ""}/auth/demo`, { method: "POST" });
+      if (!res.ok) throw new Error(await readError(res));
+      saveDemoToken(((await res.json()) as { token: string }).token);
+      router.push("/");
+      router.refresh();
+    } catch (e) {
+      // A TypeError is fetch() without an answer.
+      toast.error(e instanceof Error && !(e instanceof TypeError) ? e.message : "Could not reach the server. Please try again.");
+      setStartingDemo(false);
+    }
+  };
 
   /* STEP 1 — verify password, then have the API email a code. */
   const onSubmit = async (values: LoginValues) => {
@@ -149,6 +185,7 @@ export default function LoginPage() {
       }
 
       // Code accepted: this same session now works on the API, so keep it.
+      endDemo();
       const { error } = await createClient().auth.setSession({ access_token, refresh_token });
       if (error) { backToLogin(error.message); return; }
 
@@ -192,12 +229,23 @@ export default function LoginPage() {
         <div className="mx-auto flex w-full max-w-[488px] flex-1 flex-col justify-center px-6 py-12">
           {step === "credentials" ? (
             <>
-              <h1 className="text-[34px] font-semibold leading-tight">Admin login</h1>
-              <p className="mt-2 text-muted-foreground">
-                Enter your password, then the 6-digit code we email you.
-              </p>
+              <h1 className="text-[34px] font-semibold leading-tight">See it with a sample shop</h1>
+              <Suspense fallback={<DemoIntro />}><DemoNote /></Suspense>
+              <Button type="button" onClick={startDemo} disabled={startingDemo} className="mt-6 h-14 w-full text-lg">
+                {startingDemo && <Loader2 className="animate-spin" />}
+                {startingDemo ? "Opening the demo…" : "Try the live demo"}
+              </Button>
+              <p className="mt-3 text-center font-medium">No sign-up needed</p>
+              <p className="text-center text-[15px] text-muted-foreground">Portfolio demo · fictional shop and data</p>
+
+              <div className="my-8 flex items-center gap-4 text-[15px] text-muted-foreground">
+                <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
+              </div>
+
+              <h2 className="text-lg font-semibold">Admin login</h2>
+              <p className="text-[15px] text-muted-foreground">Email and password, then a 6-digit code by email.</p>
               <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="mt-8 space-y-5">
+                <form onSubmit={form.handleSubmit(onSubmit)} className="mt-4 space-y-4">
                   <FormField
                     control={form.control}
                     name="email"
@@ -205,7 +253,7 @@ export default function LoginPage() {
                       <FormItem>
                         <FormLabel>Email</FormLabel>
                         <FormControl>
-                          <Input className="h-12" placeholder="admin@example.com" type="email" autoComplete="username" {...field} />
+                          <Input className="h-11" placeholder="admin@example.com" type="email" autoComplete="username" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -218,13 +266,13 @@ export default function LoginPage() {
                       <FormItem>
                         <FormLabel>Password</FormLabel>
                         <FormControl>
-                          <Input className="h-12" placeholder="••••••••" type="password" autoComplete="current-password" {...field} />
+                          <Input className="h-11" placeholder="••••••••" type="password" autoComplete="current-password" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <Button type="submit" className="h-12 w-full text-base" disabled={isLoading}>
+                  <Button type="submit" variant="outline" className="h-11 w-full text-base" disabled={isLoading || startingDemo}>
                     {isLoading && <Loader2 className="animate-spin" />}
                     Email me a login code
                   </Button>

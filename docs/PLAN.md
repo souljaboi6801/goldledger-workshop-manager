@@ -112,7 +112,7 @@ Done when: I sign off.
 - [x] Design direction proposed in Figma — I approve
 - [x] Design system and shared components
 - [x] App shell, login + 2FA, dashboard
-- [ ] Login page redesign with the two-entry layout (see Phase 9, Demo access): the demo
+- [x] Login page redesign with the two-entry layout (see Phase 9, Demo access): the demo
       button is the clear main action; the admin login is visible but secondary.
 - [x] Orders (all 7 tabs), edit orders, due, expense, reports
 - [x] Masters and bill/print views
@@ -129,7 +129,7 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
           One click creates a demo session and opens the dashboard.
         - Secondary: a smaller "Admin login (email + 2FA)" section below an "or"
           divider. Admin keeps full server-side 2FA.
-      • Demo session: a dedicated demo user/role; 2FA skipped ONLY for it; session
+      • Demo session: a pass from our API (decision 37); 2FA skipped ONLY for it; session
         expires after a few hours; rate limits and the daily AI cap (v2.1) are applied
         per demo session.
       • Abuse limits: new demo sessions are also limited per IP address, so clicking the
@@ -143,12 +143,12 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       • v2.1: friendly message when the daily AI limit is reached: "Today's AI demo limit is
         reached — watch the 2-minute video instead" with the video link.
       • Works on mobile.
-- [ ] Label under the demo button: "Portfolio demo · fictional shop and data"
+- [x] Label under the demo button: "Portfolio demo · fictional shop and data"
 - [ ] "About this project" page in the app (linked from the login page and the demo
       banner), in first person: what the app does, that v1 was built for a real
       workshop, why v2 was rebuilt, that the demo uses a fictional shop and
       generated data, links to the video, GitHub and decisions log
-- [ ] Rate limiting on the auth endpoints (request-otp, verify-otp) and on demo session
+- [x] Rate limiting on the auth endpoints (request-otp, verify-otp) and on demo session
       creation
 - [ ] Protected job endpoints: /jobs/reset-demo, and /jobs/morning-run (v2.1). /health stays
       public for the uptime monitor and shows only ok/not ok

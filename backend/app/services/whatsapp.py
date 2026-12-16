@@ -19,7 +19,8 @@ from app.config import get_settings
 logger = logging.getLogger(__name__)
 
 # skipped: the customer has no phone. blocked: the number is not allowed. none: nothing to send.
-WhatsAppResult = Literal["sent", "failed", "skipped", "blocked", "none"]
+# demo: a demo visitor, who never sends anything.
+WhatsAppResult = Literal["sent", "failed", "skipped", "blocked", "none", "demo"]
 
 SANDBOX_SENDER = "14155238886"
 TIMEOUT_SECONDS = 10

@@ -342,3 +342,26 @@ decision changes, add a new entry that says which one it replaces.
 - **Options considered:** keep checking the rows in gold-due-dev; reset the database before testing.
 - **Why:** one bill saved by hand, before the form was fixed, made the test fail for days.
 - **Trade-offs:** a wrong weight that someone saves in the demo database is no longer noticed.
+
+## 37. Demo visitors get a pass from our API, not a shared login
+- **Date:** 2026-12-16
+- **Decision:** "Try the live demo" returns a random pass that works for 3 hours. Only its hash is
+  stored, in `demo_sessions`. It works only while the database is gold-due-dev, and
+  `DEMO_ENABLED=false` switches it off. A demo visitor can never send a message.
+- **Options considered:** one demo user in Supabase that the server signs in (the first plan).
+- **Why:** with a shared Supabase user, each visitor holds a real login for it, so one visitor
+  could change its password or sign everybody else out. A pass can do nothing outside our API, and
+  there is no demo password to keep.
+- **Trade-offs:** the API now accepts two kinds of token. Visitors share the same demo data, so they
+  can see each other's changes until the nightly reset.
+
+## 38. Attempts are counted in Postgres
+- **Date:** 2026-12-16
+- **Decision:** New demo visits (10 an hour per address, 500 a day in total), changes in one visit
+  (200 an hour), login codes (6 per 15 minutes) and code checks (15 per 15 minutes) are counted in
+  `rate_limits`. Addresses are stored only as a keyed hash, for about two days.
+- **Options considered:** counting in memory; a Redis service.
+- **Why:** several server instances run at once and do not share memory, and Postgres is already
+  there.
+- **Trade-offs:** one more small write for each counted request. People behind one shared address
+  also share its limit.

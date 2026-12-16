@@ -17,7 +17,7 @@ from app.security import CurrentUser
 from app.services.otp import verify_otp
 from tests.conftest import EMAIL
 
-OPEN_ENDPOINTS = {"/health"}
+OPEN_ENDPOINTS = {"/health", "/auth/demo"}
 PASSWORD_STEP_ENDPOINTS = {"/auth/request-otp", "/auth/verify-otp"}
 
 
