@@ -244,6 +244,74 @@ body {
   to   { opacity: 1; }
 }
 
+/* ─── Lists of orders: a table on a computer, small cards where space is tight ─── */
+@layer components {
+  .rows-table th {
+    padding: 0.625rem 0.75rem;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--muted);
+    color: var(--accent-foreground);
+  }
+  .rows-table td {
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .rows-table .num {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .rows-table tbody tr:hover { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+  .rows-table tbody tr[data-selected="true"] { background: var(--muted); }
+
+  .rows-table thead { position: sticky; top: 0; z-index: 1; }
+  .rows-table tbody tr:last-child > td { border-bottom: 0; }
+  /* As tall as the window allows below the page title, the tabs and the list heading */
+  .rows-scroll { max-height: max(20rem, calc(100dvh - 18rem)); scrollbar-width: thin; }
+
+  .rows-table .after-num { padding-left: 2rem; }
+  .rows-table .keep { width: 2.5rem; }
+  .rows-table.compact :is(th, td) { padding-inline: 0.5rem; }
+  .rows-table.compact .act { padding: 0; }
+  .rows-table:not([data-cards="true"]) .cards-only { display: none; }
+
+  .rows-table[data-cards="true"] {
+    &, thead, tbody, tr { display: block; }
+    th { display: none; }
+    th.keep {
+      display: flex;
+      width: auto;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 15px;
+    }
+    tbody tr {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+      gap: 0.75rem 1rem;
+      padding: 1rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      &:last-child { border-bottom: 0; }
+    }
+    td { display: block; min-width: 0; padding: 0; border: 0; }
+    td.num { text-align: left; }
+    /* The tick box sits beside the card, not in it */
+    tr:has(> .pick) { position: relative; padding-left: 3rem; }
+    td.pick { position: absolute; left: 0.75rem; top: 1rem; }
+    td:empty { display: none; }
+    td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted-foreground);
+    }
+  }
+}
+
 /* ─── Utility classes ────────────────────────────────── */
 .animate-in,
 .anim-fade {
@@ -303,6 +371,14 @@ body {
   #print-area, #print-area *,
   #bill-content, #bill-content *,
   #print-bill, #print-bill * { visibility: visible !important; }
+
+  /* Take the rest of the screen out of the layout too. If it is only hidden, a long form or
+     list still takes up room and prints as blank pages after the bill. */
+  main :not(
+    :is(#print-area, #bill-content, #print-bill),
+    :is(#print-area, #bill-content, #print-bill) *,
+    :has(#print-area, #bill-content, #print-bill)
+  ) { display: none !important; }
 
   /* Bring the print target into view and fill the page */
   #print-area, #bill-content, #print-bill {

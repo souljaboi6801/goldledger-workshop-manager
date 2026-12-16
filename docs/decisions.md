@@ -298,3 +298,21 @@ decision changes, add a new entry that says which one it replaces.
   numbers in one style.
 - **Trade-offs:** screens not redesigned yet only take the new colours, so until the end of Phase 8
   they still show dues in red.
+
+## 32. Tables turn into cards when space is tight
+- **Date:** 2026-12-16
+- **Decision:** Every order list is one table. Related facts share a cell (bill and token, customer
+  and area, date and time). When the list's own space is too narrow, each row becomes a card.
+  While printing, the rest of the screen is taken out of the layout, not only hidden.
+- **Options considered:** keep up to 17 columns and scroll sideways; build a separate phone list.
+- **Why:** 17 columns are too wide for a laptop at a readable size. One table means one
+  place to change. A hidden long form printed blank pages after the bill.
+- **Trade-offs:** rows are a little taller than before.
+
+## 33. Long lists scroll inside their own panel
+- **Date:** 2026-12-16
+- **Decision:** A list is never taller than the window. It scrolls in its own box with the headings
+  in view. The Edit Orders form is split into named parts, with Save always in reach.
+- **Options considered:** pages of 20 rows; letting the whole page grow.
+- **Why:** with many orders the page became very long, and search or Print was far away.
+- **Trade-offs:** on a phone there are two things to scroll, the list and the page.

@@ -7,11 +7,14 @@ import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Loader2, RotateCcw, ArrowUp, MessageSquare } from "lucide-react";
+import { Loader2, RotateCcw, MessageSquare } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { DecimalInput } from "@/components/ui/decimal-input";
-import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
+import { Form, FormField } from "@/components/ui/form";
 import { WhatsAppPreviewDialog } from "@/components/whatsapp-preview-dialog";
+import { Cell, Field, ListState, Notice, PanelHeading, RowsTable, dueTone, fieldClass, readOnlyClass } from "@/components/screen-parts";
+import { cn } from "@/lib/utils";
 import { useDueFormStore } from "@/lib/stores/due-form-store";
 import { apiFetch, readError } from "@/lib/api";
 import { savedText, sendAlert, type WhatsAppResult } from "@/lib/whatsapp-result";
@@ -34,74 +37,27 @@ function alertedRecently(date?: string | null): boolean {
 interface DuePayment { id: string; paidAt: string; previousDue: number; amountPaid: number; balanceDue: number; notes: string | null; }
 type CustDueOrder = BillOrder & { id: string; orderBalance: number };
 
-const lbl: React.CSSProperties = {
-  display: "block", fontSize: "12px", fontWeight: 500,
-  color: "var(--ord-label)", marginBottom: "4px",
-};
-const inp: React.CSSProperties = {
-  height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px solid var(--ord-border)", background: "var(--ord-input-bg)",
-  padding: "0 12px", fontSize: "13px", color: "var(--ord-text)", outline: "none",
-};
-const inpRo: React.CSSProperties = {
-  height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px dashed var(--ord-ro-border)", background: "var(--ord-ro-bg)",
-  padding: "0 12px", fontSize: "13px", color: "var(--ord-ro-text)", cursor: "default", outline: "none",
-};
-
-const TH: React.CSSProperties = {
-  padding: "0 12px", height: "34px", textAlign: "left",
-  color: "var(--ord-thead-text)", fontSize: "11px", fontWeight: 700,
-  letterSpacing: "0.06em", textTransform: "uppercase",
-  whiteSpace: "nowrap", borderBottom: "1px solid var(--ord-thead-border)",
-};
-
-function inputFocus(e: React.FocusEvent<HTMLInputElement>) {
-  e.currentTarget.style.borderColor = "var(--c-primary)";
-  e.currentTarget.style.boxShadow = "0 0 0 3px rgba(45,106,159,0.12)";
-}
-function inputBlur(e: React.FocusEvent<HTMLInputElement>) {
-  e.currentTarget.style.borderColor = "var(--ord-border)";
-  e.currentTarget.style.boxShadow = "none";
-}
-
-/* ─── Due field: white input box, colored number text + direction badge ─── */
-function DueBox({ value, selected = true }: { value: number; selected?: boolean }) {
-  const { grams, side, color } = describeDue(value);
-  const textColor = selected ? color : "#94a3b8";
-  const badgeBg = { customer: "#991b1b", shop: "#1e40af", clear: "#16a34a" }[side];
-  const badge = { customer: "⚠ Customer owes shop", shop: "↩ Shop owes customer", clear: "✓ Cleared" }[side];
+/* A due is always shown with who owes, never the grams alone. */
+function DueBox({ label, value }: { label: string; value: number | null }) {
+  const { grams, side } = describeDue(value ?? 0);
   return (
-    <div>
-      <div style={{
-        background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "6px",
-        padding: "10px 14px", fontSize: "15px", fontWeight: 700, width: "100%",
-        color: textColor,
-      }}>
-        {grams}
-      </div>
-      <span style={{
-        display: "inline-block", marginTop: "6px", background: badgeBg, color: "#ffffff",
-        borderRadius: "4px", padding: "2px 8px", fontSize: "11px", fontWeight: 600,
-      }}>
-        {badge}
-      </span>
+    <div className={cn("rounded-md px-4 py-3", value === null ? "bg-muted" : { customer: "bg-gold-soft", shop: "bg-sapphire-soft", clear: "bg-muted" }[side])}>
+      <p className="text-sm font-medium text-muted-foreground">{label}</p>
+      {value === null ? (
+        <p className="text-[28px] font-semibold leading-tight text-muted-foreground">—</p>
+      ) : (
+        <div className={dueTone(value)}>
+          <p className="text-[28px] font-semibold leading-tight tabular-nums">{grams} g</p>
+          <p className="text-sm font-medium">{{ customer: "Customer owes shop", shop: "Shop owes customer", clear: "Cleared" }[side]}</p>
+        </div>
+      )}
     </div>
   );
 }
 
-/* ─── FIX 3: colored pill for payment-history cells ────────────────── */
-function HistPill({ value, paid = false, returned = false }: { value: number; paid?: boolean; returned?: boolean }) {
-  const { grams, label, color } = describeDue(value);
-  const bg = paid ? "#16a34a" : color;
-  return (
-    <span style={{
-      color: "#ffffff", background: bg, borderRadius: "4px",
-      padding: "2px 8px", fontWeight: 700, whiteSpace: "nowrap",
-    }}>
-      {paid ? `${grams}${returned ? " returned" : ""}` : `${grams} ${label}`}
-    </span>
-  );
+function DueCell({ label, value }: { label: string; value: number }) {
+  const { grams, label: who } = describeDue(value);
+  return <Cell label={label} num className={cn("font-semibold", dueTone(value))} sub={who}>{grams}</Cell>;
 }
 
 const schema = z.object({
@@ -287,302 +243,166 @@ export function DueTab() {
   });
 
   return (
-    <div className="anim-fade" style={{
-      padding: "20px", background: "var(--ord-bg)", minHeight: "100%",
-      display: "flex", flexDirection: "column", gap: "16px",
-    }}>
-
-      {/* ── FIX 12: Outstanding banner — customers owe shop (full width) ── */}
-      <div className="anim-slide-left" style={{
-        background: "#dc2626", borderRadius: "10px", padding: "20px 24px",
-        position: "relative", opacity: oweTotal > 0 ? 1 : 0.6,
-      }}>
-        <ArrowUp size={24} style={{ position: "absolute", top: "16px", right: "20px", color: "#ffffff" }} />
-        <p style={{
-          color: "rgba(255,255,255,0.75)", fontSize: "11px", fontWeight: 700,
-          letterSpacing: "0.1em", margin: 0,
-        }}>CUSTOMERS OWE SHOP</p>
-        <p style={{ color: "#ffffff", fontSize: "32px", fontWeight: 800, lineHeight: 1.1, margin: "8px 0 4px 0" }}>
-          {oweTotal.toFixed(3)}
+    <section aria-label="Due">
+      <div className="mb-8">
+        <p className="text-[17px] font-medium text-muted-foreground">
+          Customers owe shop{oweTotal > 0 ? `, across ${oweCustomers.length} customer${oweCustomers.length !== 1 ? "s" : ""}` : ": all clear"}
         </p>
-        <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "12px", margin: 0 }}>
-          {oweTotal > 0 ? `across ${oweCustomers.length} customer${oweCustomers.length !== 1 ? "s" : ""}` : "All clear"}
-        </p>
+        <p className={cn("text-[52px] font-semibold leading-[1.1] tabular-nums", dueTone(oweTotal))}>{oweTotal.toFixed(3)} g</p>
       </div>
 
-      {/* Two-column: form + history */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-
+      <div className="grid items-start gap-x-10 gap-y-12 xl:grid-cols-2">
         {/* ── Payment Form ── */}
-        <div className="anim-slide-left card-hover" style={{
-          background: "var(--ord-card)", borderRadius: "10px",
-          border: "1px solid var(--ord-border)",
-          overflow: "hidden",
-        }}>
-          <div style={{
-            background: "var(--ord-formhead-bg)", borderBottom: "1px solid var(--ord-border)",
-            padding: "14px 20px",
-          }}>
-            <span style={{
-              color: "var(--c-primary)", fontSize: "12px", fontWeight: 700,
-              letterSpacing: "0.08em",
-            }}>RECORD PAYMENT</span>
-          </div>
-          <div style={{ padding: "20px" }}>
-            {shopOwes && (
-              <div style={{
-                background: "#eff6ff", borderLeft: "4px solid #2563aa", color: "#1e40af",
-                padding: "10px 14px", borderRadius: "6px", fontSize: "12px", marginBottom: "14px",
-                lineHeight: 1.5,
-              }}>
-                ℹ Shop owes this customer {describeDue(selectedBill?.remaining ?? currentDue).grams}g{selectedBill ? ` on Bill ${selectedBill.billNo}` : ""}. Use this form to record gold returned to them.
-              </div>
-            )}
-            <Form {...form}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+        <div className="min-w-0">
+          <PanelHeading title="Record payment" />
+          {shopOwes && (
+            <Notice tone="sapphire" className="mb-4">
+              The shop owes this customer {describeDue(selectedBill?.remaining ?? currentDue).grams} g{selectedBill ? ` on Bill ${selectedBill.billNo}` : ""}. Use this form to record gold returned to them.
+            </Notice>
+          )}
+          <Form {...form}>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4">
+              <FormField control={form.control} name="customerId" render={({ field }) => (
+                <Field label="Name *" group className="col-span-2">
+                  <Combobox
+                    options={dueCustomers.map(c => ({
+                      value: c.id,
+                      label: `${c.name}${c.city ? ` — ${c.city}` : ""}`,
+                      rightLabel: {
+                        customer: `↑ ${describeDue(c.totalDue).grams}g owed to shop`,
+                        shop: `↓ ${describeDue(c.totalDue).grams}g due from shop`,
+                        clear: "0.000g in total, open bills",
+                      }[describeDue(c.totalDue).side],
+                      rightColor: {
+                        customer: "var(--gold)", shop: "var(--sapphire)", clear: undefined,
+                      }[describeDue(c.totalDue).side],
+                    }))}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    placeholder="Select customer with due..."
+                    searchPlaceholder="Search customer..."
+                    emptyMessage="No customers with due balance"
+                  />
+                </Field>
+              )} />
+              <Field label="Contact No">
+                <input readOnly className={readOnlyClass} value={selectedCustomer?.phone ?? ""} />
+              </Field>
+              <Field label="Area">
+                <input readOnly className={readOnlyClass} value={selectedCustomer?.city ?? ""} />
+              </Field>
 
-                <FormField control={form.control} name="customerId" render={({ field }) => (
-                  <FormItem>
-                    <label style={lbl}>Name *</label>
-                    <FormControl>
-                      <Combobox
-                        options={dueCustomers.map(c => ({
-                          value: c.id,
-                          label: `${c.name}${c.city ? ` — ${c.city}` : ""}`,
-                          rightLabel: {
-                            customer: `↑ ${describeDue(c.totalDue).grams}g owed to shop`,
-                            shop: `↓ ${describeDue(c.totalDue).grams}g due from shop`,
-                            clear: "0.000g in total, open bills",
-                          }[describeDue(c.totalDue).side],
-                          rightColor: describeDue(c.totalDue).color,
-                        }))}
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        placeholder="Select customer with due..."
-                        searchPlaceholder="Search customer..."
-                        emptyMessage="No customers with due balance"
-                      />
-                    </FormControl>
-                  </FormItem>
-                )} />
+              {/* Before and after this payment, side by side */}
+              <DueBox label="Current due (all bills)" value={customerId ? currentDue : null} />
+              <DueBox label="Balance due (all bills)" value={customerId && !check.problem ? check.newDue : null} />
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                  <div><label style={lbl}>Contact No</label>
-                    <input readOnly style={inpRo} value={selectedCustomer?.phone ?? ""} /></div>
-                  <div><label style={lbl}>Area</label>
-                    <input readOnly style={inpRo} value={selectedCustomer?.city ?? ""} /></div>
-                </div>
+              {customerId && currentDue > 0 && (
+                <Button type="button" variant="outline" className="col-span-2" onClick={openPreview} disabled={alertMutation.isPending || previewLoading}>
+                  {alertMutation.isPending || previewLoading ? <Loader2 className="animate-spin" /> : <MessageSquare />}
+                  Send WhatsApp Alert
+                </Button>
+              )}
 
-                <div>
-                  <label style={lbl}>Current Due (all bills)</label>
-                  <DueBox value={currentDue} selected={!!customerId} />
-                  {customerId && currentDue > 0 && (
-                    <button
-                      type="button"
-                      onClick={openPreview}
-                      disabled={alertMutation.isPending || previewLoading}
-                      className="btn-lift"
-                      style={{
-                        marginTop: "8px", width: "100%", height: "34px",
-                        display: "flex", alignItems: "center", justifyContent: "center", gap: "6px",
-                        background: "var(--ord-card)", color: "var(--c-primary)",
-                        border: "1px solid var(--c-primary)", borderRadius: "6px",
-                        fontSize: "13px", fontWeight: 600,
-                        cursor: alertMutation.isPending || previewLoading ? "not-allowed" : "pointer",
-                      }}
+              {/* The payment must go to one bill (no general payment) */}
+              {customerId && (
+                <Field label="Apply payment to order *" className="col-span-2"
+                  error={orderError && "Please select which order this payment applies to"}>
+                  {outstandingOrders.length === 0 ? (
+                    <span className="block text-[15px]">No outstanding orders to apply this payment to.</span>
+                  ) : (
+                    <select
+                      required
+                      value={applyToOrderId}
+                      onChange={(e) => { setApplyToOrderId(e.target.value); setOrderError(false); }}
+                      className={cn(fieldClass, "cursor-pointer py-0")}
                     >
-                      {alertMutation.isPending || previewLoading
-                        ? <Loader2 size={14} className="animate-spin" />
-                        : <MessageSquare size={14} />}
-                      Send WhatsApp Alert
-                    </button>
+                      <option value="">— Select an order —</option>
+                      {outstandingOrders.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          Token #{o.tokenNo} — Bill {o.billNo} ({describeDue(o.remaining).label} {describeDue(o.remaining).grams}g)
+                        </option>
+                      ))}
+                    </select>
                   )}
-                </div>
+                </Field>
+              )}
 
-                <FormField control={form.control} name="amountPaid" render={({ field }) => (
-                  <FormItem>
-                    <label style={lbl}>{shopOwes ? "Gold Returned to Customer (g) *" : "Update Due (Amount Paying) *"}</label>
-                    <FormControl>
-                      <DecimalInput style={inp} placeholder="Enter amount" decimals={3}
-                        onFocus={inputFocus} onBlur={inputBlur}
-                        value={field.value}
-                        onChange={(n) => field.onChange(n)} />
-                    </FormControl>
-                    {check.problem && (
-                      <p role="alert" style={{ color: "#dc2626", fontSize: "12px", fontWeight: 600, margin: "4px 0 0" }}>
-                        {check.problem}
-                      </p>
-                    )}
-                    {check.warning && (
-                      <p style={{ color: "#b45309", fontSize: "12px", margin: "4px 0 0" }}>⚠ {check.warning}</p>
-                    )}
-                  </FormItem>
-                )} />
+              <FormField control={form.control} name="amountPaid" render={({ field }) => (
+                <Field
+                  label={shopOwes ? "Gold Returned to Customer (g) *" : "Update Due (Amount Paying) *"}
+                  className="col-span-2"
+                  error={check.problem}
+                  hint={check.warning && <span className="font-medium text-gold">{check.warning}</span>}
+                >
+                  <DecimalInput className={cn(fieldClass, check.problem && "border-destructive")} placeholder="Enter amount" decimals={3}
+                    value={field.value} onChange={(n) => field.onChange(n)} />
+                </Field>
+              )} />
+              <FormField control={form.control} name="notes" render={({ field }) => (
+                <Field label="Notes" className="col-span-2">
+                  <input className={fieldClass} placeholder="Optional note..." {...field} />
+                </Field>
+              )} />
+            </div>
 
-                {/* BUG 1: apply payment to a specific order — now REQUIRED (no general payment) */}
-                {customerId && (
-                  <div>
-                    <label style={lbl}>Apply payment to order *</label>
-                    {outstandingOrders.length === 0 ? (
-                      <p style={{ fontSize: "12px", color: "#94a3b8", margin: "2px 0 0" }}>
-                        No outstanding orders to apply this payment to.
-                      </p>
-                    ) : (
-                      <select
-                        required
-                        value={applyToOrderId}
-                        onChange={(e) => { setApplyToOrderId(e.target.value); setOrderError(false); }}
-                        style={{ ...inp, cursor: "pointer", appearance: "auto", transition: "none" }}
-                      >
-                        <option value="">— Select an order —</option>
-                        {outstandingOrders.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            Token #{o.tokenNo} — Bill {o.billNo} ({describeDue(o.remaining).label} {describeDue(o.remaining).grams}g)
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    {orderError && (
-                      <p style={{ color: "#dc2626", fontSize: "12px", margin: "4px 0 0" }}>
-                        Please select which order this payment applies to
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                <div>
-                  <label style={lbl}>Balance Due (all bills)</label>
-                  {check.problem
-                    ? <p style={{ fontSize: "12px", color: "#94a3b8", margin: "2px 0 0" }}>—</p>
-                    : <DueBox value={check.newDue} selected={!!customerId} />}
-                </div>
-
-                <FormField control={form.control} name="notes" render={({ field }) => (
-                  <FormItem>
-                    <label style={lbl}>Notes</label>
-                    <FormControl>
-                      <input style={inp} placeholder="Optional note..."
-                        {...field} onFocus={inputFocus} onBlur={inputBlur} />
-                    </FormControl>
-                  </FormItem>
-                )} />
-
-                <div style={{ display: "flex", gap: "8px", paddingTop: "12px", borderTop: "1px solid var(--ord-border)" }}>
-                  <button
-                    disabled={!canSubmit || paymentMutation.isPending}
-                    onClick={form.handleSubmit(v => {
-                      if (!applyToOrderId) { setOrderError(true); return; }
-                      paymentMutation.mutate(v);
-                    })}
-                    className="btn-lift"
-                    style={{
-                      flex: 1,
-                      background: !canSubmit ? "#94a3b8" : "var(--c-primary)",
-                      color: "white", border: "none", height: "36px",
-                      borderRadius: "6px", fontSize: "13px", fontWeight: 600,
-                      cursor: !canSubmit ? "not-allowed" : "pointer",
-                      display: "flex", alignItems: "center", justifyContent: "center", gap: "6px",
-                    }}
-                    onMouseOver={(e) => { if (canSubmit) e.currentTarget.style.background = "var(--c-primary-dark)"; }}
-                    onMouseOut={(e) => { if (canSubmit) e.currentTarget.style.background = "var(--c-primary)"; }}
-                  >
-                    {paymentMutation.isPending && <Loader2 size={14} className="animate-spin" />}
-                    UPDATE
-                  </button>
-                  <button
-                    onClick={() => { form.reset({ customerId: "", amountPaid: 0, notes: "" }); setApplyToOrderId(""); setOrderError(false); }}
-                    className="btn-lift"
-                    style={{
-                      background: "var(--ord-card)", color: "var(--ord-text-secondary)",
-                      border: "1px solid var(--ord-border)", height: "36px",
-                      padding: "0 14px", borderRadius: "6px",
-                      fontSize: "13px", cursor: "pointer",
-                      display: "flex", alignItems: "center", gap: "6px",
-                    }}
-                    onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
-                    onMouseOut={(e) => (e.currentTarget.style.background = "var(--ord-card)")}
-                  >
-                    <RotateCcw size={13} /> CLEAR
-                  </button>
-                </div>
-                {customerId && blocked && !check.problem && (
-                  <p style={{ fontSize: "12px", color: "#94a3b8", margin: 0 }}>{blocked}</p>
-                )}
-              </div>
-            </Form>
-          </div>
+            <div className="mt-6 flex gap-3">
+              <Button
+                type="button" className="flex-1"
+                disabled={!canSubmit || paymentMutation.isPending}
+                onClick={form.handleSubmit(v => {
+                  if (!applyToOrderId) { setOrderError(true); return; }
+                  paymentMutation.mutate(v);
+                })}
+              >
+                {paymentMutation.isPending && <Loader2 className="animate-spin" />} Update
+              </Button>
+              <Button
+                type="button" variant="outline"
+                onClick={() => { form.reset({ customerId: "", amountPaid: 0, notes: "" }); setApplyToOrderId(""); setOrderError(false); }}
+              >
+                <RotateCcw /> Clear
+              </Button>
+            </div>
+            {customerId && blocked && !check.problem && (
+              <p className="mt-2 text-sm text-muted-foreground">{blocked}</p>
+            )}
+          </Form>
         </div>
 
         {/* ── Payment History ── */}
-        <div className="anim-slide-right card-hover" style={{
-          background: "var(--ord-card)", borderRadius: "10px",
-          border: "1px solid var(--ord-border)",
-          overflow: "hidden", display: "flex", flexDirection: "column",
-        }}>
-          <div style={{
-            background: "var(--ord-card)", borderBottom: "1px solid var(--ord-border)",
-            padding: "14px 16px", display: "flex",
-            justifyContent: "space-between", alignItems: "center",
-          }}>
-            <span style={{
-              color: "var(--c-primary)", fontSize: "12px", fontWeight: 700,
-              letterSpacing: "0.08em",
-            }}>
-              PAYMENT HISTORY {selectedCustomer ? `— ${selectedCustomer.name} (total of all bills)` : ""}
-            </span>
-          </div>
-          <div style={{ flex: 1, overflowY: "auto" }}>
-            {!customerId ? (
-              <div style={{
-                display: "flex", flexDirection: "column",
-                alignItems: "center", justifyContent: "center",
-                height: "160px", color: "#94a3b8", gap: "6px",
-              }}>
-                <p style={{ fontSize: "13px", margin: 0 }}>Select a customer</p>
-              </div>
-            ) : histLoading ? (
-              <div style={{ padding: "12px" }}>
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="shimmer-bar" style={{
-                    height: "38px", borderRadius: "4px", marginBottom: "4px",
-                  }} />
-                ))}
-              </div>
-            ) : paymentHistory.length === 0 ? (
-              <div style={{
-                display: "flex", alignItems: "center", justifyContent: "center",
-                height: "160px", color: "#94a3b8", fontSize: "13px",
-              }}>
-                No payment history
-              </div>
-            ) : (
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
-                <thead>
-                  <tr style={{ background: "var(--ord-thead-bg)" }}>
-                    {["Date", "Prev. Due", "Paid", "Balance", "Notes"].map(h => (
-                      <th key={h} style={TH}>{h}</th>
-                    ))}
+        <div className="min-w-0">
+          <PanelHeading title="Payment history" />
+          {selectedCustomer && (
+            <p className="-mt-3 mb-4 text-[15px] text-muted-foreground">{selectedCustomer.name}, total of all bills</p>
+          )}
+          <ListState
+            loading={!!customerId && histLoading}
+            empty={!customerId || paymentHistory.length === 0}
+            title={customerId ? "No payment history" : "Select a customer"}
+          >
+            <RowsTable>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th className="num">Prev. Due</th>
+                  <th className="num">Paid</th>
+                  <th className="num">Balance</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paymentHistory.map((p) => (
+                  <tr key={p.id}>
+                    <Cell label="Date" className="whitespace-nowrap tabular-nums" sub={format(new Date(p.paidAt), "HH:mm")}>{format(new Date(p.paidAt), "dd/MM/yy")}</Cell>
+                    <DueCell label="Prev. Due" value={p.previousDue} />
+                    <Cell label="Paid" num className="font-semibold" sub={p.balanceDue > p.previousDue ? "returned" : undefined}>{describeDue(p.amountPaid).grams}</Cell>
+                    <DueCell label="Balance" value={p.balanceDue} />
+                    <Cell label="Notes" className="text-muted-foreground">{p.notes ?? "—"}</Cell>
                   </tr>
-                </thead>
-                <tbody>
-                  {paymentHistory.map((p, i) => (
-                    <tr key={p.id} style={{
-                      background: i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)",
-                      borderBottom: "1px solid var(--ord-divider)",
-                    }}>
-                      <td style={{ padding: "0 12px", height: "38px", whiteSpace: "nowrap", color: "var(--ord-text-secondary)" }}>
-                        {format(new Date(p.paidAt), "dd/MM/yy HH:mm")}
-                      </td>
-                      <td style={{ padding: "0 12px" }}><HistPill value={p.previousDue} /></td>
-                      <td style={{ padding: "0 12px" }}><HistPill value={p.amountPaid} paid returned={p.balanceDue > p.previousDue} /></td>
-                      <td style={{ padding: "0 12px" }}><HistPill value={p.balanceDue} /></td>
-                      <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{p.notes ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+                ))}
+              </tbody>
+            </RowsTable>
+          </ListState>
         </div>
       </div>
 
@@ -595,6 +415,6 @@ export function DueTab() {
         sending={alertMutation.isPending}
         onSend={(customMessage) => alertMutation.mutate(customMessage)}
       />
-    </div>
+    </section>
   );
 }

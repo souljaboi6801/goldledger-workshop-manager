@@ -2,25 +2,30 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Search, Save, Loader2, Plus, X, PencilLine, Trash2 } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Save, Loader2, Plus, X, PencilLine, RotateCcw, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { DecimalInput } from "@/components/ui/decimal-input";
+import {
+  Cell, DueKey, Fact, Field, ListState, PanelHeading, RowsTable, SearchBox, StageTabs, dueTone, fieldClass, readOnlyClass,
+} from "@/components/screen-parts";
+import { cn } from "@/lib/utils";
 import { formatMeasuredWeight } from "@/lib/weightCalc";
 import { apiFetch, readError } from "@/lib/api";
 import { savedText, type WhatsAppResult } from "@/lib/whatsapp-result";
 
 type Stage = "receiving" | "pending" | "processing" | "completed" | "delivery";
 const STAGES: { key: Stage; status: string; label: string; title: string }[] = [
-  { key: "receiving", status: "receiving", label: "Receiving", title: "EDIT RECEIVING ORDER" },
-  { key: "pending", status: "pending", label: "Pending", title: "EDIT PENDING ORDER" },
-  { key: "processing", status: "processing", label: "Processing", title: "EDIT PROCESSING ORDER" },
-  { key: "completed", status: "completed", label: "Completed", title: "EDIT COMPLETED ORDER" },
-  { key: "delivery", status: "delivered", label: "Delivery", title: "EDIT DELIVERY ORDER" },
+  { key: "receiving", status: "receiving", label: "Receiving", title: "Edit receiving order" },
+  { key: "pending", status: "pending", label: "Pending", title: "Edit pending order" },
+  { key: "processing", status: "processing", label: "Processing", title: "Edit processing order" },
+  { key: "completed", status: "completed", label: "Completed", title: "Edit completed order" },
+  { key: "delivery", status: "delivered", label: "Delivery", title: "Edit delivery order" },
 ];
 
 interface EditOrder {
@@ -39,15 +44,17 @@ interface EditOrder {
 interface Employee { id: string; name: string; role: string; }
 interface GoldModel { id: string; name: string; }
 
-/* ── shared styles (reused from Receiving tab) ── */
-const lbl: React.CSSProperties = { display: "block", fontSize: "12px", fontWeight: 500, color: "var(--ord-label)", marginBottom: "4px" };
-const inp: React.CSSProperties = { height: "36px", width: "100%", borderRadius: "6px", border: "1px solid var(--ord-border)", background: "var(--ord-input-bg)", padding: "0 12px", fontSize: "13px", color: "var(--ord-text)", outline: "none" };
-const inpRo: React.CSSProperties = { height: "36px", width: "100%", borderRadius: "6px", border: "1px dashed var(--ord-ro-border)", background: "var(--ord-ro-bg)", padding: "0 12px", fontSize: "13px", color: "var(--ord-ro-text)", cursor: "default", outline: "none" };
-const TH: React.CSSProperties = { padding: "0 10px", height: "34px", textAlign: "left", color: "#475569", fontSize: "11px", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", whiteSpace: "nowrap", background: "#f1f5f9", borderBottom: "1px solid var(--ord-thead-border)" };
-const TD: React.CSSProperties = { padding: "0 10px", height: "40px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap", fontSize: "12px" };
+const numberClass = cn(fieldClass, "tabular-nums");
+const selectClass = cn(fieldClass, "cursor-pointer");
 
-function Ro({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div><label style={lbl}>{label}</label><input readOnly style={inpRo} value={value == null ? "" : String(value)} /></div>;
+/** One named part of the form, two fields to a row. */
+function FormPart({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="mt-7 min-w-0">
+      <legend className="mb-3 text-[17px] font-semibold">{title}</legend>
+      <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
 }
 
 /* ════════════════════ one stage's edit panel ════════════════════ */
@@ -128,7 +135,6 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
 
   /* Total Weight & Balance are editable inputs (pre-filled with the computed values
      on load; admin can override). Recompute helper for the small "↺" reset link. */
-  const totalWeight = Number(f.totalWeight ?? 0);
   const balance = Number(f.balance ?? 0);
   const recomputeTotals = () => {
     const t = Number(f.finishedWeight ?? 0) + Number(f.wastage ?? 0);
@@ -138,6 +144,7 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
   const showEmployee = stage.key !== "receiving";
   const showConfirm = stage.key === "processing" || stage.key === "completed" || stage.key === "delivery";
   const showCompletion = stage.key === "completed" || stage.key === "delivery";
+  const showRemarks = !showCompletion;
   const isCompleted = stage.key === "completed" || stage.key === "delivery";
   const isLockedDue = selected ? ["completed", "delivered"].includes(selected.status) : false;
 
@@ -263,301 +270,290 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
 
   const filtered = orders.filter((o) => o.customer.name.toLowerCase().includes(search.trim().toLowerCase()));
 
-  /* ── right-table columns per stage ── */
-  const headerCols: string[] = stage.key === "receiving"
-    ? ["Bill No", "Token", "Date", "Time", "Customer", "Area", "Model", "Weight", "Fineness"]
-    : stage.key === "pending"
-    ? ["Bill No", "Token", "Date", "Time", "Customer", "Mobile", "Area", "Model", "Weight", "Final WG", "Employee"]
-    : stage.key === "processing"
-    ? ["Bill No", "Token", "Date", "Time", "Customer", "Mobile", "Area", "Model", "Weight", "Final Wt", "Employee", "Confirm"]
-    : stage.key === "completed"
-    ? ["Bill No", "Token", "Date", "Customer", "Model", "Finished Wt", "Wastage", "Balance"]
-    : ["Bill No", "Token", "Date", "Customer", "Model", "Expected", "Gold Returned"];
+  const balanceTone = balance > 0.0005 ? "text-gold" : balance < -0.0005 ? "text-sapphire" : "text-foreground";
+  const balLabel = balance > 0.0005 ? `Customer owes ${balance.toFixed(3)} g` : balance < -0.0005 ? `Shop owes ${Math.abs(balance).toFixed(3)} g` : "Perfect balance";
 
-  const billCell = (o: EditOrder): React.ReactNode => (
-    <span>
-      {o.billNo}
-      {o.phoneOrder && (
-        <span style={{ marginLeft: "5px", background: "#f1f5f9", color: "#475569", fontSize: "9px", fontWeight: 700, padding: "1px 5px", borderRadius: "10px" }}>Phone</span>
-      )}
-    </span>
-  );
-  const rowCells = (o: EditOrder): React.ReactNode[] => {
-    const date = format(new Date(o.recDate), "dd/MM/yy");
-    const time = format(new Date(o.recDate), "HH:mm");
-    const bal = o.orderBalance ?? 0;
-    const bill = billCell(o);
-    if (stage.key === "receiving")
-      return [bill, o.tokenNo, date, time, o.customer.name, o.customer.city ?? "—", o.model?.name ?? "—", o.phoneOrder ? "—" : formatMeasuredWeight(o.weight), o.fineness.toFixed(3)];
-    if (stage.key === "pending")
-      return [bill, o.tokenNo, date, time, o.customer.name, o.customer.phone ?? "—", o.customer.city ?? "—", o.model?.name ?? "—", formatMeasuredWeight(o.weight), o.finalWeight.toFixed(3), o.employee?.name ?? "—"];
-    if (stage.key === "processing")
-      return [bill, o.tokenNo, date, time, o.customer.name, o.customer.phone ?? "—", o.customer.city ?? "—", o.model?.name ?? "—", formatMeasuredWeight(o.weight), o.finalWeight.toFixed(3), o.employee?.name ?? "—", o.processingConfirmed ? "✓" : "—"];
-    if (stage.key === "completed")
-      return [bill, o.tokenNo, date, o.customer.name, o.model?.name ?? "—", o.finishedWeight?.toFixed(3) ?? "—", o.wastage.toFixed(3), `${bal.toFixed(3)}`];
-    return [bill, o.tokenNo, date, o.customer.name, o.model?.name ?? "—", o.expectedDelivery ? format(new Date(o.expectedDelivery), "dd/MM/yy") : "—", o.goldReturnedImmediately ? "✓ Returned" : bal < 0 ? "Pending" : "—"];
+  const formRef = useRef<HTMLElement>(null);
+  const pick = (id: string) => {
+    setSelectedId(id);
+    // Small screens show the form under the list, so bring it into view
+    if (!window.matchMedia("(min-width: 80rem)").matches) {
+      setTimeout(() => formRef.current?.scrollIntoView({ block: "start" }), 50);
+    }
   };
 
-  const balColor = balance > 0.0005 ? "#dc2626" : balance < -0.0005 ? "#2563aa" : "#16a34a";
-  const balLabel = balance > 0.0005 ? `Customer owes ${balance.toFixed(3)}g` : balance < -0.0005 ? `Shop owes ${Math.abs(balance).toFixed(3)}g` : "Perfect balance";
+  const number = (key: string, label: string) => (
+    <Field label={label}>
+      <DecimalInput className={numberClass} placeholder="0.000" decimals={3} value={Number(f[key] ?? 0)} onChange={(n) => set(key, n)} />
+    </Field>
+  );
+  const tick = (key: string, label: string) => (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-input px-3 text-[15px] font-medium">
+      <Checkbox checked={!!f[key]} onCheckedChange={(c) => set(key, !!c)} />
+      {label}
+    </label>
+  );
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "45% 55%", gap: "20px", height: "calc(100vh - 230px)" }}>
-      {/* ═══ LEFT: FORM ═══ */}
-      <div className="card-hover" style={{ background: "var(--ord-card)", borderRadius: "10px", border: "1px solid #e2e8f0", overflow: "hidden", display: "flex", flexDirection: "column" }}>
-        <div style={{ background: "var(--ord-formhead-bg)", borderBottom: "1px solid #e2e8f0", padding: "14px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
-          <span style={{ color: "var(--c-primary)", fontSize: "13px", fontWeight: 700, letterSpacing: "0.08em" }}>{stage.title}</span>
-          {selected && (
-            <div style={{ display: "flex", gap: "8px" }}>
-              <span style={{ background: "#c8960c", color: "white", padding: "4px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: 700 }}>TOKEN: {String(selected.tokenNo).padStart(3, "0")}</span>
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                  <span style={{ color: "#94a3b8", fontSize: "11px", fontWeight: 700 }}>BILL:</span>
-                  <input
-                    value={String(f.billNo ?? "")}
-                    onChange={(e) => set("billNo", e.target.value)}
-                    onBlur={(e) => checkBillNo(e.target.value)}
-                    style={{
-                      background: "#1e3a5f", color: "white", border: `1px solid ${billNoError ? "#dc2626" : "var(--c-primary)"}`,
-                      borderRadius: "6px", padding: "4px 12px", fontWeight: 600, fontSize: "14px",
-                      width: "90px", minWidth: "80px", textAlign: "center", outline: "none",
-                    }}
-                  />
-                </div>
-                {billNoError && <p style={{ color: "#dc2626", fontSize: "11px", margin: "4px 0 0 0" }}>{billNoError}</p>}
-              </div>
-              {selected.phoneOrder && (
-                <span style={{ background: "#f1f5f9", color: "#475569", padding: "4px 12px", borderRadius: "6px", fontSize: "12px", fontWeight: 700 }}>Phone Order</span>
+    <div className="grid items-start gap-x-10 gap-y-10 xl:grid-cols-2">
+      {/* ═══ FORM ═══ */}
+      <section ref={formRef} aria-label={stage.title} className="order-2 min-w-0 xl:order-1">
+        <PanelHeading title={stage.title} />
+        {!selected ? (
+          <div className="flex flex-col items-center rounded-md bg-muted px-4 py-12 text-center">
+            <PencilLine aria-hidden className="mb-3 h-8 w-8 text-muted-foreground" strokeWidth={1.5} />
+            <p className="text-[17px] font-medium">Select an order from the list to edit</p>
+          </div>
+        ) : (
+          <>
+            {/* Who and when: shown, never edited here */}
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-md bg-muted px-4 py-4 sm:grid-cols-3">
+              <Fact label="Name">{selected.customer.name}</Fact>
+              <Fact label="Contact No">{selected.contactNo}</Fact>
+              <Fact label="Area">{selected.customer.city}</Fact>
+              <Fact label="Customer ID">{selected.customer.customerCode}</Fact>
+              <Fact label="Token">{String(selected.tokenNo).padStart(3, "0")}{selected.phoneOrder && " (Phone order)"}</Fact>
+              <Fact label="Rec. Date">{format(new Date(selected.recDate), "dd MMM yyyy HH:mm")}</Fact>
+            </dl>
+
+            {isCompleted && (
+              <p className="mt-4 text-[15px]">
+                Changes here are saved to this order, but will <strong>not</strong> automatically update the customer&apos;s live
+                due balance. Use &apos;Add Weight&apos; or the Due tab if the customer&apos;s balance also needs to change.
+              </p>
+            )}
+
+            <FormPart title="Bill and item">
+              <Field label="Bill No" error={billNoError}>
+                <input
+                  className={cn(fieldClass, "font-semibold", billNoError && "border-destructive")}
+                  aria-invalid={!!billNoError}
+                  value={String(f.billNo ?? "")}
+                  onChange={(e) => set("billNo", e.target.value)}
+                  onBlur={(e) => checkBillNo(e.target.value)}
+                />
+              </Field>
+              <Field label="Model">
+                <select className={selectClass} value={String(f.modelId ?? "")} onChange={(e) => set("modelId", e.target.value)}>
+                  <option value="">— none —</option>
+                  {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </Field>
+              <Field label="Length">
+                <input className={fieldClass} placeholder="e.g. 12.5+12.5" value={String(f.length ?? "")} onChange={(e) => set("length", e.target.value)} />
+              </Field>
+              <Field label="Unit">
+                <select className={selectClass} value={String(f.lengthUnit ?? "INCH")} onChange={(e) => set("lengthUnit", e.target.value)}>
+                  <option value="INCH">INCH</option><option value="PIDI">PIDI</option><option value="SIZE">SIZE</option><option value="Plastic Size">Plastic Size</option><option value="Steel Size">Steel Size</option>
+                </select>
+              </Field>
+              {/* Employee: from Pending onward */}
+              {showEmployee && (
+                <Field label="Employee" className="sm:col-span-2">
+                  <select className={selectClass} value={String(f.employeeId ?? "")} onChange={(e) => set("employeeId", e.target.value)}>
+                    <option value="">— unassigned —</option>
+                    {employees.map((em) => <option key={em.id} value={em.id}>{em.name} ({em.role})</option>)}
+                  </select>
+                </Field>
               )}
-            </div>
-          )}
-        </div>
+            </FormPart>
 
-        <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px" }}>
-          {!selected ? (
-            <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: "14px", textAlign: "center" }}>
-              Select an order from the list to edit.
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              {/* Customer (read-only carry-forward) */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                <Ro label="Rec. Date" value={format(new Date(selected.recDate), "dd MMM yyyy HH:mm")} />
-                <Ro label="Contact No" value={selected.contactNo} />
-                <Ro label="Customer ID" value={selected.customer.customerCode ?? "—"} />
-                <Ro label="Name" value={selected.customer.name} />
-                <Ro label="Area" value={selected.customer.city ?? "—"} />
-                {/* Model — editable on every stage */}
-                <div><label style={lbl}>Model</label>
-                  <select style={{ ...inp, cursor: "pointer" }} value={String(f.modelId ?? "")} onChange={(e) => set("modelId", e.target.value)}>
-                    <option value="">— none —</option>
-                    {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                  </select></div>
-              </div>
+            <FormPart title="Gold received">
+              {number("fineness", "Fineness")}
+              {number("touchValue", "Touch Value")}
+              <Field label="Touch Type" className={f.touchType === "purity" ? undefined : "sm:col-span-2"}>
+                <select className={selectClass} value={String(f.touchType ?? "half")} onChange={(e) => set("touchType", e.target.value)}>
+                  <option value="half">Half Touch</option><option value="full">Full Touch</option><option value="purity">Purity</option>
+                </select>
+              </Field>
+              {f.touchType === "purity" && number("customPurity", "Custom Purity %")}
 
-              {/* Measurements — editable on every stage */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                <div><label style={lbl}>Fineness</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.fineness ?? 0)} onChange={(n) => set("fineness", n)} /></div>
-                <div><label style={lbl}>Touch Value</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.touchValue ?? 0)} onChange={(n) => set("touchValue", n)} /></div>
-                <div><label style={lbl}>Touch Type</label>
-                  <select style={{ ...inp, cursor: "pointer" }} value={String(f.touchType ?? "half")} onChange={(e) => set("touchType", e.target.value)}>
-                    <option value="half">Half Touch</option><option value="full">Full Touch</option><option value="purity">Purity</option>
-                  </select></div>
-                {f.touchType === "purity" && <div><label style={lbl}>Custom Purity %</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.customPurity ?? 0)} onChange={(n) => set("customPurity", n)} /></div>}
-                <div><label style={lbl}>Length</label><input type="text" style={inp} placeholder="e.g. 12.5+12.5" value={String(f.length ?? "")} onChange={(e) => set("length", e.target.value)} /></div>
-                <div><label style={lbl}>Unit</label>
-                  <select style={{ ...inp, cursor: "pointer" }} value={String(f.lengthUnit ?? "INCH")} onChange={(e) => set("lengthUnit", e.target.value)}>
-                    <option value="INCH">INCH</option><option value="PIDI">PIDI</option><option value="SIZE">SIZE</option><option value="Plastic Size">Plastic Size</option><option value="Steel Size">Steel Size</option>
-                  </select></div>
-              </div>
-
-              {/* Weight (Original) — editable + Add Weight link (every stage) */}
-              <div>
-                <label style={lbl}>Weight (g){stage.key === "receiving" ? "" : " (Original)"}</label>
-                <DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.weight ?? 0)} onChange={(n) => set("weight", n)} />
-                <button type="button" onClick={() => { setAddOpen((o) => !o); setAddResult(null); }}
-                  style={{ marginTop: "4px", background: "none", border: "none", color: "var(--c-primary)", fontSize: "12px", cursor: "pointer", padding: 0, textDecoration: addOpen ? "underline" : "none" }}
-                  onMouseOver={(e) => (e.currentTarget.style.textDecoration = "underline")}
-                  onMouseOut={(e) => (e.currentTarget.style.textDecoration = addOpen ? "underline" : "none")}>
-                  + Add Weight
-                </button>
-                {addResult && <p style={{ color: "#16a34a", fontSize: "11px", margin: "4px 0 0 0" }}>{addResult}</p>}
+              <div className="rounded-md bg-gold-soft p-4 sm:col-span-2">
+                <div className="flex flex-wrap items-end gap-3">
+                  <Field label={`Weight (g)${stage.key === "receiving" ? "" : " (Original)"}`} className="min-w-40 flex-1">
+                    <DecimalInput
+                      className={cn(numberClass, "h-12 bg-background text-2xl! font-semibold text-gold")}
+                      placeholder="0.000" decimals={3} value={Number(f.weight ?? 0)} onChange={(n) => set("weight", n)}
+                    />
+                  </Field>
+                  <Button type="button" variant="outline" className="h-12" aria-expanded={addOpen}
+                    onClick={() => { setAddOpen((o) => !o); setAddResult(null); }}>
+                    <Plus /> Add Weight
+                  </Button>
+                </div>
+                {addResult && <p role="status" className="mt-2 text-[15px] font-medium">{addResult}</p>}
                 {addOpen && (
-                  <div style={{ marginTop: "8px", padding: "12px", background: "var(--ord-row-hover)", border: "1px solid #bfdbfe", borderRadius: "6px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <div><label style={lbl}>Amount (g) *</label><DecimalInput style={inp} value={addAmount} onChange={setAddAmount} placeholder="0.000" decimals={3} /></div>
-                    <div><label style={lbl}>Note (optional)</label><input style={inp} value={addNote} onChange={(e) => setAddNote(e.target.value)} placeholder="Reason..." /></div>
-                    {isLockedDue && <p style={{ color: "#b45309", fontSize: "11px", margin: 0 }}>Order already completed — this will reduce the customer&apos;s due by the added amount and log a payment.</p>}
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      <button type="button" onClick={() => addWeightMutation.mutate()} disabled={addAmount <= 0 || addWeightMutation.isPending}
-                        style={{ background: "var(--c-primary)", color: "white", border: "none", height: "32px", padding: "0 14px", borderRadius: "6px", fontSize: "12px", fontWeight: 600, cursor: addAmount <= 0 ? "not-allowed" : "pointer", opacity: addAmount <= 0 ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                        {addWeightMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Add
-                      </button>
-                      <button type="button" onClick={() => { setAddOpen(false); setAddAmount(0); setAddNote(""); }}
-                        style={{ background: "white", color: "#64748b", border: "1px solid #e2e8f0", height: "32px", padding: "0 14px", borderRadius: "6px", fontSize: "12px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                        <X size={13} /> Cancel
-                      </button>
+                  <div className="mt-4 grid gap-x-4 gap-y-3 border-t border-input pt-4 sm:grid-cols-2">
+                    <Field label="Amount (g) *">
+                      <DecimalInput className={cn(numberClass, "bg-background")} value={addAmount} onChange={setAddAmount} placeholder="0.000" decimals={3} />
+                    </Field>
+                    <Field label="Note (optional)">
+                      <input className={cn(fieldClass, "bg-background")} value={addNote} onChange={(e) => setAddNote(e.target.value)} placeholder="Reason..." />
+                    </Field>
+                    {isLockedDue && (
+                      <p className="text-[15px] sm:col-span-2">
+                        Order already completed — this will reduce the customer&apos;s due by the added amount and log a payment.
+                      </p>
+                    )}
+                    <div className="flex gap-2 sm:col-span-2">
+                      <Button type="button" onClick={() => addWeightMutation.mutate()} disabled={addAmount <= 0 || addWeightMutation.isPending}>
+                        {addWeightMutation.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Add
+                      </Button>
+                      <Button type="button" variant="outline" onClick={() => { setAddOpen(false); setAddAmount(0); setAddNote(""); }}>
+                        <X /> Cancel
+                      </Button>
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* Weight Remarks — editable on every tab, persists to the bill */}
-              <div>
-                <label style={lbl}>Weight Remarks</label>
-                <input style={inp} value={String(f.weightRemarks ?? "")} onChange={(e) => set("weightRemarks", e.target.value)} placeholder="Notes about the gold/weight..." />
-              </div>
+              <Field label="Weight Remarks" className="sm:col-span-2">
+                <input className={fieldClass} value={String(f.weightRemarks ?? "")} onChange={(e) => set("weightRemarks", e.target.value)} placeholder="Notes about the gold/weight..." />
+              </Field>
+            </FormPart>
 
-              {/* Employee — editable from Pending onward */}
-              {showEmployee && (
-                <div><label style={lbl}>Employee</label>
-                  <select style={{ ...inp, cursor: "pointer" }} value={String(f.employeeId ?? "")} onChange={(e) => set("employeeId", e.target.value)}>
-                    <option value="">— unassigned —</option>
-                    {employees.map((em) => <option key={em.id} value={em.id}>{em.name} ({em.role})</option>)}
-                  </select></div>
-              )}
-
-              {/* Confirm status — editable from Processing onward */}
-              {showConfirm && (
-                <label style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: "6px", cursor: "pointer" }}>
-                  <input type="checkbox" checked={!!f.processingConfirmed} onChange={(e) => set("processingConfirmed", e.target.checked)} />
-                  <span style={{ fontSize: "13px", color: "#c2410c", fontWeight: 500 }}>Processing confirmed (ready for Completed)</span>
-                </label>
-              )}
-
-              {/* General Remarks — editable on Receiving / Pending / Processing only */}
-              {(stage.key === "receiving" || stage.key === "pending" || stage.key === "processing") && (
-                <div>
-                  <label style={lbl}>Remarks</label>
-                  <textarea value={String(f.remarks ?? "")} onChange={(e) => set("remarks", e.target.value)} rows={2}
-                    placeholder="Notes..."
-                    style={{ width: "100%", minHeight: "56px", borderRadius: "6px", border: "1px solid var(--ord-border)", background: "var(--ord-input-bg)", padding: "8px 12px", fontSize: "13px", color: "var(--ord-text)", outline: "none", resize: "vertical", fontFamily: "inherit" }} />
+            {/* Completion: Completed and Delivery */}
+            {showCompletion && (
+              <FormPart title="Finished work">
+                {number("finalWeight", "Final Weight (Recv)")}
+                {number("finishedWeight", "Finished Weight *")}
+                {number("wastage", "Wastage *")}
+                {number("totalWeight", "Total Weight")}
+                <div className={cn("rounded-md p-4 sm:col-span-2", balance > 0.0005 ? "bg-gold-soft" : balance < -0.0005 ? "bg-sapphire-soft" : "bg-muted")}>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label="Balance" className="min-w-40 flex-1">
+                      <DecimalInput
+                        className={cn(numberClass, "h-12 bg-background text-2xl! font-semibold", balanceTone)}
+                        placeholder="0.000" decimals={3} value={balance} onChange={(n) => set("balance", n)}
+                      />
+                    </Field>
+                    <Button type="button" variant="outline" className="h-12" onClick={recomputeTotals}><RotateCcw /> Recompute</Button>
+                  </div>
+                  <p className={cn("mt-2 text-[15px] font-medium", balanceTone)}>{balLabel}</p>
                 </div>
-              )}
-
-              {/* Completion — editable from Completed onward (incl. Delivery) */}
-              {showCompletion && (
-                <>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                    <div><label style={lbl}>Final Weight (Recv)</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.finalWeight ?? selected.finalWeight)} onChange={(n) => set("finalWeight", n)} /></div>
-                    <div><label style={lbl}>Finished Weight *</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.finishedWeight ?? 0)} onChange={(n) => set("finishedWeight", n)} /></div>
-                    <div><label style={lbl}>Wastage *</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={Number(f.wastage ?? 0)} onChange={(n) => set("wastage", n)} /></div>
-                    <div><label style={lbl}>Total Weight</label><DecimalInput style={inp} placeholder="0.000" decimals={3} value={totalWeight} onChange={(n) => set("totalWeight", n)} /></div>
-                  </div>
-                  <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <label style={lbl}>Balance</label>
-                      <button type="button" onClick={recomputeTotals}
-                        style={{ background: "none", border: "none", color: "var(--c-primary)", fontSize: "11px", cursor: "pointer", padding: 0 }}>↺ recompute</button>
-                    </div>
-                    <DecimalInput placeholder="0.000" decimals={3} style={{ ...inp, border: `1px solid ${balance > 0 ? "#fecaca" : balance < 0 ? "#bfdbfe" : "#bbf7d0"}`, background: balance > 0 ? "#fef2f2" : balance < 0 ? "#eff6ff" : "#f0fdf4", fontWeight: 700, color: balColor }} value={balance} onChange={(n) => set("balance", n)} />
-                    <p style={{ fontSize: "11px", margin: "4px 0 0 0", color: balColor }}>{balLabel}</p>
-                  </div>
-                  <label style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: "6px", cursor: "pointer" }}>
-                    <input type="checkbox" checked={!!f.isRework} onChange={(e) => set("isRework", e.target.checked)} />
-                    <span style={{ fontSize: "13px", color: "#c2410c", fontWeight: 500 }}>Rework — send back to Pending</span>
-                  </label>
-                </>
-              )}
-
-              {/* Delivery: expected date + gold returned + status */}
-              {stage.key === "delivery" && (
-                <>
-                  <div><label style={lbl}>Expected Delivery</label>
-                    <input type="date" style={inp} value={String(f.expectedDelivery ?? "")} onChange={(e) => set("expectedDelivery", e.target.value)} /></div>
-                  {balance < 0 && (
-                    <label style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 12px", background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: "6px", cursor: "pointer" }}>
-                      <input type="checkbox" checked={!!f.goldReturnedImmediately} onChange={(e) => set("goldReturnedImmediately", e.target.checked)} />
-                      <span style={{ fontSize: "13px", color: "#1e40af" }}>Gold returned to customer at delivery</span>
-                    </label>
-                  )}
-                  <Ro label="Delivery Status" value="Delivered" />
-                </>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Footer: Save + warning */}
-        {selected && (
-          <div style={{ borderTop: "1px solid #e2e8f0", padding: "12px 20px", flexShrink: 0 }}>
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button type="button" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !!billNoError}
-                style={{ background: "var(--c-primary)", color: "white", border: "none", height: "38px", padding: "0 20px", borderRadius: "6px", fontSize: "13px", fontWeight: 600, cursor: billNoError ? "not-allowed" : "pointer", opacity: billNoError ? 0.6 : 1, display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                {saveMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} SAVE CHANGES
-              </button>
-              <button type="button" onClick={() => setDeleteOpen(true)}
-                style={{ background: "white", color: "#dc2626", border: "1px solid #dc2626", height: "38px", padding: "0 16px", borderRadius: "6px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                <Trash2 size={14} /> Delete Order
-              </button>
-            </div>
-            {isCompleted && (
-              <p style={{ color: "#b45309", fontSize: "11px", margin: "8px 0 0 0" }}>
-                ⚠ Changes here are saved to this order, but will NOT automatically update the customer&apos;s live due balance. Use &apos;+ Add Weight&apos; or the Due tab if the customer&apos;s balance also needs to change.
-              </p>
+              </FormPart>
             )}
-          </div>
-        )}
-      </div>
 
-      {/* ═══ RIGHT: TABLE ═══ */}
-      <div className="card-hover" style={{ background: "var(--ord-card)", borderRadius: "10px", border: "1px solid #e2e8f0", overflow: "hidden", display: "flex", flexDirection: "column" }}>
-        <div style={{ borderBottom: "1px solid #e2e8f0", padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexShrink: 0 }}>
-          <span style={{ color: "#1e3a5f", fontSize: "12px", fontWeight: 700, letterSpacing: "0.1em" }}>
-            {stage.label.toUpperCase()} ORDERS
-            <span style={{ marginLeft: "8px", background: "var(--c-primary-light)", color: "var(--c-primary)", fontSize: "11px", fontWeight: 700, padding: "1px 8px", borderRadius: "10px" }}>{filtered.length}</span>
-          </span>
-          <div style={{ position: "relative", width: "200px" }}>
-            <Search size={14} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "#94a3b8" }} />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search customer..."
-              style={{ width: "100%", height: "32px", border: "1px solid var(--ord-border)", borderRadius: "6px", fontSize: "12px", padding: "0 10px 0 30px", background: "var(--ord-input-bg)", color: "var(--ord-text)", outline: "none" }} />
-          </div>
-        </div>
-        <div style={{ flex: 1, overflow: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead><tr>{headerCols.map((h) => <th key={h} style={TH}>{h}</th>)}</tr></thead>
+            {(showConfirm || showRemarks) && (
+              <FormPart title={showConfirm ? "Status" : "Notes"}>
+                <div className="space-y-4 sm:col-span-2">
+                  {showConfirm && tick("processingConfirmed", "Processing confirmed (ready for Completed)")}
+                  {showCompletion && tick("isRework", "Rework: send back to Pending")}
+                  {showRemarks && (
+                    <Field label="Remarks">
+                      <textarea rows={2} className={cn(fieldClass, "h-auto min-h-20 resize-y py-2")} placeholder="Notes..."
+                        value={String(f.remarks ?? "")} onChange={(e) => set("remarks", e.target.value)} />
+                    </Field>
+                  )}
+                </div>
+              </FormPart>
+            )}
+
+            {stage.key === "delivery" && (
+              <FormPart title="Delivery">
+                <Field label="Expected Delivery">
+                  <input type="date" className={fieldClass} value={String(f.expectedDelivery ?? "")} onChange={(e) => set("expectedDelivery", e.target.value)} />
+                </Field>
+                <Field label="Delivery Status"><input readOnly className={readOnlyClass} value="Delivered" /></Field>
+                {balance < 0 && <div className="sm:col-span-2">{tick("goldReturnedImmediately", "Gold returned to customer at delivery")}</div>}
+              </FormPart>
+            )}
+
+            {/* Always in reach, however long the form is */}
+            <div className="sticky -bottom-4 z-10 sm:-bottom-6 lg:-bottom-8 mt-8 border-t bg-background py-4">
+              <div className="flex flex-wrap justify-between gap-3">
+                <Button type="button" className="min-w-44" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !!billNoError}>
+                  {saveMutation.isPending ? <Loader2 className="animate-spin" /> : <Save />} Save changes
+                </Button>
+                <Button type="button" variant="outline" className="border-destructive text-destructive hover:text-destructive" onClick={() => setDeleteOpen(true)}>
+                  <Trash2 /> Delete order
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* ═══ LIST ═══ */}
+      <section aria-label={`${stage.label} orders`} className="order-1 min-w-0 xl:sticky xl:top-0 xl:order-2">
+        <PanelHeading title={`${stage.label} orders`} count={filtered.length}>
+          <SearchBox value={search} onChange={setSearch} placeholder="Search customer..." />
+        </PanelHeading>
+        <ListState loading={isLoading} empty={filtered.length === 0} title={`No ${stage.label.toLowerCase()} orders`}>
+          <RowsTable compact cardsBelow={490} className="max-xl:max-h-[45dvh]">
+            <thead>
+              <tr>
+                <th>Bill No</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Model</th>
+                {showCompletion
+                  ? stage.key === "completed"
+                    ? <><th className="num">Finished Wt</th><th className="num">Balance</th></>
+                    : <><th>Expected</th><th>Gold Returned</th></>
+                  : <th className="num">Weight</th>}
+              </tr>
+            </thead>
             <tbody>
-              {isLoading ? (
-                <tr><td colSpan={headerCols.length} style={{ padding: "24px", textAlign: "center", color: "#94a3b8" }}>Loading…</td></tr>
-              ) : filtered.length === 0 ? (
-                <tr><td colSpan={headerCols.length} style={{ padding: "24px", textAlign: "center", color: "#94a3b8" }}>No {stage.label.toLowerCase()} orders</td></tr>
-              ) : (
-                filtered.map((o, i) => {
-                  const isSel = o.id === selectedId;
-                  return (
-                    <tr key={o.id} onClick={() => setSelectedId(o.id)}
-                      style={{ cursor: "pointer", background: isSel ? "var(--c-primary-light)" : i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)", borderBottom: "1px solid var(--ord-divider)", borderLeft: isSel ? "3px solid #1e3a5f" : "3px solid transparent" }}
-                      onMouseOver={(e) => { if (!isSel) e.currentTarget.style.background = "var(--ord-row-hover)"; }}
-                      onMouseOut={(e) => { if (!isSel) e.currentTarget.style.background = i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)"; }}>
-                      {rowCells(o).map((c, j) => (
-                        <td key={j} style={{ ...TD, ...(j === 0 ? { color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace" } : j === 1 ? { color: "#c8960c", fontWeight: 700 } : {}) }}>{c}</td>
-                      ))}
-                    </tr>
-                  );
-                })
-              )}
+              {filtered.map((o) => (
+                <tr key={o.id} onClick={() => pick(o.id)} data-selected={o.id === selectedId} className="cursor-pointer">
+                  <Cell label="Bill No" className="whitespace-nowrap" sub={<>Token {o.tokenNo}{o.phoneOrder && <span className="block">Phone order</span>}</>}>
+                    {/* A real button, so the row can be opened with the keyboard. The click reaches the row. */}
+                    <button type="button" className="rounded-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">{o.billNo}</button>
+                  </Cell>
+                  <Cell label="Customer" sub={!showCompletion && (
+                    <>{o.customer.city ?? "—"}{stage.key !== "receiving" && <span className="block tabular-nums">{o.customer.phone ?? "—"}</span>}</>
+                  )}>
+                    {o.customer.name}
+                  </Cell>
+                  <Cell label="Date" className="whitespace-nowrap tabular-nums" sub={showCompletion ? undefined : format(new Date(o.recDate), "HH:mm")}>
+                    {format(new Date(o.recDate), "dd/MM/yy")}
+                  </Cell>
+                  <Cell label="Model" sub={(stage.key === "pending" || stage.key === "processing") ? (
+                    <>{o.employee?.name ?? "No employee"}{stage.key === "processing" && <span className="block">{o.processingConfirmed ? "✓ Confirmed" : "Not confirmed"}</span>}</>
+                  ) : undefined}>
+                    {o.model?.name ?? "—"}
+                  </Cell>
+                  {!showCompletion && (
+                    <Cell label="Weight" num className="font-semibold text-gold"
+                      sub={stage.key === "receiving" ? `Fineness ${o.fineness.toFixed(3)}` : `Final ${o.finalWeight.toFixed(3)}`}>
+                      {stage.key === "receiving" && o.phoneOrder ? "—" : formatMeasuredWeight(o.weight)}
+                    </Cell>
+                  )}
+                  {stage.key === "completed" && (
+                    <>
+                      <Cell label="Finished Wt" num sub={`Wastage ${o.wastage.toFixed(3)}`}>{o.finishedWeight?.toFixed(3) ?? "—"}</Cell>
+                      <Cell label="Balance" num className={cn("font-semibold", dueTone(o.orderBalance ?? 0))}>{(o.orderBalance ?? 0).toFixed(3)}</Cell>
+                    </>
+                  )}
+                  {stage.key === "delivery" && (
+                    <>
+                      <Cell label="Expected" className="whitespace-nowrap tabular-nums">{o.expectedDelivery ? format(new Date(o.expectedDelivery), "dd/MM/yy") : "—"}</Cell>
+                      <Cell label="Gold Returned">{o.goldReturnedImmediately ? "✓ Returned" : (o.orderBalance ?? 0) < 0 ? "Pending" : "—"}</Cell>
+                    </>
+                  )}
+                </tr>
+              ))}
             </tbody>
-          </table>
-        </div>
-      </div>
+          </RowsTable>
+        </ListState>
+        {stage.key === "completed" && filtered.length > 0 && <DueKey />}
+      </section>
 
       {/* Delete confirmation */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="sm:max-w-[420px]">
+        <DialogContent className="sm:max-w-[440px]">
           <DialogHeader><DialogTitle>Delete this order?</DialogTitle></DialogHeader>
-          <p style={{ fontSize: "13px", color: "#475569", margin: 0 }}>
-            {selected && (
-              <>This will permanently delete Bill <strong>{selected.billNo}</strong>, Token <strong>{selected.tokenNo}</strong> ({selected.model?.name ?? "—"}). This cannot be undone.</>
-            )}
-          </p>
+          {selected && (
+            <p className="text-[15px]">
+              This will permanently delete Bill <strong>{selected.billNo}</strong>, Token <strong>{selected.tokenNo}</strong> ({selected.model?.name ?? "—"}). This cannot be undone.
+            </p>
+          )}
           <DialogFooter>
-            <button type="button" onClick={() => setDeleteOpen(false)}
-              style={{ background: "white", color: "#475569", border: "1px solid #e2e8f0", height: "36px", padding: "0 16px", borderRadius: "6px", fontSize: "13px", fontWeight: 500, cursor: "pointer" }}>
-              Cancel
-            </button>
-            <button type="button" onClick={() => deleteMutation.mutate()} disabled={deleteMutation.isPending}
-              style={{ background: "#dc2626", color: "white", border: "none", height: "36px", padding: "0 18px", borderRadius: "6px", fontSize: "13px", fontWeight: 600, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              {deleteMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Delete
-            </button>
+            <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>Cancel</Button>
+            <Button type="button" variant="destructive" onClick={() => deleteMutation.mutate()} disabled={deleteMutation.isPending}>
+              {deleteMutation.isPending ? <Loader2 className="animate-spin" /> : <Trash2 />} Delete
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -566,27 +562,13 @@ function EditOrderTab({ stage }: { stage: typeof STAGES[number] }) {
 }
 
 export default function EditOrdersPage() {
+  const [active, setActive] = useState<Stage>("receiving");
+  const stage = STAGES.find((s) => s.key === active)!;
   return (
-    <div className="space-y-4">
-      <div>
-        <div style={{ background: "var(--c-primary)", color: "white", borderRadius: "10px", padding: "16px 20px" }}>
-          <h2 style={{ fontSize: "18px", fontWeight: 700, margin: 0, display: "flex", alignItems: "center", gap: "8px" }}>
-            <PencilLine size={20} /> Edit Orders
-          </h2>
-          <p style={{ fontSize: "12px", opacity: 0.85, margin: "4px 0 0 0", letterSpacing: "0.04em" }}>
-            Receiving → Pending → Processing → Completed → Delivery
-          </p>
-        </div>
-      </div>
-
-      <Tabs defaultValue="receiving">
-        <TabsList className="flex flex-wrap h-auto gap-1">
-          {STAGES.map((s) => <TabsTrigger key={s.key} value={s.key}>{s.label}</TabsTrigger>)}
-        </TabsList>
-        {STAGES.map((s) => (
-          <TabsContent key={s.key} value={s.key}><EditOrderTab stage={s} /></TabsContent>
-        ))}
-      </Tabs>
+    <div>
+      <h1 className="mb-5 text-[32px] font-semibold leading-tight">Edit Orders</h1>
+      <StageTabs label="Order stages" tabs={STAGES.map((s) => ({ value: s.key, label: s.label }))} active={active} onChange={setActive} />
+      <EditOrderTab key={active} stage={stage} />
     </div>
   );
 }

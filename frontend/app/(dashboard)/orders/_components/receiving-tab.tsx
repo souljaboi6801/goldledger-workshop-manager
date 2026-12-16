@@ -7,12 +7,13 @@ import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Loader2, Plus, Save, X, RotateCcw, Printer, Search, Package, Trash2, CheckCircle, TriangleAlert, UserPlus, Pencil, Check } from "lucide-react";
+import { Loader2, Plus, Save, X, RotateCcw, Printer, Trash2, CheckCircle, TriangleAlert, UserPlus, Pencil, Check } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
 import { DecimalInput } from "@/components/ui/decimal-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
+import { Form, FormField } from "@/components/ui/form";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -29,6 +30,8 @@ import { PrintArea } from "@/components/print-area";
 import { OrderBill, type BillOrder } from "@/components/order-bill";
 import { calcWeight, formatMeasuredWeight } from "@/lib/weightCalc";
 import { apiFetch, readError } from "@/lib/api";
+import { Cell, Field, ListState, PanelHeading, RowsTable, SearchBox, StatusBadge, dueTone, fieldClass, readOnlyClass } from "@/components/screen-parts";
+import { cn } from "@/lib/utils";
 import { savedText, type WhatsAppResult } from "@/lib/whatsapp-result";
 
 /* ─── Types ─────────────────────────────────────────────────────── */
@@ -107,80 +110,6 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
-/* ─── Style helpers (LIGHT THEME) ────────────────────────────────── */
-const lbl: React.CSSProperties = {
-  display: "block", fontSize: "12px", fontWeight: 500,
-  color: "var(--ord-label)", marginBottom: "4px",
-};
-const inp: React.CSSProperties = {
-  height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px solid var(--ord-border)", background: "var(--ord-input-bg)",
-  padding: "0 12px", fontSize: "13px", color: "var(--ord-text)",
-  outline: "none", transition: "all 0.15s",
-};
-const inpRo: React.CSSProperties = {
-  height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px dashed var(--ord-ro-border)", background: "var(--ord-ro-bg)",
-  padding: "0 12px", fontSize: "13px", color: "var(--ord-ro-text)",
-  cursor: "default", outline: "none",
-};
-/* disabled field style (phone orders) */
-const inpDisabled: React.CSSProperties = {
-  height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px dashed #e2e8f0", background: "#f9fafb",
-  padding: "0 12px", fontSize: "13px", color: "#94a3b8",
-  cursor: "not-allowed", outline: "none",
-};
-
-function inputFocus(e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) {
-  e.currentTarget.style.borderColor = "var(--c-primary)";
-  e.currentTarget.style.boxShadow = "0 0 0 3px rgba(45,106,159,0.12)";
-}
-function inputBlur(e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) {
-  e.currentTarget.style.borderColor = "var(--ord-border)";
-  e.currentTarget.style.boxShadow = "none";
-}
-
-/* ─── hover handled with React state (NO direct DOM mutation) ─── */
-function HoverButton({
-  baseStyle, hoverStyle, disabled, className, children, ...rest
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  baseStyle: React.CSSProperties;
-  hoverStyle?: React.CSSProperties;
-}) {
-  const [hover, setHover] = useState(false);
-  return (
-    <button
-      {...rest}
-      type={rest.type ?? "button"}
-      className={className}
-      disabled={disabled}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={hover && !disabled && hoverStyle ? { ...baseStyle, ...hoverStyle } : baseStyle}
-    >
-      {children}
-    </button>
-  );
-}
-
-/* ─── Section header ─────────────────────────────────────────────── */
-function Section({ label, first = false }: { label: string; first?: boolean }) {
-  return (
-    <div style={{
-      marginTop: first ? 0 : "16px",
-      marginBottom: "8px",
-      borderTop: first ? "none" : "1px solid var(--ord-divider)",
-      paddingTop: first ? 0 : "14px",
-    }}>
-      <p style={{
-        fontSize: "10px", fontWeight: 700, color: "var(--ord-section)",
-        letterSpacing: "0.12em", textTransform: "uppercase", margin: 0,
-      }}>{label}</p>
-    </div>
-  );
-}
-
 /* ─── Number field ───────────────────────────────────────────────── */
 function NumField({
   form, name, label, placeholder = "0.000", decimals,
@@ -196,41 +125,17 @@ function NumField({
       control={form.control}
       name={name}
       render={({ field }) => (
-        <FormItem>
-          <label style={lbl}>{label}</label>
-          <FormControl>
-            <DecimalInput
-              style={inp}
-              placeholder={placeholder}
-              decimals={decimals}
-              value={field.value as number}
-              onFocus={inputFocus}
-              onBlur={inputBlur}
-              onChange={(n) => field.onChange(n)}
-            />
-          </FormControl>
-        </FormItem>
+        <Field label={label}>
+          <DecimalInput
+            className={fieldClass}
+            placeholder={placeholder}
+            decimals={decimals}
+            value={field.value as number}
+            onChange={(n) => field.onChange(n)}
+          />
+        </Field>
       )}
     />
-  );
-}
-
-/* ── Mini status badge in table ── */
-function StatusPill({ status }: { status: string }) {
-  const map: Record<string, { bg: string; color: string; label: string }> = {
-    receiving:  { bg: "#dbeafe", color: "#1e40af", label: "Re" },
-    pending:    { bg: "#fef3c7", color: "#92400e", label: "Pe" },
-    processing: { bg: "#ede9fe", color: "#5b21b6", label: "Pr" },
-    completed:  { bg: "#dcfce7", color: "#14532d", label: "Cm" },
-    delivered:  { bg: "#f1f5f9", color: "var(--ord-text-secondary)", label: "Dl" },
-    rework:     { bg: "#fee2e2", color: "#991b1b", label: "Rw" },
-  };
-  const s = map[status] ?? map.pending;
-  return (
-    <span className="badge-pop" style={{
-      background: s.bg, color: s.color, fontSize: "10px", fontWeight: 700,
-      padding: "2px 7px", borderRadius: "20px", display: "inline-block",
-    }}>{s.label}</span>
   );
 }
 
@@ -247,91 +152,57 @@ function touchSummary(order: Order): string {
   return "—";
 }
 
-/* ─── a receiving-table row that manages its own hover via state ─── */
 function ReceivingRow({
-  order, index, isSelected, baseBg, count, isGroup, isFirstOfToken, canDelete, onSelect, onDelete,
+  order, isSelected, count, isFirstOfToken, canDelete, onSelect, onDelete,
 }: {
   order: Order;
-  index: number;
   isSelected: boolean;
-  baseBg: string;
   count: number;
-  isGroup: boolean;
   isFirstOfToken: boolean;
   canDelete: boolean;
   onSelect: () => void;
   onDelete: () => void;
 }) {
-  const [hover, setHover] = useState(false);
-  const background = isSelected ? "var(--ord-row-sel)" : hover ? "var(--ord-row-hover)" : baseBg;
   return (
-    <tr
-      onClick={onSelect}
-      className="anim-row"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        ["--row-index" as string]: index,
-        background,
-        borderBottom: "1px solid var(--ord-divider)",
-        cursor: "pointer",
-        borderLeft: isSelected ? "3px solid #c8960c" : "3px solid transparent",
-        transition: "background-color 0.12s ease, border-left-width 0.1s ease",
-      } as React.CSSProperties}
-    >
-      <td style={{ padding: "0 12px", height: "42px", color: "var(--c-primary)", fontWeight: 700, fontFamily: "ui-monospace, monospace", whiteSpace: "nowrap" }}>
-        {order.billNo}
-      </td>
-      <td style={{ padding: "0 12px", color: "#B8860B", fontWeight: 700, whiteSpace: "nowrap" }}>
-        {isFirstOfToken ? (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            {order.tokenNo}
-            {isGroup && (
-              <span style={{
-                background: "#dbeafe", color: "#1e40af", fontSize: "9px",
-                fontWeight: 700, padding: "1px 6px", borderRadius: "10px",
-              }}>
-                {count} items
-              </span>
-            )}
-          </span>
-        ) : (
-          <span style={{ color: "#cbd5e1" }}>↳ {order.tokenNo}</span>
-        )}
-      </td>
-      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
+    <tr onClick={onSelect} data-selected={isSelected} className="cursor-pointer">
+      <Cell
+        label="Bill No"
+        className="whitespace-nowrap"
+        sub={
+          <>
+            {isFirstOfToken ? "Token " : "↳ Token "}{order.tokenNo}
+            {isFirstOfToken && count > 1 && <span className="block font-semibold text-foreground">{count} items</span>}
+          </>
+        }
+      >
+        {/* A real button, so the row can be opened with the keyboard. The click reaches the row. */}
+        <button type="button" title="Edit this order" className="rounded-sm font-semibold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+          {order.billNo}
+        </button>
+      </Cell>
+      <Cell label="Customer" className="font-medium" sub={order.customer.city ?? "—"}>{order.customer.name}</Cell>
+      <Cell label="Date" className="whitespace-nowrap tabular-nums" sub={format(new Date(order.recDate), "HH:mm")}>
         {format(new Date(order.recDate), "dd/MM/yy")}
-      </td>
-      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
-        {format(new Date(order.recDate), "HH:mm")}
-      </td>
-      <td style={{ padding: "0 12px", color: "var(--ord-text)", fontWeight: 500 }}>{order.customer.name}</td>
-      <td style={{ padding: "0 12px", color: "var(--ord-text-muted)" }}>{order.customer.city ?? "—"}</td>
-      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.model?.name ?? "—"}</td>
-      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{formatMeasuredWeight(order.weight)}</td>
-      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)" }}>{order.fineness.toFixed(3)}</td>
-      <td style={{ padding: "0 12px", color: "var(--ord-text-secondary)", whiteSpace: "nowrap" }}>
-        {touchSummary(order)}
-      </td>
-      <td style={{ padding: "0 12px" }}>
-        <StatusPill status={order.status} />
-      </td>
-      <td style={{ padding: "0 8px", textAlign: "center" }}>
+      </Cell>
+      <Cell label="Model">
+        <span className="block">{order.model?.name ?? "—"}</span>
+        <StatusBadge status={order.status} />
+      </Cell>
+      <Cell
+        label="Weight" num className="font-semibold text-gold"
+        sub={<>{touchSummary(order)}<span className="block">Fineness {order.fineness.toFixed(3)}</span></>}
+      >
+        {formatMeasuredWeight(order.weight)}
+      </Cell>
+      <td className="act">
         {canDelete && (
-          <HoverButton
+          <Button
+            type="button" variant="ghost" size="icon" title="Delete order" aria-label={`Delete order ${order.billNo}`}
+            className="text-muted-foreground hover:text-destructive"
             onClick={(e) => { e.stopPropagation(); onDelete(); }}
-            title="Delete order"
-            baseStyle={{
-              width: "28px", height: "28px", borderRadius: "4px",
-              background: "transparent", color: "#94a3b8",
-              border: "none", cursor: "pointer",
-              display: "inline-flex", alignItems: "center", justifyContent: "center",
-              transition: "all 0.15s",
-            }}
-            hoverStyle={{ background: "#fee2e2", color: "#dc2626", transform: "scale(1.1)" }}
           >
-            <Trash2 size={14} />
-          </HoverButton>
+            <Trash2 />
+          </Button>
         )}
       </td>
     </tr>
@@ -369,7 +240,6 @@ export function ReceivingTab() {
   /* create-customer-from-phone inline prompt (Part 3) */
   const [showCreateFromPhone, setShowCreateFromPhone] = useState(false);
   /* draft-cart re-edit (Part 2) */
-  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [editingDraftItemId, setEditingDraftItemId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -924,932 +794,493 @@ export function ReceivingTab() {
   }, {});
   const seenTokens = new Set<number>();
 
-  /* hover state for the SUBMIT button (no direct DOM mutation) */
-  const [isSubmitHovered, setIsSubmitHovered] = useState(false);
+  const billBlocked = !!billNoError || billNoChecking;
+  const due = selectedCustomer ? selectedCustomer.totalDue : null;
+  const dueHint =
+    due === null ? "Select customer first"
+      : due > 0 ? "↑ Customer owes shop"
+      : due < 0 ? "↓ Shop owes customer"
+      : "✓ No due";
 
   /* ════════════════════════════════════════════════════════════════ */
   return (
-    <div style={{
-      display: "grid", gridTemplateColumns: "45% 55%", gap: "20px",
-      padding: "20px", height: "calc(100vh - 180px)", background: "var(--ord-bg)",
-    }}>
+    <div className="grid items-start gap-x-10 gap-y-12 xl:grid-cols-2">
 
-      {/* ═══ LEFT: FORM CARD ═══ */}
-      <div className="anim-slide-left card-hover" style={{
-        background: "var(--ord-card)", borderRadius: "10px",
-        border: "1px solid var(--ord-border)",
-        overflow: "hidden", display: "flex", flexDirection: "column",
-      }}>
-
-        {/* Form header */}
-        <div style={{
-          background: "var(--ord-formhead-bg)", borderBottom: "1px solid var(--ord-border)",
-          padding: "14px 20px", display: "flex",
-          justifyContent: "space-between", alignItems: "center", flexShrink: 0,
-        }}>
-          <span style={{
-            color: "var(--c-primary)", fontSize: "13px", fontWeight: 700,
-            letterSpacing: "0.08em",
-          }}>
-            {selectedOrderId ? "EDIT ORDER" : "NEW ORDER"}
-          </span>
-          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-            <span
-              key={`token-${tokenDisplay}`}
-              className="anim-pulse-once"
-              style={{
-                background: "#c8960c", color: "white",
-                padding: "4px 12px", borderRadius: "6px",
-                fontSize: "12px", fontWeight: 700, letterSpacing: "0.04em",
-                transition: "opacity 0.2s ease",
-              }}>
-              TOKEN: {tokenDisplay}
-            </span>
-            {/* Bill No: manually-editable input with duplicate validation (FIX 3 + FIX 8) */}
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <input
-                type="text"
-                value={isMounted ? billNoValue : ""}
-                onChange={(e) => form.setValue("billNo", e.target.value)}
-                placeholder="Enter bill no"
-                title="Bill number (required)"
-                style={{
-                  background: "var(--c-primary)", color: "white",
-                  border: billNoError ? "1px solid #fca5a5" : "1px solid transparent",
-                  borderRadius: "6px", padding: "4px 12px", fontSize: "12px",
-                  fontWeight: 700, width: "140px", textAlign: "center", outline: "none",
-                }}
-              />
-              {billNoChecking && <Loader2 size={13} className="animate-spin" style={{ color: "#cbd5e1" }} />}
-            </div>
-          </div>
+      {/* ═══ LEFT: FORM ═══ */}
+      <section aria-label={selectedOrderId ? "Edit order" : "New order"} className="@container min-w-0">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2 className="text-xl font-semibold">{selectedOrderId ? "Edit order" : "New order"}</h2>
+          <p className="text-[15px] tabular-nums text-muted-foreground">
+            Rec. date {isMounted && format(now, "dd MMM yyyy HH:mm:ss")}
+          </p>
         </div>
 
-        {/* FIX 8: duplicate bill warning bar */}
-        {billNoError && (
-          <div style={{
-            background: "#fef2f2", borderBottom: "1px solid #fecaca",
-            color: "#dc2626", fontSize: "11px", fontWeight: 600,
-            padding: "6px 20px", display: "flex", alignItems: "center", gap: "6px",
-            flexShrink: 0,
-          }}>
-            <TriangleAlert size={12} />
-            {billNoError}
-          </div>
-        )}
-
-        {/* Form body */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px" }}>
-          <Form {...form}>
-
-            <Section label="Customer Details" first />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label style={lbl}>Rec. Date</label>
-                <input readOnly style={{ ...inpRo, fontFamily: "ui-monospace, monospace" }}
-                  value={format(now, "dd MMM yyyy HH:mm:ss")} />
-              </div>
-
-              <div>
-                <label style={lbl}>Contact No *</label>
-                <FormField control={form.control} name="contactNo" render={({ field }) => (
-                  <FormControl>
-                    <input {...field}
-                      disabled={isCustomerLocked}
-                      onChange={(e) => { field.onChange(e.target.value); handleContactChange(e.target.value); }}
-                      onFocus={isCustomerLocked ? undefined : inputFocus}
-                      onBlur={isCustomerLocked ? undefined : inputBlur}
-                      style={isCustomerLocked ? inpDisabled : inp} placeholder="Phone number" />
-                  </FormControl>
-                )} />
-                {/* PART 3: offer to create a customer from an unrecognised phone number */}
-                {showCreateFromPhone && (contactNoValue ?? "").trim().length >= 10 && (
-                  <div
-                    onClick={() => openCreateCustomerFromPhone((contactNoValue ?? "").trim())}
-                    style={{
-                      marginTop: "6px", padding: "8px 12px", background: "var(--ord-row-hover)",
-                      border: "1px solid #bfdbfe", borderRadius: "6px", fontSize: "12px",
-                      color: "var(--c-primary)", cursor: "pointer", display: "flex",
-                      alignItems: "center", gap: "6px",
-                    }}
-                  >
-                    <UserPlus size={14} />
-                    <span>No customer found. Click to create new with phone {(contactNoValue ?? "").trim()}</span>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label style={lbl}>Customer ID</label>
+        <Form {...form}>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4 @lg:grid-cols-4">
+            {/* Bill No: typed by hand, checked for duplicates */}
+            <Field label="Bill No *">
+              <span className="relative block">
                 <input
-                  value={customerCodeInput}
-                  disabled={isCustomerLocked}
-                  onChange={(e) => setCustomerCodeInput(e.target.value)}
-                  onFocus={isCustomerLocked ? undefined : inputFocus}
-                  onBlur={isCustomerLocked ? undefined : inputBlur}
-                  placeholder="Type ID or pick name"
-                  style={{
-                    ...(isCustomerLocked ? inpDisabled : inp),
-                    fontWeight: 600, fontFamily: "ui-monospace, monospace",
-                    borderColor: customerIdError ? "#dc2626" : isCustomerLocked ? "#e2e8f0" : "var(--ord-border)",
-                  }}
+                  type="text"
+                  value={isMounted ? billNoValue : ""}
+                  onChange={(e) => form.setValue("billNo", e.target.value)}
+                  placeholder="Enter bill no"
+                  aria-invalid={!!billNoError}
+                  className={cn(fieldClass, "font-semibold placeholder:font-normal", billNoError && "border-destructive")}
                 />
-                {customerIdError && (
-                  <p style={{ color: "#dc2626", fontSize: "11px", margin: "4px 0 0 0", fontWeight: 500 }}>
-                    {customerIdError}
-                  </p>
-                )}
-              </div>
+                {billNoChecking && <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-muted-foreground" />}
+              </span>
+            </Field>
+            <Field label="Token">
+              <input readOnly className={cn(readOnlyClass, "font-semibold")} value={tokenDisplay} />
+            </Field>
+            <FormField control={form.control} name="contactNo" render={({ field }) => (
+              <Field label="Contact No *">
+                <input {...field}
+                  inputMode="tel"
+                  disabled={isCustomerLocked}
+                  onChange={(e) => { field.onChange(e.target.value); handleContactChange(e.target.value); }}
+                  className={fieldClass} placeholder="Phone number" />
+              </Field>
+            )} />
+            <Field label="Customer ID" error={customerIdError}>
+              <input
+                value={customerCodeInput}
+                disabled={isCustomerLocked}
+                onChange={(e) => setCustomerCodeInput(e.target.value)}
+                placeholder="Type ID"
+                aria-invalid={!!customerIdError}
+                className={cn(fieldClass, customerIdError && "border-destructive")}
+              />
+            </Field>
 
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label style={lbl}>Name *</label>
-                <FormField control={form.control} name="customerId" render={({ field }) => (
-                  <FormControl>
-                    <Combobox
-                      options={customersData.map((c: Customer) => ({
-                        value: c.id,
-                        label: `${c.name}${c.city ? ` — ${c.city}` : ""}`,
-                        rightLabel: c.customerCode ? `ID ${c.customerCode}` : undefined,
-                        rightColor: "#64748b",
-                      }))}
-                      value={field.value}
-                      disabled={isCustomerLocked}
-                      onValueChange={(id) => { field.onChange(id); handleCustomerSelect(id); }}
-                      placeholder="Search customer..."
-                      searchPlaceholder="Type name or area..."
-                      onCreateNew={openCreateCustomer}
-                    />
-                  </FormControl>
-                )} />
-                {isCustomerLocked && (
-                  <p style={{ color: "#94a3b8", fontSize: "11px", fontStyle: "italic", margin: "4px 0 0 0" }}>
-                    Customer locked for this bill — click CLEAR ALL to start a new customer/bill
-                  </p>
-                )}
-              </div>
-
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label style={lbl}>Area</label>
-                <input readOnly style={inpRo} value={selectedCustomer?.city ?? ""} placeholder="Auto-filled" />
-              </div>
-            </div>
-
-            <Section label="Item Details" />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label style={lbl}>Model</label>
-                <FormField control={form.control} name="modelId" render={({ field }) => (
-                  <FormControl>
-                    <Combobox
-                      options={modelsData.map((m: GoldModel) => ({ value: m.id, label: m.name }))}
-                      value={field.value ?? ""}
-                      onValueChange={field.onChange}
-                      placeholder="Select model..."
-                      searchPlaceholder="Search model..."
-                      onCreateNew={openCreateModel}
-                    />
-                  </FormControl>
-                )} />
-              </div>
-
-              {/* Phone Order checkbox directly above Fineness */}
-              <div style={{ gridColumn: "1 / -1" }}>
-                <FormField control={form.control} name="phoneOrder" render={({ field }) => (
-                  <FormItem>
-                    <div style={{
-                      display: "flex", alignItems: "center", gap: "10px",
-                      padding: "8px 12px", background: "var(--ord-bg)",
-                      borderRadius: "6px", border: "1px solid var(--ord-border)",
-                      opacity: isLockedAfterFirstItem ? 0.6 : 1,
-                      cursor: isLockedAfterFirstItem ? "not-allowed" : "default",
-                    }}>
-                      <FormControl>
-                        <Checkbox checked={field.value} onCheckedChange={field.onChange} disabled={isLockedAfterFirstItem} />
-                      </FormControl>
-                      <label style={{ ...lbl, margin: 0, cursor: isLockedAfterFirstItem ? "not-allowed" : "pointer" }}>Phone Order</label>
-                    </div>
-                    {phoneOrder && (
-                      <p style={{
-                        color: "#94a3b8", fontSize: "11px", fontStyle: "italic",
-                        margin: "4px 0 0 2px",
-                      }}>
-                        Measurements disabled for phone orders
-                      </p>
-                    )}
-                    {isLockedAfterFirstItem && (
-                      <p style={{
-                        color: "#94a3b8", fontSize: "11px", fontStyle: "italic",
-                        margin: "4px 0 0 2px",
-                      }}>
-                        Locked to match first item in this bill
-                      </p>
-                    )}
-                  </FormItem>
-                )} />
-              </div>
-
-              {/* Fineness — disabled for phone orders */}
-              <div style={{ gridColumn: "1 / -1" }}>
-                <FormField control={form.control} name="fineness" render={({ field }) => (
-                  <FormItem>
-                    <label style={lbl}>Fineness *</label>
-                    <FormControl>
-                      <DecimalInput
-                        placeholder={phoneOrder ? "Disabled for phone order" : "e.g. 92.000"}
-                        disabled={lockMeasure}
-                        decimals={3}
-                        style={lockMeasure ? inpDisabled : inp}
-                        value={field.value as number}
-                        onFocus={lockMeasure ? undefined : inputFocus}
-                        onBlur={lockMeasure ? undefined : inputBlur}
-                        onChange={measureChanged(field.onChange)}
-                      />
-                    </FormControl>
-                  </FormItem>
-                )} />
-              </div>
-
-              {/* FIX 6: unified Touch value + type dropdown */}
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label style={lbl}>Touch / Purity</label>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <div style={{ flex: 1 }}>
-                    <FormField control={form.control} name="touchValue" render={({ field }) => (
-                      <DecimalInput
-                        placeholder={phoneOrder ? "Disabled" : "Touch value"}
-                        disabled={lockMeasure}
-                        decimals={3}
-                        style={lockMeasure ? inpDisabled : inp}
-                        value={field.value as number}
-                        onFocus={lockMeasure ? undefined : inputFocus}
-                        onBlur={lockMeasure ? undefined : inputBlur}
-                        onChange={measureChanged(field.onChange)}
-                      />
-                    )} />
-                  </div>
-                  <div style={{ width: "150px", flexShrink: 0 }}>
-                    <FormField control={form.control} name="touchType" render={({ field }) => (
-                      <Select value={field.value} onValueChange={(v) => { if (v && v !== field.value) measureChanged(field.onChange)(v); }} disabled={lockMeasure}>
-                        <SelectTrigger className="h-9 text-[13px] border-[#e2e8f0] bg-white focus:ring-2 focus:ring-[#1e3a5f]/10 focus:border-[#1e3a5f]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="half">Half Touch</SelectItem>
-                          <SelectItem value="full">Full Touch</SelectItem>
-                          <SelectItem value="purity">Purity</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )} />
-                  </div>
-                </div>
-
-                {/* Custom purity input appears only for the Purity option */}
-                {touchType === "purity" && !phoneOrder && (
-                  <div className="anim-fade" style={{ marginTop: "8px" }}>
-                    <label style={lbl}>Custom Purity %</label>
-                    <FormField control={form.control} name="customPurity" render={({ field }) => (
-                      <DecimalInput
-                        placeholder="e.g. 99.700"
-                        disabled={isLockedAfterFirstItem}
-                        decimals={3}
-                        style={isLockedAfterFirstItem ? inpDisabled : inp}
-                        value={field.value as number}
-                        onFocus={isLockedAfterFirstItem ? undefined : inputFocus}
-                        onBlur={isLockedAfterFirstItem ? undefined : inputBlur}
-                        onChange={measureChanged(field.onChange)}
-                      />
-                    )} />
-                  </div>
-                )}
-              </div>
-
-              {/* Weight — editable numeric input with manual override + recalc */}
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label style={lbl}>Weight (g)</label>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <div style={{ flex: 1 }}>
-                    <DecimalInput
-                      placeholder={phoneOrder ? "Disabled for phone order" : "0.000"}
-                      disabled={lockMeasure}
-                      decimals={3}
-                      style={lockMeasure ? inpDisabled : inp}
-                      value={weight}
-                      onFocus={lockMeasure ? undefined : inputFocus}
-                      onBlur={lockMeasure ? undefined : inputBlur}
-                      onChange={handleWeightChange}
-                    />
-                  </div>
-                  <HoverButton
-                    title="Recalculate from touch values"
-                    onClick={handleWeightReset}
-                    disabled={lockMeasure}
-                    baseStyle={{
-                      width: "36px", height: "36px", flexShrink: 0, borderRadius: "6px",
-                      border: "1px solid var(--ord-border)", background: "var(--ord-card)",
-                      color: lockMeasure ? "#cbd5e1" : "var(--c-primary)",
-                      cursor: lockMeasure ? "not-allowed" : "pointer",
-                      display: "inline-flex", alignItems: "center", justifyContent: "center",
-                    }}
-                    hoverStyle={{ background: "var(--ord-row-hover)" }}
-                  >
-                    <RotateCcw size={14} />
-                  </HoverButton>
-                </div>
-                {isLockedAfterFirstItem ? (
-                  <p style={{ fontSize: "11px", color: "#94a3b8", fontStyle: "italic", margin: "4px 0 0 0" }}>
-                    Locked to match first item in this bill (same gold batch)
-                  </p>
-                ) : (
-                  <p style={{ fontSize: "11px", color: "#6b7280", margin: "4px 0 0 0" }}>
-                    {weightManuallyEdited
-                      ? "Manually edited — click ↺ to recalculate from touch values"
-                      : "Auto-calculates from touch values; you can override it"}
-                  </p>
-                )}
-              </div>
-
-              {/* Weight Remarks — stays on the bill from Receiving through Delivery */}
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label style={lbl}>Weight Remarks</label>
-                <FormField control={form.control} name="weightRemarks" render={({ field }) => (
-                  <FormControl>
-                    <input style={inp} placeholder="Notes about the gold/weight..."
-                      value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value)}
-                      onFocus={inputFocus} onBlur={inputBlur} />
-                  </FormControl>
-                )} />
-              </div>
-            </div>
-
-            <Section label="Measurements" />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-              <div>
-                <label style={lbl}>Length</label>
-                <FormField control={form.control} name="length" render={({ field }) => (
-                  <FormControl>
-                    <input type="text" style={inp} placeholder="e.g. 12.5+12.5"
-                      onFocus={inputFocus} onBlur={inputBlur}
-                      value={(field.value as string) ?? ""}
-                      onChange={(e) => field.onChange(e.target.value)} />
-                  </FormControl>
-                )} />
-              </div>
-              <div>
-                <label style={lbl}>Unit</label>
-                <FormField control={form.control} name="lengthUnit" render={({ field }) => (
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger className="h-9 text-[13px] border-[#e2e8f0] focus:ring-2 focus:ring-[#1e3a5f]/10 focus:border-[#1e3a5f]">
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="INCH">INCH</SelectItem>
-                      <SelectItem value="PIDI">PIDI</SelectItem>
-                      <SelectItem value="SIZE">SIZE</SelectItem>
-                      <SelectItem value="Plastic Size">Plastic Size</SelectItem>
-                      <SelectItem value="Steel Size">Steel Size</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )} />
-              </div>
-              <div>
-                <label style={lbl}>Clip</label>
-                <FormField control={form.control} name="clip" render={({ field }) => (
-                  <FormControl><input style={inp} {...field} onFocus={inputFocus} onBlur={inputBlur} /></FormControl>
-                )} />
-              </div>
-              <div>
-                <label style={lbl}>Seal</label>
-                <FormField control={form.control} name="seal" render={({ field }) => (
-                  <FormControl><input style={inp} placeholder="e.g. 916 TR" {...field} onFocus={inputFocus} onBlur={inputBlur} /></FormControl>
-                )} />
-              </div>
-              <NumField form={form} name="finalWeight" label="Final Weight" decimals={3} />
-
-              {/* Balance shows the selected customer's current due (read-only, in grams) */}
-              {(() => {
-                const due = selectedCustomer ? selectedCustomer.totalDue : null;
-                const dueColor =
-                  due === null ? "#94a3b8" : due > 0 ? "#dc2626" : due < 0 ? "#2563aa" : "#16a34a";
-                const dueLabel =
-                  due === null
-                    ? "Select customer first"
-                    : due > 0
-                    ? "↑ Customer owes shop"
-                    : due < 0
-                    ? "↓ Shop owes customer"
-                    : "✓ No due";
-                const dueValue = due === null ? "" : Math.abs(due).toFixed(3);
-                return (
-                  <div>
-                    <label style={lbl}>Previous Due</label>
-                    <input
-                      readOnly
-                      placeholder="0.000"
-                      value={dueValue}
-                      style={{
-                        height: "36px", width: "100%", borderRadius: "6px",
-                        border: "1px solid #e2e8f0", background: "#ffffff",
-                        padding: "0 12px", fontSize: "13px", fontWeight: 600,
-                        color: dueColor, cursor: "default", outline: "none",
-                      }}
-                    />
-                    <p style={{ fontSize: "11px", margin: "4px 0 0 0", color: dueColor, fontWeight: 500 }}>
-                      {dueLabel}
-                    </p>
-                  </div>
-                );
-              })()}
-
-              <NumField form={form} name="wastage" label="Wastage" decimals={3} />
-              <NumField form={form} name="makingCharges" label="Making Charges" placeholder="0" />
-            </div>
-
-            <Section label="Delivery" />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "12px" }}>
-              <div>
-                <label style={lbl}>Expected Delivery</label>
-                <FormField control={form.control} name="expectedDelivery" render={({ field }) => (
-                  <FormControl>
-                    <input type="date" style={inp} {...field}
-                      onFocus={inputFocus} onBlur={inputBlur} />
-                  </FormControl>
-                )} />
-                <p style={{ color: "#94a3b8", fontSize: "11px", margin: "4px 0 0 0" }}>
-                  Set per item — each item in this bill can have its own delivery date.
-                </p>
-              </div>
-              {/* General Remarks — editable on Receiving / Pending / Processing */}
-              <div>
-                <label style={lbl}>Remarks</label>
-                <FormField control={form.control} name="remarks" render={({ field }) => (
-                  <FormControl>
-                    <textarea
-                      placeholder="Notes..."
-                      value={field.value ?? ""}
-                      onChange={(e) => field.onChange(e.target.value)}
-                      onFocus={inputFocus}
-                      onBlur={inputBlur}
-                      rows={3}
-                      style={{
-                        width: "100%", minHeight: "72px", borderRadius: "6px",
-                        border: "1px solid var(--ord-border)", background: "var(--ord-input-bg)",
-                        padding: "8px 12px", fontSize: "13px", color: "var(--ord-text)",
-                        outline: "none", resize: "vertical", fontFamily: "inherit",
-                      }}
-                    />
-                  </FormControl>
-                )} />
-              </div>
-            </div>
-
-            {/* draft items list (only in new-order mode) */}
-            {!selectedOrderId && draftItems.length > 0 && (
-              <div style={{
-                background: "var(--ord-row-hover)", border: "1px solid #bfdbfe",
-                borderRadius: "8px", padding: "12px", margin: "12px 0",
-              }}>
-                <p style={{
-                  fontSize: "11px", fontWeight: 700, color: "#1e40af",
-                  letterSpacing: "0.06em", textTransform: "uppercase", margin: "0 0 8px 0",
-                }}>
-                  Items in this order ({draftItems.length})
-                </p>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
-                  <thead>
-                    <tr style={{ color: "var(--c-primary)", textAlign: "left" }}>
-                      <th style={{ padding: "4px 6px", fontWeight: 700 }}>#</th>
-                      <th style={{ padding: "4px 6px", fontWeight: 700 }}>Model</th>
-                      <th style={{ padding: "4px 6px", fontWeight: 700 }}>Weight</th>
-                      <th style={{ padding: "4px 6px", fontWeight: 700 }}>Fineness</th>
-                      <th style={{ padding: "4px 6px", fontWeight: 700 }}>Final Wt</th>
-                      <th style={{ padding: "4px 6px", fontWeight: 700, textAlign: "center" }}>Remove</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {draftItems.map((d, i) => (
-                      <tr
-                        key={d.id}
-                        onClick={() => handleEditDraftItem(d)}
-                        onMouseEnter={() => setHoveredItemId(d.id)}
-                        onMouseLeave={() => setHoveredItemId(null)}
-                        title="Click to edit this item"
-                        style={{
-                          borderTop: "1px solid #dbeafe", color: "#334155", cursor: "pointer",
-                          background: hoveredItemId === d.id ? "#e0efff" : "transparent",
-                        }}
-                      >
-                        <td style={{ padding: "4px 6px" }}>{i + 1}</td>
-                        <td style={{ padding: "4px 6px" }}>
-                          {d.modelName}{d.phoneOrder ? " (Phone)" : ""}
-                          {hoveredItemId === d.id && (
-                            <Pencil size={12} style={{ color: "#94a3b8", marginLeft: "6px", verticalAlign: "middle" }} />
-                          )}
-                        </td>
-                        <td style={{ padding: "4px 6px" }}>{formatMeasuredWeight(d.weight)}</td>
-                        <td style={{ padding: "4px 6px" }}>{d.fineness.toFixed(3)}</td>
-                        <td style={{ padding: "4px 6px" }}>{d.finalWeight.toFixed(3)}</td>
-                        <td style={{ padding: "4px 6px", textAlign: "center" }}>
-                          <HoverButton
-                            onClick={(e) => { e.stopPropagation(); handleRemoveDraft(d.id); }}
-                            title="Remove item"
-                            baseStyle={{
-                              width: "24px", height: "24px", borderRadius: "4px",
-                              background: "transparent", color: "#94a3b8", border: "none",
-                              cursor: "pointer", display: "inline-flex",
-                              alignItems: "center", justifyContent: "center",
-                            }}
-                            hoverStyle={{ background: "#fee2e2", color: "#dc2626" }}
-                          >
-                            <X size={14} />
-                          </HoverButton>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {billNoError && (
+              <p role="alert" className="col-span-full -mt-2 flex items-center gap-1.5 text-sm font-medium text-destructive">
+                <TriangleAlert className="h-4 w-4 shrink-0" /> {billNoError}
+              </p>
             )}
-          </Form>
-        </div>
+            {/* Offer to create a customer from an unrecognised phone number */}
+            {showCreateFromPhone && (contactNoValue ?? "").trim().length >= 10 && (
+              <Button
+                type="button" variant="secondary"
+                className="col-span-full h-auto min-h-10 justify-start whitespace-normal text-left"
+                onClick={() => openCreateCustomerFromPhone((contactNoValue ?? "").trim())}
+              >
+                <UserPlus /> No customer found. Click to create new with phone {(contactNoValue ?? "").trim()}
+              </Button>
+            )}
 
-        {/* Form footer */}
-        <div style={{
-          background: "var(--ord-bg)", borderTop: "1px solid var(--ord-border)",
-          padding: "12px 20px", display: "flex", gap: "8px", flexShrink: 0, flexWrap: "wrap",
-        }}>
+            <FormField control={form.control} name="customerId" render={({ field }) => (
+              <Field label="Name *" group className="col-span-2">
+                <Combobox
+                  options={customersData.map((c: Customer) => ({
+                    value: c.id,
+                    label: `${c.name}${c.city ? ` — ${c.city}` : ""}`,
+                    rightLabel: c.customerCode ? `ID ${c.customerCode}` : undefined,
+                  }))}
+                  value={field.value}
+                  disabled={isCustomerLocked}
+                  onValueChange={(id) => { field.onChange(id); handleCustomerSelect(id); }}
+                  placeholder="Search customer..."
+                  searchPlaceholder="Type name or area..."
+                  onCreateNew={openCreateCustomer}
+                />
+              </Field>
+            )} />
+            <Field label="Area" className="col-span-2">
+              <input readOnly className={readOnlyClass} value={selectedCustomer?.city ?? ""} placeholder="Auto-filled" />
+            </Field>
+            {isCustomerLocked && (
+              <p className="col-span-full -mt-2 text-sm text-muted-foreground">
+                Customer locked for this bill. Click Clear all to start a new customer or bill.
+              </p>
+            )}
+
+            <FormField control={form.control} name="modelId" render={({ field }) => (
+              <Field label="Model" group className="col-span-2">
+                <Combobox
+                  options={modelsData.map((m: GoldModel) => ({ value: m.id, label: m.name }))}
+                  value={field.value ?? ""}
+                  onValueChange={field.onChange}
+                  placeholder="Select model..."
+                  searchPlaceholder="Search model..."
+                  onCreateNew={openCreateModel}
+                />
+              </Field>
+            )} />
+            {/* Phone Order stays directly above Fineness: it switches the measurements off */}
+            <FormField control={form.control} name="phoneOrder" render={({ field }) => (
+              <div className="col-span-2 flex items-end">
+                <label className={cn(
+                  "flex h-10 w-full items-center gap-3 rounded-md border border-input px-3 text-[15px] font-medium",
+                  isLockedAfterFirstItem ? "cursor-not-allowed bg-muted text-muted-foreground" : "cursor-pointer"
+                )}>
+                  <Checkbox checked={field.value} onCheckedChange={field.onChange} disabled={isLockedAfterFirstItem} />
+                  Phone Order
+                </label>
+              </div>
+            )} />
+            {(phoneOrder || isLockedAfterFirstItem) && (
+              <p className="col-span-full -mt-2 text-sm text-muted-foreground">
+                {isLockedAfterFirstItem ? "Locked to match first item in this bill" : "Measurements disabled for phone orders"}
+              </p>
+            )}
+
+            <FormField control={form.control} name="fineness" render={({ field }) => (
+              <Field label="Fineness *">
+                <DecimalInput
+                  placeholder={phoneOrder ? "Disabled" : "e.g. 92.000"}
+                  disabled={lockMeasure}
+                  decimals={3}
+                  className={fieldClass}
+                  value={field.value as number}
+                  onChange={measureChanged(field.onChange)}
+                />
+              </Field>
+            )} />
+            <FormField control={form.control} name="touchValue" render={({ field }) => (
+              <Field label="Touch / Purity">
+                <DecimalInput
+                  placeholder={phoneOrder ? "Disabled" : "Touch value"}
+                  disabled={lockMeasure}
+                  decimals={3}
+                  className={fieldClass}
+                  value={field.value as number}
+                  onChange={measureChanged(field.onChange)}
+                />
+              </Field>
+            )} />
+            <FormField control={form.control} name="touchType" render={({ field }) => (
+              <Field label="Type" group className={touchType === "purity" && !phoneOrder ? undefined : "col-span-2"}>
+                <Select value={field.value} onValueChange={(v) => { if (v && v !== field.value) measureChanged(field.onChange)(v); }} disabled={lockMeasure}>
+                  <SelectTrigger aria-label="Type" className="text-[15px] disabled:bg-muted disabled:opacity-100">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="half">Half Touch</SelectItem>
+                    <SelectItem value="full">Full Touch</SelectItem>
+                    <SelectItem value="purity">Purity</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )} />
+            {touchType === "purity" && !phoneOrder && (
+              <FormField control={form.control} name="customPurity" render={({ field }) => (
+                <Field label="Custom Purity %">
+                  <DecimalInput
+                    placeholder="e.g. 99.700"
+                    disabled={isLockedAfterFirstItem}
+                    decimals={3}
+                    className={fieldClass}
+                    value={field.value as number}
+                    onChange={measureChanged(field.onChange)}
+                  />
+                </Field>
+              )} />
+            )}
+
+            {/* Weight: calculated, but can be typed over. The figure that matters most on this form. */}
+            <div className={cn("col-span-full flex items-center gap-3 rounded-md px-4 py-3", lockMeasure ? "bg-muted" : "bg-gold-soft")}>
+              <div className="min-w-0 flex-1">
+                <label htmlFor="receiving-weight" className="block text-[17px] font-semibold">Weight (g)</label>
+                <p className="text-sm text-muted-foreground">
+                  {isLockedAfterFirstItem
+                    ? "Locked to match first item in this bill (same gold batch)"
+                    : phoneOrder
+                    ? "Disabled for phone order"
+                    : weightManuallyEdited
+                    ? "Manually edited. Press ↺ to recalculate from touch values."
+                    : "Auto-calculates from touch values. You can type over it."}
+                </p>
+              </div>
+              <DecimalInput
+                id="receiving-weight"
+                placeholder="0.000"
+                disabled={lockMeasure}
+                decimals={3}
+                className={cn(
+                  "h-14 w-36 rounded-md bg-transparent px-2 text-right text-[34px] font-semibold tabular-nums outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed @lg:w-44 @lg:text-[42px]",
+                  lockMeasure ? "text-muted-foreground" : "text-gold"
+                )}
+                value={weight}
+                onChange={handleWeightChange}
+              />
+              <Button
+                type="button" variant="ghost" size="icon" className="shrink-0"
+                title="Recalculate from touch values" aria-label="Recalculate from touch values"
+                onClick={handleWeightReset} disabled={lockMeasure}
+              >
+                <RotateCcw />
+              </Button>
+            </div>
+
+            {/* Weight Remarks — stays on the bill from Receiving through Delivery */}
+            <FormField control={form.control} name="weightRemarks" render={({ field }) => (
+              <Field label="Weight Remarks" className="col-span-full">
+                <input className={fieldClass} placeholder="Notes about the gold/weight..."
+                  value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value)} />
+              </Field>
+            )} />
+
+            <FormField control={form.control} name="length" render={({ field }) => (
+              <Field label="Length">
+                <input type="text" className={fieldClass} placeholder="e.g. 12.5+12.5"
+                  value={(field.value as string) ?? ""}
+                  onChange={(e) => field.onChange(e.target.value)} />
+              </Field>
+            )} />
+            <FormField control={form.control} name="lengthUnit" render={({ field }) => (
+              <Field label="Unit" group>
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger aria-label="Unit" className="text-[15px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="INCH">INCH</SelectItem>
+                    <SelectItem value="PIDI">PIDI</SelectItem>
+                    <SelectItem value="SIZE">SIZE</SelectItem>
+                    <SelectItem value="Plastic Size">Plastic Size</SelectItem>
+                    <SelectItem value="Steel Size">Steel Size</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )} />
+            <FormField control={form.control} name="clip" render={({ field }) => (
+              <Field label="Clip"><input className={fieldClass} {...field} /></Field>
+            )} />
+            <FormField control={form.control} name="seal" render={({ field }) => (
+              <Field label="Seal"><input className={fieldClass} placeholder="e.g. 916 TR" {...field} /></Field>
+            )} />
+
+            <NumField form={form} name="finalWeight" label="Final Weight" decimals={3} />
+            {/* The selected customer's current due (read-only, in grams) */}
+            <Field label="Previous Due">
+              <input
+                readOnly
+                placeholder="0.000"
+                value={due === null ? "" : Math.abs(due).toFixed(3)}
+                className={cn(readOnlyClass, "font-semibold placeholder:font-normal", due !== null && dueTone(due))}
+              />
+            </Field>
+            <NumField form={form} name="wastage" label="Wastage" decimals={3} />
+            <NumField form={form} name="makingCharges" label="Making Charges" placeholder="0" />
+            <p className={cn("col-span-full -mt-2 text-sm font-medium", due === null ? "text-muted-foreground" : dueTone(due))}>
+              Previous due: {dueHint}
+            </p>
+
+            <FormField control={form.control} name="expectedDelivery" render={({ field }) => (
+              <Field label="Expected Delivery" className="col-span-2"
+                hint="Set per item. Each item in this bill can have its own delivery date.">
+                <input type="date" className={fieldClass} {...field} />
+              </Field>
+            )} />
+            {/* General Remarks — editable on Receiving / Pending / Processing */}
+            <FormField control={form.control} name="remarks" render={({ field }) => (
+              <Field label="Remarks" className="col-span-2">
+                <textarea
+                  placeholder="Notes..."
+                  value={field.value ?? ""}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  rows={3}
+                  className={cn(fieldClass, "h-auto min-h-[84px] resize-y")}
+                />
+              </Field>
+            )} />
+          </div>
+
+          {/* draft items list (only in new-order mode) */}
+          {!selectedOrderId && draftItems.length > 0 && (
+            <div className="mt-5 rounded-md bg-muted px-4 py-3">
+              <p className="mb-1 font-semibold">Items in this order ({draftItems.length})</p>
+              <table className="w-full text-[15px] tabular-nums">
+                <thead>
+                  <tr className="text-left text-sm text-muted-foreground [&>th]:py-1 [&>th]:pr-3 [&>th]:font-medium">
+                    <th>#</th>
+                    <th>Model</th>
+                    <th className="text-right">Weight</th>
+                    <th className="hidden text-right @md:table-cell">Fineness</th>
+                    <th className="text-right">Final Wt</th>
+                    <th><span className="sr-only">Remove</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {draftItems.map((d, i) => (
+                    <tr
+                      key={d.id}
+                      onClick={() => handleEditDraftItem(d)}
+                      title="Click to edit this item"
+                      className="cursor-pointer border-t hover:bg-accent [&>td]:py-1 [&>td]:pr-3"
+                    >
+                      <td>{i + 1}</td>
+                      <td>
+                        <button type="button" className="inline-flex items-center gap-1.5 rounded-sm text-left font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                          {d.modelName}{d.phoneOrder ? " (Phone)" : ""}
+                          <Pencil aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
+                        </button>
+                      </td>
+                      <td className="text-right font-semibold text-gold">{formatMeasuredWeight(d.weight)}</td>
+                      <td className="hidden text-right @md:table-cell">{d.fineness.toFixed(3)}</td>
+                      <td className="text-right">{d.finalWeight.toFixed(3)}</td>
+                      <td className="text-right">
+                        <Button
+                          type="button" variant="ghost" size="icon" title="Remove item" aria-label={`Remove item ${i + 1}`}
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={(e) => { e.stopPropagation(); handleRemoveDraft(d.id); }}
+                        >
+                          <X />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Form>
+
+        {/* Form buttons */}
+        <div className="mt-6 flex flex-wrap gap-3">
           {selectedOrderId ? (
             <>
-              <HoverButton onClick={onSave} disabled={updateMutation.isPending}
-                className="btn-lift"
-                baseStyle={{
-                  background: "var(--c-primary)", color: "white", border: "none",
-                  height: "36px", padding: "0 18px", borderRadius: "6px",
-                  fontSize: "13px", fontWeight: 600, cursor: "pointer",
-                  display: "flex", alignItems: "center", gap: "6px",
-                }}
-                hoverStyle={{ background: "var(--c-primary-dark)" }}
-              >
-                {updateMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                <span>SAVE</span>
-              </HoverButton>
-              <HoverButton onClick={resetForm}
-                className="btn-lift"
-                baseStyle={{
-                  background: "var(--ord-card)", color: "var(--ord-text-secondary)",
-                  border: "1px solid var(--ord-border)", height: "36px", padding: "0 16px",
-                  borderRadius: "6px", fontSize: "13px", fontWeight: 500,
-                  cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
-                }}
-                hoverStyle={{ background: "var(--ord-row-hover)" }}
-              >
-                <X size={13} /> <span>CANCEL</span>
-              </HoverButton>
+              <Button type="button" className="flex-1" onClick={onSave} disabled={updateMutation.isPending}>
+                {updateMutation.isPending ? <Loader2 className="animate-spin" /> : <Save />} Save
+              </Button>
+              <Button type="button" variant="outline" onClick={resetForm}><X /> Cancel</Button>
             </>
           ) : (
             <>
-              {/* ADD ITEM / UPDATE ITEM (Part 2) */}
-              <HoverButton onClick={handleAddItem}
-                disabled={!!billNoError || billNoChecking}
-                className="btn-lift"
-                baseStyle={{
-                  background: editingDraftItemId ? "var(--c-primary)" : "white",
-                  color: editingDraftItemId ? "white" : "var(--c-primary)",
-                  border: "1px solid var(--c-primary)",
-                  height: "36px", padding: "0 16px", borderRadius: "6px",
-                  fontSize: "13px", fontWeight: 600,
-                  cursor: (!!billNoError || billNoChecking) ? "not-allowed" : "pointer",
-                  opacity: (!!billNoError || billNoChecking) ? 0.6 : 1,
-                  display: "flex", alignItems: "center", gap: "6px",
-                }}
-                hoverStyle={{ background: editingDraftItemId ? "var(--c-primary-dark)" : "var(--c-primary-light)" }}
-              >
-                {editingDraftItemId ? <Check size={14} /> : <Plus size={14} />}
-                <span>{editingDraftItemId ? "UPDATE ITEM" : "ADD ITEM"}</span>
-              </HoverButton>
-
-              {/* Cancel Edit — discard changes without re-adding (Part 2) */}
-              {editingDraftItemId && (
-                <HoverButton onClick={handleCancelEditDraftItem}
-                  baseStyle={{
-                    background: "transparent", color: "#64748b", border: "none",
-                    height: "36px", padding: "0 8px", borderRadius: "6px",
-                    fontSize: "12px", fontWeight: 500, cursor: "pointer",
-                    display: "flex", alignItems: "center", gap: "4px",
-                    textDecoration: "underline",
-                  }}
-                  hoverStyle={{ color: "#dc2626" }}
-                >
-                  <span>Cancel Edit</span>
-                </HoverButton>
-              )}
-
-              {/* SUBMIT TO PENDING — state-based hover, stable text wrapper */}
-              <button
-                onMouseEnter={() => setIsSubmitHovered(true)}
-                onMouseLeave={() => setIsSubmitHovered(false)}
-                disabled={draftItems.length === 0 || bulkMutation.isPending || !!billNoError || billNoChecking}
+              <Button
+                type="button" className="min-w-full flex-1 @lg:min-w-0"
+                variant={editingDraftItemId ? "outline" : "default"}
+                disabled={draftItems.length === 0 || bulkMutation.isPending || billBlocked}
                 onClick={handleBulkSubmit}
-                className="btn-lift"
-                style={{
-                  background: (draftItems.length === 0 || !!billNoError || billNoChecking)
-                    ? "#9ca3af"
-                    : isSubmitHovered
-                      ? "var(--c-primary-dark)"
-                      : "var(--c-primary)",
-                  color: "white",
-                  border: "none",
-                  borderRadius: "6px",
-                  height: "36px",
-                  padding: "0 18px",
-                  fontWeight: 700,
-                  fontSize: "13px",
-                  cursor: (draftItems.length === 0 || !!billNoError || billNoChecking) ? "not-allowed" : "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  transition: "background 0.15s ease",
-                }}
               >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                  {bulkMutation.isPending ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : (
-                    <CheckCircle size={14} />
-                  )}
-                  <span>
-                    SUBMIT TO PENDING{draftItems.length > 0 ? ` (${draftItems.length})` : ""}
-                  </span>
-                </span>
-              </button>
-
-              {/* CLEAR ALL */}
-              <HoverButton onClick={() => setClearAllOpen(true)}
-                className="btn-lift"
-                baseStyle={{
-                  background: "var(--ord-card)", color: "var(--ord-text-secondary)",
-                  border: "1px solid var(--ord-border)", height: "36px", padding: "0 16px",
-                  borderRadius: "6px", fontSize: "13px", fontWeight: 500,
-                  cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
-                }}
-                hoverStyle={{ background: "var(--ord-row-hover)" }}
+                {bulkMutation.isPending ? <Loader2 className="animate-spin" /> : <CheckCircle />}
+                Submit to Pending{draftItems.length > 0 ? ` (${draftItems.length})` : ""}
+              </Button>
+              <Button
+                type="button" className="flex-1 @lg:flex-none"
+                variant={editingDraftItemId ? "default" : "outline"}
+                onClick={handleAddItem} disabled={billBlocked}
               >
-                <RotateCcw size={13} /> <span>CLEAR ALL</span>
-              </HoverButton>
+                {editingDraftItemId ? <Check /> : <Plus />} {editingDraftItemId ? "Update item" : "Add item"}
+              </Button>
+              {/* Discard the changes without adding the item again */}
+              {editingDraftItemId && (
+                <Button type="button" variant="ghost" onClick={handleCancelEditDraftItem}>Cancel edit</Button>
+              )}
+              <Button type="button" variant="outline" onClick={() => setClearAllOpen(true)}><RotateCcw /> Clear all</Button>
             </>
           )}
-
-          <HoverButton onClick={() => setTimeout(() => window.print(), 100)}
-            className="btn-lift"
-            baseStyle={{
-              background: "var(--ord-card)", color: "var(--c-primary)",
-              border: "1px solid var(--c-primary)", height: "36px", padding: "0 16px",
-              borderRadius: "6px", fontSize: "13px", fontWeight: 500,
-              cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
-              marginLeft: "auto",
-            }}
-            hoverStyle={{ background: "var(--ord-row-hover)" }}
-          >
-            <Printer size={13} /> <span>PRINT</span>
-          </HoverButton>
+          <Button type="button" variant="outline" onClick={() => setTimeout(() => window.print(), 100)}>
+            <Printer /> Print
+          </Button>
         </div>
-      </div>
+      </section>
 
-      {/* ═══ RIGHT: TABLE CARD ═══ */}
-      <div className="anim-slide-right card-hover" style={{
-        background: "var(--ord-card)", borderRadius: "10px",
-        border: "1px solid var(--ord-border)",
-        overflow: "hidden", display: "flex", flexDirection: "column",
-      }}>
-
-        {/* Table header */}
-        <div style={{
-          background: "var(--ord-card)", borderBottom: "1px solid var(--ord-border)",
-          padding: "14px 16px", display: "flex",
-          justifyContent: "space-between", alignItems: "center", flexShrink: 0,
-        }}>
-          <span style={{
-            color: "var(--c-primary)", fontSize: "12px", fontWeight: 700,
-            letterSpacing: "0.08em",
-          }}>RECEIVING ORDERS</span>
-          <span style={{
-            background: "var(--ord-pill-bg)", color: "var(--ord-pill-text)",
-            borderRadius: "20px", padding: "2px 10px",
-            fontSize: "12px", fontWeight: 600,
-            transition: "all 0.2s ease",
-          }}>
-            {filteredOrders.length}
-          </span>
-        </div>
-
-        {/* Search */}
-        <div style={{
-          background: "var(--ord-bg)", borderBottom: "1px solid var(--ord-border)",
-          padding: "10px 14px", flexShrink: 0,
-        }}>
-          <div style={{ position: "relative" }}>
-            <Search size={14} style={{
-              position: "absolute", left: "10px", top: "50%",
-              transform: "translateY(-50%)", color: "#94a3b8",
-            }} />
-            <input
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by customer name..."
-              style={{
-                width: "100%", height: "32px", border: "1px solid var(--ord-border)",
-                borderRadius: "6px", fontSize: "12px",
-                padding: "0 10px 0 30px", background: "var(--ord-card)", outline: "none",
-                color: "var(--ord-text)",
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Table */}
-        <div style={{ flex: 1, overflowY: "auto", overflowX: "auto" }}>
-          {ordersLoading ? (
-            <div style={{ padding: "12px" }}>
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="shimmer-bar" style={{
-                  height: "42px", borderRadius: "4px", marginBottom: "4px",
-                }} />
-              ))}
-            </div>
-          ) : filteredOrders.length === 0 ? (
-            <div style={{
-              display: "flex", flexDirection: "column",
-              alignItems: "center", justifyContent: "center",
-              height: "200px", gap: "8px",
-            }}>
-              <Package size={40} style={{ color: "#cbd5e1" }} />
-              <p style={{ color: "#94a3b8", fontSize: "14px", margin: 0 }}>No orders found</p>
-              <p style={{ color: "#cbd5e1", fontSize: "12px", margin: 0 }}>
-                New orders will appear here
-              </p>
-            </div>
-          ) : (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
-              <thead style={{ position: "sticky", top: 0 }}>
-                <tr style={{ background: "var(--ord-thead-bg)" }}>
-                  {["Bill No", "Token", "Date", "Time", "Customer", "Area", "Model", "Weight", "Fineness", "Touch", "St", ""].map((h, i, arr) => (
-                    <th key={i} style={{
-                      padding: "0 12px", height: "34px", textAlign: "left",
-                      color: "var(--ord-thead-text)", fontSize: "11px", fontWeight: 700,
-                      letterSpacing: "0.06em", textTransform: "uppercase",
-                      whiteSpace: "nowrap", borderBottom: "1px solid var(--ord-thead-border)",
-                      ...(i === arr.length - 1 ? { textAlign: "center" as const, width: "44px" } : {}),
-                    }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredOrders.map((order, i) => {
-                  const count = tokenCounts[order.tokenNo] ?? 1;
-                  const isGroup = count > 1;
-                  const isFirstOfToken = !seenTokens.has(order.tokenNo);
-                  seenTokens.add(order.tokenNo);
-                  const baseBg = isGroup
-                    ? "#fafbff"
-                    : (i % 2 === 0 ? "var(--ord-row)" : "var(--ord-row-alt)");
-                  return (
-                    <ReceivingRow
-                      key={order.id}
-                      order={order}
-                      index={i}
-                      isSelected={selectedOrderId === order.id}
-                      baseBg={baseBg}
-                      count={count}
-                      isGroup={isGroup}
-                      isFirstOfToken={isFirstOfToken}
-                      canDelete={order.status === "receiving"}
-                      onSelect={() => handleRowClick(order)}
-                      onDelete={() => setDeleteTarget(order)}
-                    />
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
+      {/* ═══ RIGHT: LIST ═══ */}
+      <section aria-label="Receiving orders" className="min-w-0 xl:sticky xl:top-0">
+        <PanelHeading title="Receiving orders" count={filteredOrders.length}>
+          <SearchBox value={searchTerm} onChange={setSearchTerm} />
+        </PanelHeading>
+        <ListState loading={ordersLoading} empty={filteredOrders.length === 0} title="No orders found" hint="New orders will appear here">
+          <RowsTable compact cardsBelow={490}>
+            <thead>
+              <tr>
+                <th>Bill No</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Model</th>
+                <th className="num">Weight, touch</th>
+                <th><span className="sr-only">Delete</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredOrders.map((order) => {
+                const isFirstOfToken = !seenTokens.has(order.tokenNo);
+                seenTokens.add(order.tokenNo);
+                return (
+                  <ReceivingRow
+                    key={order.id}
+                    order={order}
+                    isSelected={selectedOrderId === order.id}
+                    count={tokenCounts[order.tokenNo] ?? 1}
+                    isFirstOfToken={isFirstOfToken}
+                    canDelete={order.status === "receiving"}
+                    onSelect={() => handleRowClick(order)}
+                    onDelete={() => setDeleteTarget(order)}
+                  />
+                );
+              })}
+            </tbody>
+          </RowsTable>
+        </ListState>
+      </section>
 
       {/* ─── Create new customer dialog ─── */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="anim-scale">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Add New Customer</DialogTitle>
           </DialogHeader>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-            <div style={{ gridColumn: "1 / -1" }}>
-              <label style={lbl}>Customer ID</label>
-              <input readOnly style={inpRo} value="Auto — assigned on save" />
-            </div>
-            <div style={{ gridColumn: "1 / -1" }}>
-              <label style={lbl}>Full Name *</label>
-              <input style={inp} value={newCustomer.name} onFocus={inputFocus} onBlur={inputBlur}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Customer ID" className="sm:col-span-2">
+              <input readOnly className={readOnlyClass} value="Auto — assigned on save" />
+            </Field>
+            <Field label="Full Name *" className="sm:col-span-2">
+              <input className={fieldClass} value={newCustomer.name}
                 onChange={(e) => setNewCustomer((p) => ({ ...p, name: e.target.value }))} />
-            </div>
-            <div>
-              <label style={lbl}>Phone Number</label>
-              <input style={inp} value={newCustomer.phone} onFocus={inputFocus} onBlur={inputBlur}
+            </Field>
+            <Field label="Phone Number" hint="Optional, but needed for WhatsApp notifications">
+              <input className={fieldClass} inputMode="tel" value={newCustomer.phone}
                 onChange={(e) => setNewCustomer((p) => ({ ...p, phone: e.target.value }))} />
-              <p style={{ color: "#94a3b8", fontSize: "11px", margin: "4px 0 0 0" }}>
-                Optional — required for WhatsApp notifications
-              </p>
-            </div>
-            <div>
-              <label style={lbl}>Area / City *</label>
-              <input style={inp} value={newCustomer.city} onFocus={inputFocus} onBlur={inputBlur}
+            </Field>
+            <Field label="Area / City *">
+              <input className={fieldClass} value={newCustomer.city}
                 onChange={(e) => setNewCustomer((p) => ({ ...p, city: e.target.value }))} />
-            </div>
-            <div style={{ gridColumn: "1 / -1" }}>
-              <label style={lbl}>Address</label>
-              <input style={inp} value={newCustomer.address} onFocus={inputFocus} onBlur={inputBlur}
+            </Field>
+            <Field label="Address" className="sm:col-span-2">
+              <input className={fieldClass} value={newCustomer.address}
                 onChange={(e) => setNewCustomer((p) => ({ ...p, address: e.target.value }))} />
-            </div>
+            </Field>
           </div>
-          <DialogFooter>
-            <button
-              onClick={() => setCreateOpen(false)}
-              style={{
-                background: "var(--ord-card)", color: "var(--ord-text-secondary)", border: "1px solid var(--ord-border)",
-                height: "36px", padding: "0 16px", borderRadius: "6px",
-                fontSize: "13px", fontWeight: 500, cursor: "pointer",
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSaveNewCustomer}
-              disabled={createCustomerMutation.isPending}
-              className="btn-lift"
-              style={{
-                background: "var(--c-primary)", color: "white", border: "none",
-                height: "36px", padding: "0 18px", borderRadius: "6px",
-                fontSize: "13px", fontWeight: 600, cursor: "pointer",
-                display: "flex", alignItems: "center", gap: "6px",
-              }}
-            >
-              {createCustomerMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-              Save Customer
-            </button>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button type="button" onClick={handleSaveNewCustomer} disabled={createCustomerMutation.isPending}>
+              {createCustomerMutation.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Save Customer
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* ─── FIX 4: Create new model dialog ─── */}
+      {/* ─── Create new model dialog ─── */}
       <Dialog open={createModelOpen} onOpenChange={setCreateModelOpen}>
-        <DialogContent className="anim-scale">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Add New Model</DialogTitle>
           </DialogHeader>
-          <div>
-            <label style={lbl}>Model Name *</label>
+          <Field label="Model Name *">
             <input
-              style={inp}
+              className={fieldClass}
               value={newModelName}
               autoFocus
-              onFocus={inputFocus}
-              onBlur={inputBlur}
               onChange={(e) => setNewModelName(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleSaveNewModel(); } }}
               placeholder="e.g. Ring"
             />
-          </div>
-          <DialogFooter>
-            <button
-              onClick={() => setCreateModelOpen(false)}
-              style={{
-                background: "var(--ord-card)", color: "var(--ord-text-secondary)", border: "1px solid var(--ord-border)",
-                height: "36px", padding: "0 16px", borderRadius: "6px",
-                fontSize: "13px", fontWeight: 500, cursor: "pointer",
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSaveNewModel}
-              disabled={createModelMutation.isPending}
-              className="btn-lift"
-              style={{
-                background: "var(--c-primary)", color: "white", border: "none",
-                height: "36px", padding: "0 18px", borderRadius: "6px",
-                fontSize: "13px", fontWeight: 600, cursor: "pointer",
-                display: "flex", alignItems: "center", gap: "6px",
-              }}
-            >
-              {createModelMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-              Save Model
-            </button>
+          </Field>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setCreateModelOpen(false)}>Cancel</Button>
+            <Button type="button" onClick={handleSaveNewModel} disabled={createModelMutation.isPending}>
+              {createModelMutation.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Save Model
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* ─── Delete confirmation dialog ─── */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent className="anim-scale">
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Order</AlertDialogTitle>
             <AlertDialogDescription>
@@ -1866,11 +1297,9 @@ export function ReceivingTab() {
                 e.preventDefault();
                 if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
               }}
-              className="btn-lift"
-              style={{ background: "#dc2626", color: "white" }}
+              className={buttonVariants({ variant: "destructive" })}
             >
-              {deleteMutation.isPending ? <Loader2 size={14} className="animate-spin mr-2" /> : null}
-              Delete
+              {deleteMutation.isPending && <Loader2 className="animate-spin" />} Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1878,7 +1307,7 @@ export function ReceivingTab() {
 
       {/* ─── Clear-all confirmation dialog ─── */}
       <AlertDialog open={clearAllOpen} onOpenChange={setClearAllOpen}>
-        <AlertDialogContent className="anim-scale">
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Clear all items?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -1890,8 +1319,7 @@ export function ReceivingTab() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => { e.preventDefault(); handleClearAll(); }}
-              className="btn-lift"
-              style={{ background: "#dc2626", color: "white" }}
+              className={buttonVariants({ variant: "destructive" })}
             >
               Clear All
             </AlertDialogAction>
@@ -1901,7 +1329,8 @@ export function ReceivingTab() {
 
       {/* FIX 1: print the FULL bill (OrderBill) for every item under this token/bill */}
       <PrintArea>
-        {(() => {
+        {/* After loading only: the bill shows the time, which can differ between server and browser */}
+        {isMounted && (() => {
           const v = form.getValues();
           const cust = selectedCustomer
             ? { name: selectedCustomer.name, phone: selectedCustomer.phone, city: selectedCustomer.city, customerCode: selectedCustomer.customerCode }
@@ -1928,27 +1357,5 @@ export function ReceivingTab() {
         })()}
       </PrintArea>
     </div>
-  );
-}
-
-/* ── Shared status badge (used by other tabs) ──────────────────── */
-export function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, { bg: string; color: string; label: string }> = {
-    receiving:  { bg: "#dbeafe", color: "#1e40af", label: "Receiving" },
-    pending:    { bg: "#fef3c7", color: "#92400e", label: "Pending" },
-    processing: { bg: "#ede9fe", color: "#5b21b6", label: "Processing" },
-    completed:  { bg: "#dcfce7", color: "#14532d", label: "Completed" },
-    delivered:  { bg: "#f1f5f9", color: "var(--ord-text-secondary)", label: "Delivered" },
-    rework:     { bg: "#fee2e2", color: "#991b1b", label: "Rework" },
-  };
-  const s = map[status] ?? { bg: "#f1f5f9", color: "var(--ord-text-secondary)", label: status };
-  return (
-    <span className="badge-pop" style={{
-      background: s.bg, color: s.color, fontSize: "11px", fontWeight: 600,
-      padding: "2px 8px", borderRadius: "20px",
-      display: "inline-flex", whiteSpace: "nowrap",
-    }}>
-      {s.label}
-    </span>
   );
 }

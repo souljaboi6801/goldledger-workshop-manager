@@ -7,10 +7,13 @@ import { z } from "zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Save, RotateCcw, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
 import { DecimalInput } from "@/components/ui/decimal-input";
-import { Form, FormControl, FormField, FormItem } from "@/components/ui/form";
+import { Form, FormField } from "@/components/ui/form";
+import { Fact, Field, Notice, PanelHeading, fieldClass } from "@/components/screen-parts";
+import { cn } from "@/lib/utils";
 import { useCompletedFormStore } from "@/lib/stores/completed-form-store";
 import { apiFetch, readError } from "@/lib/api";
 
@@ -20,30 +23,6 @@ interface Order {
   customerId: string;
   customer: { id: string; name: string; phone: string; city: string | null; totalDue: number; };
   model: { name: string } | null;
-}
-
-const lbl: React.CSSProperties = {
-  display: "block", fontSize: "12px", fontWeight: 500,
-  color: "var(--ord-label)", marginBottom: "4px",
-};
-const inp: React.CSSProperties = {
-  height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px solid var(--ord-border)", background: "var(--ord-input-bg)",
-  padding: "0 12px", fontSize: "13px", color: "var(--ord-text)", outline: "none",
-};
-const inpRo: React.CSSProperties = {
-  height: "36px", width: "100%", borderRadius: "6px",
-  border: "1px dashed var(--ord-ro-border)", background: "var(--ord-ro-bg)",
-  padding: "0 12px", fontSize: "13px", color: "var(--ord-ro-text)", cursor: "default", outline: "none",
-};
-
-function inputFocus(e: React.FocusEvent<HTMLInputElement>) {
-  e.currentTarget.style.borderColor = "var(--c-primary)";
-  e.currentTarget.style.boxShadow = "0 0 0 3px rgba(45,106,159,0.12)";
-}
-function inputBlur(e: React.FocusEvent<HTMLInputElement>) {
-  e.currentTarget.style.borderColor = "var(--ord-border)";
-  e.currentTarget.style.boxShadow = "none";
 }
 
 const schema = z.object({
@@ -194,280 +173,170 @@ export function CompletedTab() {
   };
 
   return (
-    <div className="anim-fade" style={{
-      padding: "20px", background: "var(--ord-bg)", minHeight: "100%",
-      display: "flex", justifyContent: "center",
-    }}>
-      <div style={{ width: "100%", maxWidth: "600px" }}>
-        <div className="anim-scale card-hover" style={{
-          background: "var(--ord-card)", borderRadius: "10px",
-          border: "1px solid var(--ord-border)",
-          overflow: "hidden",
-        }}>
+    <section aria-label="Mark as completed" className="max-w-5xl">
+      <PanelHeading title="Mark as completed" />
+      <Form {...form}>
+        {/* Token selector — one consolidated entry per bill/token (multi-item) */}
+        <FormField control={form.control} name="orderId" render={({ field }) => (
+          <Field label="Token No *" group className="max-w-2xl">
+            <Combobox
+              options={groups.map(g => ({
+                value: g.key,
+                label: `Bill ${g.billNo} - Token ${g.tokenNo} — ${g.customer.name}${g.customer.city ? ` — ${g.customer.city}` : ""} (${g.items.length} item${g.items.length === 1 ? "" : "s"})`,
+              }))}
+              value={field.value}
+              onValueChange={handleTokenChange}
+              placeholder={isLoading ? "Loading..." : "Select token..."}
+              searchPlaceholder="Search token or name..."
+              emptyMessage="No processing orders"
+            />
+          </Field>
+        )} />
 
-          {/* Header */}
-          <div style={{
-            background: "var(--ord-formhead-bg)", borderBottom: "1px solid var(--ord-border)",
-            padding: "14px 24px",
-          }}>
-            <span style={{
-              color: "var(--c-primary)", fontSize: "13px", fontWeight: 700,
-              letterSpacing: "0.08em",
-            }}>MARK AS COMPLETED</span>
+        {/* Filled in from the bill */}
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-b pb-6 md:grid-cols-3 lg:grid-cols-6">
+          <Fact label="Name">{selectedGroup?.customer.name}</Fact>
+          <Fact label="Contact No">{selectedGroup?.customer.phone}</Fact>
+          <Fact label="Area">{selectedGroup?.customer.city}</Fact>
+          <Fact label="Bill progress">{selectedGroup ? `${completedSoFar} of ${billTotalCount} completed` : ""}</Fact>
+          <Fact label="Given weight (bill)">{selectedGroup ? weightOriginal.toFixed(3) : "0.000"}</Fact>
+          <Fact label="Final wt (selected, est.)">{selectedGroup ? totalFinalWeight.toFixed(3) : "0.000"}</Fact>
+        </dl>
+
+        <div className="mt-6 grid items-start gap-x-10 gap-y-6 lg:grid-cols-2">
+          <div className="space-y-5">
+            {/* Which items finished THIS round — one combined Finished/Wastage applies to
+                the ticked items, weighed together. */}
+            {selectedGroup && selectedGroup.items.length > 0 && (
+              <fieldset>
+                <legend className="mb-1 text-[17px] font-semibold">
+                  Items finishing this round ({selectedItemIds.size}/{selectedGroup.items.length} selected)
+                </legend>
+                <div className="divide-y">
+                  {selectedGroup.items.map((it) => (
+                    <label key={it.id} className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+                      <Checkbox checked={selectedItemIds.has(it.id)} onCheckedChange={() => toggleItem(it.id)} />
+                      <span className="flex-1 font-medium">{it.model?.name ?? "—"}</span>
+                      <span className="tabular-nums text-muted-foreground">est. {it.finalWeight.toFixed(3)} g</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <FormField control={form.control} name="finishedWeight" render={({ field }) => (
+                <Field label="Finished Weight *">
+                  <DecimalInput className={fieldClass} placeholder="0.000" decimals={3}
+                    value={field.value} onChange={(n) => field.onChange(n)} />
+                </Field>
+              )} />
+              <FormField control={form.control} name="wastage" render={({ field }) => (
+                <Field label="Wastage *">
+                  <DecimalInput className={fieldClass} placeholder="0.000" decimals={3}
+                    value={field.value} onChange={(n) => field.onChange(n)} />
+                </Field>
+              )} />
+              {selectedGroup && (
+                <p className="col-span-2 -mt-1 text-sm text-muted-foreground">
+                  Wastage is pre-filled from the receiving estimate. Adjust it to the actual weighed value.
+                </p>
+              )}
+            </div>
+
+            {/* Rework */}
+            <FormField control={form.control} name="isRework" render={({ field }) => (
+              <label className={cn(
+                "flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 text-[15px] font-medium",
+                field.value ? "border-destructive text-destructive" : "border-input"
+              )}>
+                <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                Rework: send back to Pending
+              </label>
+            )} />
           </div>
 
-          <div style={{ padding: "24px" }}>
-            <Form {...form}>
-              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-
-                {/* Token selector — one consolidated entry per bill/token (multi-item) */}
-                <FormField control={form.control} name="orderId" render={({ field }) => (
-                  <FormItem>
-                    <label style={lbl}>Token No *</label>
-                    <FormControl>
-                      <Combobox
-                        options={groups.map(g => ({
-                          value: g.key,
-                          label: `Bill ${g.billNo} - Token ${g.tokenNo} — ${g.customer.name}${g.customer.city ? ` — ${g.customer.city}` : ""} (${g.items.length} item${g.items.length === 1 ? "" : "s"})`,
-                        }))}
-                        value={field.value}
-                        onValueChange={handleTokenChange}
-                        placeholder={isLoading ? "Loading..." : "Select token..."}
-                        searchPlaceholder="Search token or name..."
-                        emptyMessage="No processing orders"
-                      />
-                    </FormControl>
-                  </FormItem>
-                )} />
-
-                {/* Auto-filled */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                  <div><label style={lbl}>Name</label>
-                    <input readOnly style={inpRo} value={selectedGroup?.customer.name ?? ""} /></div>
-                  <div><label style={lbl}>Contact No</label>
-                    <input readOnly style={inpRo} value={selectedGroup?.customer.phone ?? ""} /></div>
-                  <div><label style={lbl}>Area</label>
-                    <input readOnly style={inpRo} value={selectedGroup?.customer.city ?? ""} /></div>
-                  <div><label style={lbl}>Bill Progress</label>
-                    <input readOnly style={inpRo} value={selectedGroup ? `${completedSoFar} of ${billTotalCount} completed` : ""} /></div>
-                  <div><label style={lbl}>Given Weight (Bill)</label>
-                    <input readOnly style={inpRo} value={selectedGroup ? weightOriginal.toFixed(3) : "0.000"} /></div>
-                  <div><label style={lbl}>Final Wt (selected, est.)</label>
-                    <input readOnly style={inpRo} value={selectedGroup ? totalFinalWeight.toFixed(3) : "0.000"} /></div>
-                </div>
-
-                {/* BATCH 3: pick which items finished THIS round — one combined Finished/
-                    Wastage applies to the ticked items, weighed together. */}
-                {selectedGroup && selectedGroup.items.length > 0 && (
-                  <div style={{
-                    background: "var(--ord-bg)", border: "1px solid var(--ord-border)",
-                    borderRadius: "8px", padding: "12px 14px",
-                  }}>
-                    <p style={{ fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", color: "var(--c-primary)", margin: "0 0 8px 0" }}>
-                      ITEMS FINISHING THIS ROUND ({selectedItemIds.size}/{selectedGroup.items.length} selected)
-                    </p>
-                    {selectedGroup.items.map((it) => (
-                      <label key={it.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", fontSize: "12px", color: "var(--ord-text-secondary)", padding: "3px 0", cursor: "pointer" }}>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                          <Checkbox checked={selectedItemIds.has(it.id)} onCheckedChange={() => toggleItem(it.id)} />
-                          {it.model?.name ?? "—"}
-                        </span>
-                        <span>est. {it.finalWeight.toFixed(3)}g</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-
-                {/* Manual inputs */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                  <FormField control={form.control} name="finishedWeight" render={({ field }) => (
-                    <FormItem>
-                      <label style={lbl}>Finished Weight *</label>
-                      <FormControl>
-                        <DecimalInput style={inp} placeholder="0.000" decimals={3}
-                          onFocus={inputFocus} onBlur={inputBlur}
-                          value={field.value}
-                          onChange={(n) => field.onChange(n)} />
-                      </FormControl>
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="wastage" render={({ field }) => (
-                    <FormItem>
-                      <label style={lbl}>Wastage *</label>
-                      <FormControl>
-                        <DecimalInput style={inp} placeholder="0.000" decimals={3}
-                          onFocus={inputFocus} onBlur={inputBlur}
-                          value={field.value}
-                          onChange={(n) => field.onChange(n)} />
-                      </FormControl>
-                      {selectedGroup && (
-                        <p style={{ color: "#94a3b8", fontSize: "11px", margin: "4px 0 0 0" }}>
-                          Pre-filled from receiving estimate — adjust to actual weighed value.
-                        </p>
-                      )}
-                    </FormItem>
-                  )} />
-
-                  {/* Calculated — this round's combined total */}
-                  <div>
-                    <label style={lbl}>Total Weight (this round)</label>
-                    <input readOnly value={thisRoundTotal.toFixed(3)}
-                      style={{
-                        height: "36px", width: "100%", borderRadius: "6px",
-                        border: "1px solid var(--ord-calc-border)", background: "var(--ord-calc-bg)",
-                        padding: "0 12px", fontSize: "13px", fontWeight: 700,
-                        color: "var(--ord-calc-text)", cursor: "default", outline: "none",
-                      }} />
-                  </div>
-                  {/* Balance only when this round finishes the whole bill; otherwise deferred. */}
-                  {isFinalRound ? (
-                    <div>
-                      <label style={lbl}>Bill Balance (final)</label>
-                      <input readOnly value={balance.toFixed(3)}
-                        style={{
-                          height: "36px", width: "100%", borderRadius: "6px",
-                          border: `1px solid ${balance > 0 ? "#fecaca" : balance < 0 ? "#bfdbfe" : "#bbf7d0"}`,
-                          background: balance > 0 ? "#fef2f2" : balance < 0 ? "#eff6ff" : "#f0fdf4",
-                          padding: "0 12px", fontSize: "13px", fontWeight: 700,
-                          color: balance > 0 ? "#dc2626" : balance < 0 ? "#2563aa" : "#16a34a",
-                          cursor: "default", outline: "none",
-                        }} />
-                      <p style={{
-                        fontSize: "11px", margin: "4px 0 0 0",
-                        color: balance > 0 ? "#dc2626" : balance < 0 ? "#2563aa" : "#16a34a",
-                      }}>
-                        {balance > 0
-                          ? `Customer owes ${balance.toFixed(3)}g`
-                          : balance < 0
-                          ? `Shop owes ${Math.abs(balance).toFixed(3)}g`
-                          : "Perfect balance"}
-                      </p>
-                    </div>
-                  ) : (
-                    <div style={{ display: "flex", alignItems: "flex-end" }}>
-                      <p style={{ fontSize: "11px", color: "#b45309", margin: 0, padding: "8px 0" }}>
-                        {completedSoFar + selectedItemIds.size} of {billTotalCount} items completed — due will be calculated once all items are finished.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* FIX 2: shop owes customer — option to clear on the spot at delivery (final round only) */}
-                {selectedGroup && isFinalRound && balance < 0 && (
-                  <div style={{
-                    background: "#eff6ff", border: "1px solid #bfdbfe",
-                    borderLeft: "4px solid #2563aa", borderRadius: "6px",
-                    padding: "12px 16px", marginTop: "10px",
-                  }}>
-                    <p style={{ color: "#1e40af", fontSize: "13px", fontWeight: 600, margin: "0 0 8px 0" }}>
-                      Shop owes customer: {Math.abs(balance).toFixed(3)}g
-                    </p>
-                    <label style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: "pointer" }}>
-                      <Checkbox checked={goldReturnedAtDelivery} onCheckedChange={(c) => setGoldReturnedAtDelivery(!!c)} />
-                      <span style={{ color: "#1e40af", fontSize: "13px" }}>
-                        Returned to customer at delivery
-                        <span style={{ display: "block", color: "#3b6fb0", fontSize: "11px" }}>
-                          (this clears the due automatically)
-                        </span>
-                      </span>
-                    </label>
-                  </div>
-                )}
-
-                {/* SCENARIO A — customer owes the shop: warn only, no input */}
-                {selectedGroup && customerDue > 0 && (
-                  <div style={{
-                    background: "#fef9c3", border: "1px solid #fde047",
-                    borderLeft: "4px solid #d97706", borderRadius: "6px",
-                    padding: "14px 16px",
-                  }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-                      <TriangleAlert size={16} color="#d97706" />
-                      <span style={{ fontWeight: 700, color: "#92400e", fontSize: "13px" }}>
-                        Outstanding Due Alert
-                      </span>
-                    </div>
-                    <p style={{ color: "#92400e", fontSize: "13px", margin: 0 }}>
-                      This customer owes the shop <strong>{customerDue.toFixed(3)}g</strong> from
-                      previous orders. Please collect before delivery.
-                    </p>
-                  </div>
-                )}
-
-                {/* Rework */}
-                <FormField control={form.control} name="isRework" render={({ field }) => (
-                  <FormItem>
-                    <div style={{
-                      background: "#fff7ed", border: "1px solid #fed7aa",
-                      borderRadius: "6px", padding: "10px 14px",
-                      display: "flex", alignItems: "center", gap: "10px",
-                    }}>
-                      <FormControl>
-                        <Checkbox checked={field.value} onCheckedChange={field.onChange}
-                          className="border-orange-400 data-[state=checked]:bg-orange-500" />
-                      </FormControl>
-                      <label style={{
-                        fontSize: "13px", fontWeight: 500,
-                        color: "#c2410c", cursor: "pointer",
-                      }}>
-                        Rework — send back to Pending
-                      </label>
-                    </div>
-                  </FormItem>
-                )} />
-
-                {/* Buttons */}
-                <div style={{
-                  display: "flex", gap: "8px", paddingTop: "12px",
-                  borderTop: "1px solid var(--ord-border)",
-                }}>
-                  <button
-                    disabled={!groupKey || selectedItemIds.size === 0 || completeMutation.isPending}
-                    onClick={form.handleSubmit(v => {
-                      if (!selectedGroup || selectedItemIds.size === 0) return;
-                      completeMutation.mutate({
-                        orderIds: [...selectedItemIds],
-                        finishedWeight: v.finishedWeight,
-                        wastage: v.wastage,
-                        isRework: v.isRework,
-                        goldReturnedImmediately: goldReturnedAtDelivery && isFinalRound && balance < 0,
-                      });
-                    })}
-                    className="btn-lift"
-                    style={{
-                      background: (!groupKey || selectedItemIds.size === 0) ? "#94a3b8" : "var(--c-primary)",
-                      color: "white", border: "none", height: "36px",
-                      padding: "0 18px", borderRadius: "6px",
-                      fontSize: "13px", fontWeight: 600,
-                      cursor: (!groupKey || selectedItemIds.size === 0) ? "not-allowed" : "pointer",
-                      display: "flex", alignItems: "center", gap: "6px",
-                    }}
-                    onMouseOver={(e) => { if (groupKey && selectedItemIds.size > 0) e.currentTarget.style.background = "var(--c-primary-dark)"; }}
-                    onMouseOut={(e) => { if (groupKey && selectedItemIds.size > 0) e.currentTarget.style.background = "var(--c-primary)"; }}
-                  >
-                    {completeMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                    SAVE
-                  </button>
-                  <button
-                    onClick={() => { form.reset({ orderId: "", finishedWeight: 0, wastage: 0, isRework: false }); setGoldReturnedAtDelivery(false); setSelectedItemIds(new Set()); }}
-                    className="btn-lift"
-                    style={{
-                      background: "var(--ord-card)", color: "var(--ord-text-secondary)",
-                      border: "1px solid var(--ord-border)", height: "36px", padding: "0 16px",
-                      borderRadius: "6px", fontSize: "13px", fontWeight: 500,
-                      cursor: "pointer", display: "flex", alignItems: "center", gap: "6px",
-                    }}
-                    onMouseOver={(e) => (e.currentTarget.style.background = "var(--ord-row-hover)")}
-                    onMouseOut={(e) => (e.currentTarget.style.background = "var(--ord-card)")}
-                  >
-                    <RotateCcw size={13} /> CLEAR
-                  </button>
-                </div>
+          <div className="space-y-4">
+            {/* Calculated — this round's combined total, and the bill's balance */}
+            <dl className="rounded-md bg-gold-soft px-5 py-4">
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[17px] font-medium">Total weight (this round)</dt>
+                <dd className="text-2xl font-semibold tabular-nums text-gold">{thisRoundTotal.toFixed(3)} g</dd>
               </div>
-            </Form>
+            </dl>
+            {/* Balance only when this round finishes the whole bill; otherwise deferred. */}
+            {isFinalRound ? (
+              <dl className={cn("rounded-md px-5 py-4", balance > 0 ? "bg-gold-soft" : balance < 0 ? "bg-sapphire-soft" : "bg-muted")}>
+                <dt className="text-[17px] font-medium">Bill balance (final)</dt>
+                <dd className={cn("text-[44px] font-semibold leading-tight tabular-nums", balance > 0 ? "text-gold" : balance < 0 ? "text-sapphire" : "text-foreground")}>
+                  {balance.toFixed(3)} g
+                </dd>
+                <dd className={cn("font-medium", balance > 0 ? "text-gold" : balance < 0 ? "text-sapphire" : "text-foreground")}>
+                  {balance > 0
+                    ? `Customer owes ${balance.toFixed(3)} g`
+                    : balance < 0
+                    ? `Shop owes ${Math.abs(balance).toFixed(3)} g`
+                    : "Perfect balance"}
+                </dd>
+              </dl>
+            ) : (
+              <Notice>
+                {completedSoFar + selectedItemIds.size} of {billTotalCount} items completed. The due will be calculated once all items are finished.
+              </Notice>
+            )}
+
+            {/* Shop owes customer — option to clear on the spot at delivery (final round only) */}
+            {selectedGroup && isFinalRound && balance < 0 && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-md border border-sapphire px-4 py-3">
+                <Checkbox className="mt-1" checked={goldReturnedAtDelivery} onCheckedChange={(c) => setGoldReturnedAtDelivery(!!c)} />
+                <span className="text-[15px]">
+                  <span className="block font-semibold">Returned to customer at delivery</span>
+                  <span className="text-muted-foreground">
+                    The shop owes {Math.abs(balance).toFixed(3)} g. Tick this to clear the due automatically.
+                  </span>
+                </span>
+              </label>
+            )}
+
+            {/* Customer owes the shop from before: warn only, no input */}
+            {selectedGroup && customerDue > 0 && (
+              <Notice tone="gold" className="flex gap-3">
+                <TriangleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />
+                <p>
+                  <strong className="block font-semibold">Outstanding due</strong>
+                  This customer owes the shop <strong>{customerDue.toFixed(3)} g</strong> from previous orders. Please collect before delivery.
+                </p>
+              </Notice>
+            )}
           </div>
         </div>
-      </div>
-    </div>
+
+        <div className="mt-6 flex gap-3">
+          <Button
+            type="button"
+            className="min-w-40"
+            disabled={!groupKey || selectedItemIds.size === 0 || completeMutation.isPending}
+            onClick={form.handleSubmit(v => {
+              if (!selectedGroup || selectedItemIds.size === 0) return;
+              completeMutation.mutate({
+                orderIds: [...selectedItemIds],
+                finishedWeight: v.finishedWeight,
+                wastage: v.wastage,
+                isRework: v.isRework,
+                goldReturnedImmediately: goldReturnedAtDelivery && isFinalRound && balance < 0,
+              });
+            })}
+          >
+            {completeMutation.isPending ? <Loader2 className="animate-spin" /> : <Save />} Save
+          </Button>
+          <Button
+            type="button" variant="outline"
+            onClick={() => { form.reset({ orderId: "", finishedWeight: 0, wastage: 0, isRework: false }); setGoldReturnedAtDelivery(false); setSelectedItemIds(new Set()); }}
+          >
+            <RotateCcw /> Clear
+          </Button>
+        </div>
+      </Form>
+    </section>
   );
 }

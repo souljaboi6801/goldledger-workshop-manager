@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 interface ComboboxOption {
   value: string;
   label: string;
-  /* optional colored badge shown on the right of the item */
+  /* optional coloured note shown on the right of the item */
   rightLabel?: string;
   rightColor?: string;
 }
@@ -100,7 +100,7 @@ export function Combobox({
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex h-9 w-full items-center justify-between rounded-md border border-input bg-card px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-[15px] ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-muted",
           className
         )}
       >
@@ -118,14 +118,14 @@ export function Combobox({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={onSearchKeyDown}
-            className="w-full border-b bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted-foreground"
+            className="w-full border-b bg-transparent px-3 py-2 text-[15px] outline-none placeholder:text-muted-foreground"
           />
 
           {filtered.map((option, i) => (
             <div
               key={option.value}
               onClick={() => select(option.value)}
-              className="flex cursor-pointer items-center px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+              className="flex cursor-pointer items-center px-3 py-2 text-[15px] hover:bg-accent hover:text-accent-foreground"
               style={{
                 ["--item-index" as string]: i,
                 animation: "comboItemIn 0.18s ease-out both",
@@ -141,16 +141,8 @@ export function Combobox({
               <span className="flex-1 truncate">{option.label}</span>
               {option.rightLabel && (
                 <span
-                  style={{
-                    marginLeft: "auto",
-                    background: option.rightColor ?? "#64748b",
-                    color: "#fff",
-                    borderRadius: "4px",
-                    padding: "1px 7px",
-                    fontSize: "11px",
-                    fontWeight: 700,
-                    whiteSpace: "nowrap",
-                  }}
+                  className="ml-3 shrink-0 whitespace-nowrap text-[13px] font-semibold text-muted-foreground"
+                  style={{ color: option.rightColor }}
                 >
                   {option.rightLabel}
                 </span>
