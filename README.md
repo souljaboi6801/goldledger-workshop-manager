@@ -3,12 +3,16 @@
 Orders, gold weights, dues and WhatsApp reminders for a gold jewellery workshop, with exact
 calculations, secure login and (soon) an AI assistant.
 
-**Live demo** (coming with v2.0) · **2-min video** (coming with v2.1) · [Roadmap](docs/ROADMAP.md) · [Decision log](docs/decisions.md)
+[![CI](https://github.com/souljaboi6801/gold-due-python/actions/workflows/ci.yml/badge.svg)](https://github.com/souljaboi6801/gold-due-python/actions/workflows/ci.yml)
+
+**[Try the live demo](https://goldledger-demo.vercel.app)**, no sign-up needed · **2-min video** (coming with v2.1) · [Roadmap](docs/ROADMAP.md) · [Decision log](docs/decisions.md)
 
 > Portfolio demo — fictional shop and generated data.
 
-**Status:** v2 is in progress. The login and the backend foundation are done; the screens are
-moving to the new backend one by one. Anything marked *planned* is not built yet.
+**Status:** v2.0 is online. The AI assistant comes next, in v2.1. Anything marked *planned* is not
+built yet.
+
+![Dashboard: who owes gold to whom](docs/screenshots/dashboard.png)
 
 ## Background: why I rebuilt it
 
@@ -39,9 +43,22 @@ The real shop is private, and none of its data is used here.
 | Gold dues, payments, reports, dashboard | Done |
 | WhatsApp messages in Tanglish, live gold rates | Done |
 | AI assistant by chat and voice, morning report | Planned for v2.1 |
-| New design for every screen | Planned for v2.2 |
+| New design for every screen, desktop and phone, light and dark | Done |
+| One-click demo with fictional data that resets every night | Done |
 
-Screenshots: *to be added*.
+## Screenshots
+
+| New order: the weight is calculated from the touch | The bill, ready to print |
+|---|---|
+| ![New order form](docs/screenshots/new-order.png) | ![Bill with three items](docs/screenshots/bill.png) |
+| **Gold dues** | **WhatsApp reminder, preview only in the demo** |
+| ![List of customers with dues](docs/screenshots/due.png) | ![WhatsApp message preview](docs/screenshots/whatsapp-preview.png) |
+| **Reports** | **Dark mode** |
+| ![Reports](docs/screenshots/reports.png) | ![Dashboard in dark mode](docs/screenshots/dark-dashboard.png) |
+
+On a phone:
+
+<img src="docs/screenshots/phone-dashboard.png" width="260" alt="Dashboard on a phone"> <img src="docs/screenshots/phone-due.png" width="260" alt="Dues on a phone">
 
 ## Architecture
 
@@ -54,19 +71,22 @@ flowchart LR
     API --> DB[(Supabase Postgres)]
     API -->|login codes| Mail[Resend email]
     API -->|messages| WA[Twilio WhatsApp]
-    Cron[GitHub Actions] -.->|planned: nightly reset, morning report| API
+    Cron[GitHub Actions] -->|nightly reset, weekly health check| API
+    Cron -.->|planned: morning report| API
     API -.->|planned| AI[AI agent and workflow]
 ```
 
-Solid lines are built. Dotted lines are planned.
+Solid lines are built. Dotted lines are planned. The frontend and the backend are two separate Vercel
+projects.
 
 ## Tech stack
 
 - **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, TanStack Query
 - **Backend:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic
 - **Database and login:** Supabase (Postgres and Auth)
-- **Quality:** pytest, Ruff, ESLint
-- **Planned:** Vercel hosting, GitHub Actions, Sentry, LangGraph, LangSmith
+- **Quality:** 405 automated backend tests (pytest), Ruff, ESLint, GitHub Actions on every push
+- **Hosting:** Vercel for frontend and backend, scheduled jobs on GitHub Actions
+- **Planned:** LangGraph, LangSmith, Sentry
 
 ## AI agents
 
@@ -85,7 +105,10 @@ drafts will be shown here.
 - A code works once, expires after 10 minutes and locks after 3 wrong attempts.
 - The database tables can be reached only through the backend.
 - No secrets and no real customer data are stored in this repository.
-- *Planned:* rate limits, security headers and error tracking.
+- Login attempts, demo visits and changes inside a demo are rate-limited.
+- Every page has a strict content security policy, so foreign scripts cannot run.
+- A demo visitor can never send a real message.
+- *Planned:* error tracking.
 
 ## Run locally
 
@@ -107,8 +130,18 @@ npm run dev
 
 Tests: `cd backend && uv run pytest`. Some tests read a seeded demo database.
 
-*To be added: demo data for your own project.*
+The demo data script only runs on this project's own demo database, so your copy starts empty.
 
 ## What I learned
 
-*To be written when v2.0 is live.*
+- **Passing tests do not prove a number is right.** Every bill showed a "Previous Due" of 0, because v1
+  never saved that value. The tests passed, as none of them asked. Comparing a printed bill with the
+  dues page showed it. Now one test checks the bill against the customer's real total.
+- **One rule, one place.** The same due was calculated on several screens, and they disagreed after an
+  overpayment. Now all screens share one function, and a test compares them after every kind of change.
+- **A check in the browser is not security.** v1 checked the login code only in the screens. In v2 the
+  server refuses every request until the code is confirmed.
+- **Rebuild in small steps.** I moved one part at a time to the new backend, each with its own tests,
+  so the app worked the whole time.
+- **A public demo is its own feature.** It needed its own login, limits, a nightly reset and a
+  guarantee that no message is ever sent.

@@ -82,7 +82,7 @@ export function WhatsAppPreviewDialog({
             </p>
           </div>
         ) : (
-          <div className={cn(bubbleClass, "max-h-[50vh] overflow-y-auto whitespace-pre-line")}>{editableMessage || "—"}</div>
+          <div tabIndex={0} role="region" aria-label="Message" className={cn(bubbleClass, "max-h-[50vh] overflow-y-auto whitespace-pre-line outline-none focus-visible:ring-2 focus-visible:ring-ring")}>{editableMessage || "—"}</div>
         )}
 
         {canEdit && !loading && (

@@ -186,7 +186,7 @@ export function HistoryTab() {
           </DialogHeader>
 
           {detail && (
-            <div className="max-h-[70vh] overflow-y-auto rounded-md border">
+            <div tabIndex={0} role="region" aria-label="Bill" className="max-h-[70vh] overflow-y-auto rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <OrderBillView billNo={detail.billNo} tokenNo={detail.tokenNo} fallback={orders.filter((o) => o.billNo === detail.billNo && o.tokenNo === detail.tokenNo) as unknown as BillOrder[]} />
             </div>
           )}

@@ -265,6 +265,7 @@ export function DueTab() {
               <FormField control={form.control} name="customerId" render={({ field }) => (
                 <Field label="Name *" group className="col-span-2">
                   <Combobox
+                    label="Name"
                     options={dueCustomers.map(c => ({
                       value: c.id,
                       label: `${c.name}${c.city ? ` — ${c.city}` : ""}`,

@@ -873,6 +873,7 @@ export function ReceivingTab() {
             <FormField control={form.control} name="customerId" render={({ field }) => (
               <Field label="Name *" group className="col-span-2">
                 <Combobox
+                  label="Name"
                   options={customersData.map((c: Customer) => ({
                     value: c.id,
                     label: `${c.name}${c.city ? ` — ${c.city}` : ""}`,
@@ -899,6 +900,7 @@ export function ReceivingTab() {
             <FormField control={form.control} name="modelId" render={({ field }) => (
               <Field label="Model" group className="col-span-2">
                 <Combobox
+                  label="Model"
                   options={modelsData.map((m: GoldModel) => ({ value: m.id, label: m.name }))}
                   value={field.value ?? ""}
                   onValueChange={field.onChange}

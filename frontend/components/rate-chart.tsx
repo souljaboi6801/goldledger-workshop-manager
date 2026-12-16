@@ -17,7 +17,7 @@ export function RateChart({ data }: { data: RatePoint[] }) {
     <figure>
       <div aria-hidden className="h-[300px]">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 10, right: 44, bottom: 0, left: 0 }}>
+          <LineChart accessibilityLayer={false} data={data} margin={{ top: 10, right: 44, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="var(--border)" vertical={false} />
             <XAxis dataKey="date" tick={tick} axisLine={{ stroke: "var(--input)" }} tickLine={false} minTickGap={24} />
             <YAxis width={72} tick={tick} axisLine={false} tickLine={false} domain={["auto", "auto"]} tickFormatter={rupees} />

@@ -23,7 +23,7 @@ export function DueChart({ data }: { data: DueMonth[] }) {
       </figcaption>
       <div aria-hidden className="h-[260px]">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} stackOffset="sign" margin={{ top: 22, right: 0, bottom: 0, left: 0 }}>
+          <BarChart accessibilityLayer={false} data={rows} stackOffset="sign" margin={{ top: 22, right: 0, bottom: 0, left: 0 }}>
             <XAxis dataKey="month" tick={{ ...text, fontSize: 14 }} axisLine={false} tickLine={false} />
             <YAxis hide padding={{ bottom: 22 }} />
             <Tooltip

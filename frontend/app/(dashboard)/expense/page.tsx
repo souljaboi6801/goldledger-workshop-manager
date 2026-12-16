@@ -258,6 +258,7 @@ export default function ExpensePage() {
         <FormField control={which.control} name="category" render={({ field, fieldState }) => (
           <Field label="Category *" group error={fieldState.error?.message}>
             <Combobox
+              label="Category"
               options={categoryOptions}
               value={field.value}
               onValueChange={field.onChange}

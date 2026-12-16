@@ -13,6 +13,8 @@ interface ComboboxOption {
 }
 
 interface ComboboxProps {
+  /* what the dropdown is for, read out by screen readers */
+  label: string;
   options: ComboboxOption[];
   value: string;
   onValueChange: (value: string) => void;
@@ -31,6 +33,7 @@ interface ComboboxProps {
  * "click outside" detector. This makes mouse-click selection always work.
  */
 export function Combobox({
+  label,
   options,
   value,
   onValueChange,
@@ -97,6 +100,7 @@ export function Combobox({
         type="button"
         role="combobox"
         aria-expanded={open}
+        aria-label={`${label}: ${selectedOption ? selectedOption.label : placeholder}`}
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
         className={cn(
@@ -114,6 +118,7 @@ export function Combobox({
         <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md">
           <input
             autoFocus
+            aria-label={`Search ${label}`}
             placeholder={searchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}

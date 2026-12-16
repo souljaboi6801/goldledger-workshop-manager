@@ -11,7 +11,7 @@ steps. Items are ticked when they are finished.
 - [x] Orders from receiving to delivery, including bills with several items
 - [x] Gold dues, payments, reports and dashboard
 - [x] WhatsApp messages and live gold rates
-- [ ] Live demo: one click, no sign-up, with fictional data that resets every night
+- [x] Live demo: one click, no sign-up, with fictional data that resets every night
 
 ## v2.1 AI — an assistant that knows the workshop
 - [ ] Ask questions in plain language ("How much gold is due from Ramesh?") and get exact
@@ -22,6 +22,6 @@ steps. Items are ticked when they are finished.
 - [ ] Published test results for the AI features
 
 ## v2.2 Polish — design and extras
-- [ ] New design for every screen, on desktop and mobile
+- [x] New design for every screen, on desktop and mobile
 - [ ] Read-only connection for AI tools such as Claude Desktop (MCP server)
 - [ ] Optional experiment: compare one agent with a multi-agent version

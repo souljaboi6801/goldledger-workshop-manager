@@ -116,7 +116,7 @@ Done when: I sign off.
       button is the clear main action; the admin login is visible but secondary.
 - [x] Orders (all 7 tabs), edit orders, due, expense, reports
 - [x] Masters and bill/print views
-- [ ] Responsive and accessibility check, screenshot gallery in docs/screenshots/
+- [x] Responsive and accessibility check, screenshot gallery in docs/screenshots/
       for the portfolio README
 Done when: every screen is redesigned, all flows still work, and I sign off.
 
@@ -167,12 +167,12 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
 - [x] Migration 0004: remove the authenticated role's direct access to the business tables
       (approved and applied to gold-due-dev on 2026-12-16)
 - [x] Security check: RLS on all tables, no secrets in repo, security headers set
-- [ ] Sentry (free tier) error tracking on backend and frontend; alerts to my email;
+- [ ] LATER (skipped for now, 2026-12-16): Sentry (free tier) error tracking on backend and frontend; alerts to my email;
       no personal data sent
 - [ ] README badges and numbers: CI status, test count, parity tests, eval score
       (eval score added after v2.1)
-- [ ] Uptime monitor on the live demo URL with email alerts
-- [ ] Portfolio README: live demo link, short description, architecture diagram
+- [ ] LATER (skipped for now, 2026-12-16): Uptime monitor on the live demo URL with email alerts
+- [x] Portfolio README: live demo link, short description, architecture diagram
       (Mermaid), tech stack, screenshot gallery, how to run locally, what I learned
 - [ ] Pre-public checklist (before the squash below):
       - STOP and remind me to save a private copy of docs/known-issues-v1.md.

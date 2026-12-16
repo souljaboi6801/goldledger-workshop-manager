@@ -10,7 +10,7 @@ export function SpendingChart({ data }: { data: { label: string; amount: number 
     <figure>
       <div aria-hidden className="h-[260px]">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
+          <BarChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="var(--border)" vertical={false} />
             <XAxis dataKey="label" tick={tick} axisLine={{ stroke: "var(--input)" }} tickLine={false} interval="preserveStartEnd" />
             <YAxis width={72} tick={tick} axisLine={false} tickLine={false} tickFormatter={(v) => `₹${Number(v).toLocaleString("en-IN")}`} />

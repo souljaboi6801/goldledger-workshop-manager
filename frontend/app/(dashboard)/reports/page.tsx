@@ -199,7 +199,7 @@ function BillOrdersTable({
         <DialogContent className="max-w-[600px]">
           <DialogHeader><DialogTitle>Order Bill, Token #{selected?.tokenNo}</DialogTitle></DialogHeader>
           {selected && (
-            <div className="max-h-[70vh] overflow-y-auto rounded-md border">
+            <div tabIndex={0} role="region" aria-label="Bill" className="max-h-[70vh] overflow-y-auto rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <OrderBillView billNo={selected.billNo} tokenNo={selected.tokenNo} fallback={billGroup(selected)} />
             </div>
           )}

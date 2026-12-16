@@ -93,7 +93,7 @@ export default function DashboardPage() {
   const shopTotal = shopList.reduce((s, c) => s + Math.abs(c.totalDue), 0);
   const dueCustomersCount = oweList.length;
 
-  const { data: pendingCount } = useQuery({
+  const { data: pendingCount, isLoading: pendingLoading } = useQuery({
     queryKey: ["orders-pending-count"],
     queryFn: async () => {
       const res = await apiFetch("/orders?status=pending");
@@ -101,7 +101,7 @@ export default function DashboardPage() {
     },
   });
 
-  const { data: ratesData } = useQuery({
+  const { data: ratesData, isLoading: ratesLoading } = useQuery({
     queryKey: ["gold-rates"],
     queryFn: async () => {
       const res = await apiFetch("/rates");
@@ -172,11 +172,11 @@ export default function DashboardPage() {
 
       <section aria-label="Today" className="grid gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
         <Figure title="Total Customers" value={customersLoading ? <Skeleton className="h-8 w-16" /> : customersData ?? 0} />
-        <Figure title="Due Customers" value={dueCustomersCount} note="With pending balance" />
-        <Figure title="Pending Orders" value={pendingCount ?? 0} note="Awaiting assignment" />
+        <Figure title="Due Customers" value={duesLoading ? <Skeleton className="h-8 w-16" /> : dueCustomersCount} note="With pending balance" />
+        <Figure title="Pending Orders" value={pendingLoading ? <Skeleton className="h-8 w-16" /> : pendingCount ?? 0} note="Awaiting assignment" />
         <Figure
           title="Today's Rate (22K)"
-          value={latestRate22K ? `₹${Math.round(latestRate22K.ratePerGram).toLocaleString("en-IN")}` : "Not set"}
+          value={ratesLoading ? <Skeleton className="h-8 w-16" /> : latestRate22K ? `₹${Math.round(latestRate22K.ratePerGram).toLocaleString("en-IN")}` : "Not set"}
           note={
             <>
               {latestRate22K && <span className="block">per gram, updated {format(new Date(latestRate22K.updatedAt), "d MMM")}</span>}

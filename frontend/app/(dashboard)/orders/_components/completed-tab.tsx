@@ -180,6 +180,7 @@ export function CompletedTab() {
         <FormField control={form.control} name="orderId" render={({ field }) => (
           <Field label="Token No *" group className="max-w-2xl">
             <Combobox
+              label="Token No"
               options={groups.map(g => ({
                 value: g.key,
                 label: `Bill ${g.billNo} - Token ${g.tokenNo} — ${g.customer.name}${g.customer.city ? ` — ${g.customer.city}` : ""} (${g.items.length} item${g.items.length === 1 ? "" : "s"})`,
