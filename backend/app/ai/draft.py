@@ -36,8 +36,12 @@ class DraftItemInput(_Input):
 
 class OrderDraftInput(_Input):
     customer_id: str | None = Field(None, description="From search_customer. Never invent one")
-    phone_order: bool = Field(False, description="True if no gold was handed over yet")
-    weight: float | None = Field(None, gt=0, description="Gold received in grams, if said")
+    phone_order: bool = Field(
+        False, description="Only true if the order came by phone and no gold was given yet"
+    )
+    weight: float | None = Field(
+        None, gt=0, description="Gold received in grams, only if said. Else worked out from touch"
+    )
     fineness: float | None = Field(None, gt=0, le=100)
     touch_value: float | None = Field(None, gt=0)
     touch_type: TouchType = "half"

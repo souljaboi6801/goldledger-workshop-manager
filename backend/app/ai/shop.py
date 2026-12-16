@@ -25,7 +25,7 @@ from app.services.weight_calc import to_decimal
 
 SHOP_TIME = ZoneInfo("Asia/Kolkata")
 MAX_CUSTOMERS = 5
-MAX_BILLS = 20
+MAX_BILLS = 10
 
 Status = Literal["receiving", "pending", "processing", "completed", "delivered"]
 

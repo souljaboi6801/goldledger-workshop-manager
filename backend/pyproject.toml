@@ -46,6 +46,11 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
+evals = [
+    "langchain-core>=1.9.5",
+    "langchain-google-genai>=4.6.0",
+    "langchain-groq>=1.2.1",
+]
 
 [tool.ruff.lint.isort]
 # backend/alembic/ is the migrations folder, not the library.

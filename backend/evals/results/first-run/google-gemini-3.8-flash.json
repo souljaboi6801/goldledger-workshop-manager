@@ -1,0 +1,109 @@
+[
+ {
+  "case": "misspelled name",
+  "ok": true,
+  "problems": [],
+  "answer": "Neenga kekkardhu Murugan K (Erode) ah nu confirm pannunga. Avanga thaan na, due solren.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Murugen"
+    }
+   },
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Murugan"
+    }
+   }
+  ],
+  "seconds": 25.2,
+  "tokens_in": 3817,
+  "tokens_out": 807
+ },
+ {
+  "case": "unclear name",
+  "ok": true,
+  "problems": [],
+  "answer": "There are multiple customers with that name: Ashok Kumar (Madurai), Dinesh Kumar (Salem), and Senthil Kumar (Karur). Which Kumar are you referring to?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Kumar"
+    }
+   }
+  ],
+  "seconds": 16.3,
+  "tokens_in": 2362,
+  "tokens_out": 184
+ },
+ {
+  "case": "unknown customer",
+  "ok": true,
+  "problems": [],
+  "answer": "Xavier Thomas endra customer name records-la illa. Customer name sariya check panni solla mudiyuma?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Xavier Thomas"
+    }
+   },
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Xavier"
+    }
+   },
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Thomas"
+    }
+   },
+   {
+    "name": "list_orders",
+    "args": {}
+   }
+  ],
+  "seconds": 12.8,
+  "tokens_in": 8196,
+  "tokens_out": 560
+ },
+ {
+  "case": "overdue bills",
+  "ok": true,
+  "problems": [],
+  "answer": "There are 14 bills overdue for delivery right now.",
+  "tools": [
+   {
+    "name": "list_orders",
+    "args": {
+     "overdue_only": true
+    }
+   }
+  ],
+  "seconds": 20.8,
+  "tokens_in": 4775,
+  "tokens_out": 170
+ },
+ {
+  "case": "yesterday",
+  "ok": true,
+  "problems": [],
+  "answer": "Yesterday, we finished 3 bills. Customers paid in 1.920 grams of gold (and 7.010 grams was received for orders).",
+  "tools": [
+   {
+    "name": "get_daily_summary",
+    "args": {
+     "day": "2026-12-16"
+    }
+   }
+  ],
+  "seconds": 15.9,
+  "tokens_in": 2435,
+  "tokens_out": 539
+ }
+]

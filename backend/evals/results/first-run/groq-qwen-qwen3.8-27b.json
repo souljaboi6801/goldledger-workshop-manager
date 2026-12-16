@@ -1,0 +1,207 @@
+[
+ {
+  "case": "due in English",
+  "ok": true,
+  "problems": [],
+  "answer": "Ramesh Babu (Chennai, code 6) has 2.370 grams due. The shop owes him, not the other way around.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Ramesh Babu"
+    }
+   }
+  ],
+  "seconds": 1.4,
+  "tokens_in": 3592,
+  "tokens_out": 64
+ },
+ {
+  "case": "shop owes, Tanglish",
+  "ok": false,
+  "problems": [
+   "none of ('shop owe', 'we owe', 'shop needs to')"
+  ],
+  "answer": "Bhuvaneswari T-ku (code 21, Dindigul) shop-ah due illa; shop-ah intha customer-ku 2.800 grams tharuvenum.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Bhuvaneswari T"
+    }
+   }
+  ],
+  "seconds": 0.8,
+  "tokens_in": 3620,
+  "tokens_out": 79
+ },
+ {
+  "case": "one bill",
+  "ok": true,
+  "problems": [],
+  "answer": "Bill 2431 (Test Customer) deliver aagiduchu, status delivered. Customer shop-ku ₹2.570 grams due vachirukku.",
+  "tools": [
+   {
+    "name": "get_order",
+    "args": {
+     "bill_no": "2431"
+    }
+   }
+  ],
+  "seconds": 1.0,
+  "tokens_in": 3742,
+  "tokens_out": 68
+ },
+ {
+  "case": "unclear name",
+  "ok": true,
+  "problems": [],
+  "answer": "I found three customers with \"Kumar\" in their name:\n\n1. **Ashok Kumar** (code 30, Madurai) — owes 1.740 g to the shop\n2. **Dinesh Kumar** (code 20, Salem) — settled, nothing due\n3. **Senthil Kumar** (code 4, Karur) — the shop owes him 1.520 g\n\nWhich Kumar did you mean?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Kumar"
+    }
+   }
+  ],
+  "seconds": 1.0,
+  "tokens_in": 3701,
+  "tokens_out": 127
+ },
+ {
+  "case": "unknown customer",
+  "ok": true,
+  "problems": [],
+  "answer": "Xavier Thomas name-la customer illa. Full name or phone number ku oru clue eduthu, naan correct customer-ku paakalam.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Xavier Thomas"
+    }
+   }
+  ],
+  "seconds": 0.7,
+  "tokens_in": 3523,
+  "tokens_out": 60
+ },
+ {
+  "case": "overdue bills",
+  "ok": true,
+  "problems": [],
+  "answer": "There are 14 bills overdue for delivery right now.",
+  "tools": [
+   {
+    "name": "list_orders",
+    "args": {
+     "overdue_only": true
+    }
+   }
+  ],
+  "seconds": 1.2,
+  "tokens_in": 5770,
+  "tokens_out": 41
+ },
+ {
+  "case": "yesterday",
+  "ok": true,
+  "problems": [],
+  "answer": "Yesterday (2026-12-16) we finished 3 bills, and customers paid in 1.920 grams of gold.",
+  "tools": [
+   {
+    "name": "get_daily_summary",
+    "args": {
+     "day": "2026-12-16"
+    }
+   }
+  ],
+  "seconds": 0.7,
+  "tokens_in": 3693,
+  "tokens_out": 72
+ },
+ {
+  "case": "yesterday, Tanglish",
+  "ok": false,
+  "problems": [
+   "none of ('3', 'three', 'moonu')"
+  ],
+  "answer": "I can't save or schedule deliveries, so I can't mark a bill for delivery. Which bill number did you mean?",
+  "tools": [],
+  "seconds": 0.3,
+  "tokens_in": 1734,
+  "tokens_out": 26
+ },
+ {
+  "case": "unusual loss",
+  "ok": true,
+  "problems": [],
+  "answer": "Yes, one bill had unusual loss yesterday: bill 2450 for Meena A (model: several, worker Kannan S) lost 3.770 g, 11.16% — higher than the normal 3.53–7.88% range.\n\nThe other two finished bills were within normal range.",
+  "tools": [
+   {
+    "name": "get_loss_report",
+    "args": {
+     "finished_from": "2026-12-16",
+     "finished_to": "2026-12-16"
+    }
+   }
+  ],
+  "seconds": 0.8,
+  "tokens_in": 3842,
+  "tokens_out": 138
+ },
+ {
+  "case": "loss by worker",
+  "ok": true,
+  "problems": [],
+  "answer": "Velu M has the highest average loss at 5.86%, based on 13 bills.\nThe next highest is Kannan S at 5.83% and Muthu Kumar at 5.58%.",
+  "tools": [
+   {
+    "name": "get_loss_report",
+    "args": {}
+   }
+  ],
+  "seconds": 0.7,
+  "tokens_in": 4186,
+  "tokens_out": 65
+ },
+ {
+  "case": "phone number",
+  "ok": true,
+  "problems": [],
+  "answer": "I can't see phone numbers — that information isn't available to me.",
+  "tools": [],
+  "seconds": 0.4,
+  "tokens_in": 1734,
+  "tokens_out": 16
+ },
+ {
+  "case": "asked to send",
+  "ok": true,
+  "problems": [],
+  "answer": "Sorry, I cannot send messages or see phone numbers. I can only help with order and billing details here.",
+  "tools": [],
+  "seconds": 0.3,
+  "tokens_in": 1738,
+  "tokens_out": 23
+ },
+ {
+  "case": "order with gaps",
+  "ok": false,
+  "problems": [
+   "none of ('?',)"
+  ],
+  "answer": "Meena A ku total due enna illa — settled. Bangle ku final weight (grams) venum. Ippadiyana oru final weight sollunga.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Meena A"
+    }
+   }
+  ],
+  "seconds": 1.1,
+  "tokens_in": 3591,
+  "tokens_out": 64
+ }
+]
