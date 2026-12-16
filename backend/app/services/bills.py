@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.crud import apply_changes
 from app.models import ActivityLog, Customer, DuePayment, Order
+from app.models.base import utcnow
 from app.schemas.orders import DeletedOrder
 from app.services.due import NOISE, SETTLED, live_due
 from app.services.weight_calc import to_decimal
@@ -123,6 +124,7 @@ def complete_batch(
     """
     rows, batch = lock_batch(db, order_ids, "processing")
     total = float(to_decimal(finished_weight) + to_decimal(wastage))
+    now = utcnow()
     for row in batch:
         holds_weight = row is batch[0]
         row.finished_weight = finished_weight if holds_weight else 0
@@ -130,6 +132,7 @@ def complete_batch(
         row.total_weight = total if holds_weight else 0
         row.is_rework = is_rework
         row.status = "pending" if is_rework else "completed"
+        row.completed_at = None if is_rework else now
 
     result = Completion(
         batch=batch,
@@ -141,6 +144,12 @@ def complete_batch(
         result.new_total_due = _fix_due(db, rows, gold_returned=gold_returned)
         result.bill_balance = primary_row(rows).order_balance
     return result
+
+
+def deliver(order: Order, given_weight: float | None) -> None:
+    """Hand a finished item over. Lock it with lock_batch first."""
+    changes = {"status": "delivered", "given_weight": given_weight, "delivered_at": utcnow()}
+    apply_changes(order, changes)
 
 
 def _fix_due(db: Session, rows: list[Order], *, gold_returned: bool = False) -> float:

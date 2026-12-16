@@ -102,6 +102,13 @@ def test_weights_and_dues_follow_the_app_rules(local_db, allow_local):
         )
         assert order.weight == float(weight)
     assert len(bills) == 80
+    for order in orders:
+        assert bool(order.completed_at) == (order.status in ("completed", "delivered"))
+        assert bool(order.delivered_at) == (order.status == "delivered")
+        if order.completed_at:
+            assert order.rec_date < order.completed_at
+        if order.delivered_at:
+            assert order.completed_at < order.delivered_at
 
     totals = defaultdict(float)
     for first, *others in bills.values():

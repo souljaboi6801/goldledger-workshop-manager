@@ -21,7 +21,7 @@ ORDER_KEYS = {
     "balance", "wastage", "makingCharges", "expectedDelivery", "finishedWeight", "totalWeight",
     "givenWeight", "orderBalance", "originalBalance", "status", "processingConfirmed",
     "processingConfirmedAt", "goldReturnedImmediately", "isRework", "remarks", "weightRemarks",
-    "createdAt", "updatedAt",
+    "createdAt", "updatedAt", "completedAt", "deliveredAt",
 }  # fmt: skip
 
 

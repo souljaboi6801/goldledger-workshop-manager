@@ -1,12 +1,14 @@
 """The demo shop: invented customers, orders, dues, rates and expenses.
 
 Ported from v1's seed-demo.ts. The same random numbers in the same order give the same shop
-every time; only the dates move, so that the newest bills are always a few days old.
+every time; only the dates move, so that some bills always came in, were finished and were picked
+up yesterday.
 """
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
+from itertools import pairwise
 from typing import Any
 
 from sqlalchemy import delete, func, insert, select, text
@@ -33,6 +35,7 @@ DEMO_PROJECT = "bhrlabsvmsfwfryougpd"  # gold-due-dev. Not a secret: part of its
 SEED = 20261215
 IST = timezone(timedelta(hours=5, minutes=30))
 BILL_COUNT = 80
+HIGH_LOSS_BILL = 50  # finished yesterday with twice the usual wastage, for the loss report
 RESET_LOCK = 20261216  # any fixed number: two resets never run at the same time
 
 # Children first, so that the foreign keys allow it. The login tables are not in the list.
@@ -168,6 +171,15 @@ def _status(index: int) -> str:
     return "receiving"
 
 
+def _age(index: int) -> int:
+    """How many days ago a bill came in. Bills in work are recent, delivered ones are older."""
+    points = [(0, 75), (34, 20), (50, 9), (62, 5), (74, 2), (BILL_COUNT - 1, 1)]
+    for (start, old), (end, new) in pairwise(points):
+        if index <= end:
+            return old - (index - start) * (old - new) // (end - start)
+    return 1
+
+
 class _Shop:
     # The order of the random calls matters: changing it changes the whole shop.
 
@@ -203,7 +215,17 @@ class _Shop:
         return min(local.astimezone(UTC).replace(tzinfo=None), self.now)
 
     def later(self, date: datetime, days: int) -> datetime:
-        return min(date + timedelta(days=days), self.now - timedelta(minutes=1))
+        """Some days later at the same time of day, but yesterday at the latest."""
+        return date + timedelta(days=max(0, min(days, self.days_until_yesterday(date))))
+
+    def days_until_yesterday(self, date: datetime) -> int:
+        today = self.now.replace(tzinfo=UTC).astimezone(IST).date()
+        return (today - date.replace(tzinfo=UTC).astimezone(IST).date()).days - 1
+
+    def after(self, done: datetime, days: int) -> datetime:
+        """Like later(), but spread over the days there are, not all on yesterday."""
+        free = self.days_until_yesterday(done)
+        return self.later(done, 1 + (days - 1) % free if free > 0 else 0)
 
     def new_id(self, date: datetime) -> str:
         """A cuid that sorts by `date`, so the first item of a bill has the lowest id."""
@@ -345,7 +367,7 @@ class _Shop:
 
     def plan_bill(self, i: int) -> dict[str, Any]:
         r, status = self.r, _status(i)
-        received = self.days_ago(75 - i * 74 // BILL_COUNT, r.int(10, 19))
+        received = self.days_ago(_age(i), r.int(10, 19))
         # Customer 1 has a settled bill, an open due and an order in work.
         customer = 0 if i in (5, 30, 55) else r.int(1, len(CUSTOMERS) - 1)
         phone_order = status in ("pending", "receiving") and r.chance(0.12)
@@ -417,6 +439,7 @@ class _Shop:
             "rework": False,
             "items": items,
             "completed": None,
+            "delivered": None,
             "target": {5: "settled", 30: "owes"}.get(i, target),
             "balance": Decimal(0),
             "returned": False,
@@ -440,10 +463,17 @@ class _Shop:
             self.weigh(bill)
             if bill["rework"]:
                 continue  # back to pending: no due yet
-            done = bill["completed"] = self.later(bill["received"], r.int(4, 9))
+            days = r.int(4, 9)
+            if 48 <= bill["number"] <= 50:
+                days = 99  # three bills were finished yesterday
+            done = bill["completed"] = self.later(bill["received"], days)
+            if bill["status"] == "delivered":
+                # The last three were picked up yesterday.
+                wait = 99 if bill["number"] > 31 else 1 + bill["number"] % 4
+                bill["delivered"] = self.later(done, wait)
             events.append((done, lambda bill=bill: self.complete(bill)))
 
-            paid_at = self.later(done, r.int(1, 20))
+            paid_at = self.after(done, r.int(1, 20))
             target = bill["target"]
             # Bill 31 keeps customer 1's due open.
             if target == "settled" or (
@@ -475,7 +505,10 @@ class _Shop:
         total = float(sum(item["final_weight"] for item in items))
         for batch in batches:
             part = used * float(sum(item["final_weight"] for item in batch)) / total
-            wastage = _floor(part * r.between(0.04, 0.07))
+            share = r.between(0.04, 0.07)
+            if bill["number"] == HIGH_LOSS_BILL:
+                share *= 2
+            wastage = _floor(part * share)
             for item in batch:
                 item["finished_weight"], item["wastage"] = Decimal(0), Decimal(0)
             batch[0]["finished_weight"] = _floor(part - float(wastage))
@@ -603,7 +636,9 @@ class _Shop:
                     "remarks": item["remarks"],
                     "weight_remarks": bill["weight_remarks"],
                     "created_at": bill["received"],
-                    "updated_at": bill["completed"] or bill["received"],
+                    "updated_at": bill["delivered"] or bill["completed"] or bill["received"],
+                    "completed_at": bill["completed"],
+                    "delivered_at": bill["delivered"],
                 }
             )
 

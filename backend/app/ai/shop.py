@@ -6,6 +6,7 @@ need them, and what it never sees it cannot repeat. Nothing here writes to the d
 """
 
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from difflib import get_close_matches
@@ -64,6 +65,9 @@ class Bill(BaseModel):
     customer_id: str
     customer: str
     received_on: date
+    # None: not yet, or not known for old bills.
+    finished_on: date | None
+    delivered_on: date | None
     status: str
     gold_received_grams: str
     finished_grams: str | None
@@ -89,6 +93,9 @@ class DailySummary(BaseModel):
     day: date
     bills_received: int
     gold_received_grams: str
+    # Counted on the day the last item of a bill was finished or handed over.
+    bills_finished: int
+    bills_delivered: int
     payments: int
     gold_paid_by_customers_grams: str
     gold_returned_by_shop_grams: str
@@ -121,6 +128,12 @@ def today() -> date:
 def shop_day(moment: datetime) -> date:
     """The day in the shop. The database stores UTC without a timezone."""
     return moment.replace(tzinfo=UTC).astimezone(SHOP_TIME).date()
+
+
+def last_day(moments: Iterable[datetime | None]) -> date | None:
+    """The day the last item was ready. None if any item has no date yet."""
+    known = list(moments)
+    return None if None in known else shop_day(max(known))
 
 
 def day_start(day: date) -> datetime:
@@ -239,13 +252,25 @@ def list_orders(
 
 
 def get_daily_summary(db: Session, day: date) -> DailySummary:
-    """What came in on one day, and how the shop stands now.
-
-    Finished and delivered bills are only counted as they are now: the database does not say
-    on which day that happened.
-    """
+    """What happened on one day, and how the shop stands now."""
     start, end = day_start(day), day_start(day + timedelta(days=1))
     received = group_bills(orders_for_bill(db, (Order.rec_date >= start) & (Order.rec_date < end)))
+    touched = [
+        _bill(rows)
+        for rows in group_bills(
+            orders_for_bill(
+                db,
+                Order.bill_no.in_(
+                    select(Order.bill_no).where(
+                        or_(
+                            (Order.completed_at >= start) & (Order.completed_at < end),
+                            (Order.delivered_at >= start) & (Order.delivered_at < end),
+                        )
+                    )
+                ),
+            )
+        )
+    ]
     payments = db.scalars(
         select(DuePayment).where(DuePayment.paid_at >= start, DuePayment.paid_at < end)
     ).all()
@@ -271,6 +296,8 @@ def get_daily_summary(db: Session, day: date) -> DailySummary:
         gold_received_grams=grams(
             sum((to_decimal(primary_row(rows).weight) for rows in received), Decimal(0))
         ),
+        bills_finished=sum(bill.finished_on == day for bill in touched),
+        bills_delivered=sum(bill.delivered_on == day for bill in touched),
         payments=len(payments),
         gold_paid_by_customers_grams=grams(paid),
         gold_returned_by_shop_grams=grams(returned),
@@ -308,6 +335,8 @@ def _bill(rows: list[Order]) -> Bill:
         customer_id=first.customer_id,
         customer=first.customer.name,
         received_on=shop_day(first.rec_date),
+        finished_on=last_day(row.completed_at for row in rows),
+        delivered_on=last_day(row.delivered_at for row in rows),
         status=statuses.pop() if len(statuses) == 1 else "items at different stages",
         gold_received_grams=grams(first.weight),
         finished_grams=grams(sum(to_decimal(r.finished_weight) for r in finished))

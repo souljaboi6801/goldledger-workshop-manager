@@ -475,3 +475,26 @@ def test_add_weight_while_the_bill_is_finished(in_processing, local_engine, loca
         )
         assert not [result for result in results if isinstance(result, Exception)]
         assert total_due(local_db) - before == 0.5
+
+
+def test_finish_and_delivery_dates_are_saved(admin, in_processing):
+    """Both ways to finish and to deliver. Rework is not finished, so it gets no date."""
+    single, batch = in_processing(), in_processing(2, bill_no="B-2", token_no=2)
+    body = {"finishedWeight": 9, "wastage": 0.5}
+    again = admin.post(f"/orders/{single[0]}/complete", json=body | {"isRework": True}).json()
+    assert (again["data"]["status"], again["data"]["completedAt"]) == ("pending", None)
+
+    employee = again["data"]["employeeId"]
+    assert (
+        admin.post(f"/orders/{single[0]}/assign", json={"employeeId": employee}).status_code == 200
+    )
+    done = admin.post(f"/orders/{single[0]}/complete", json=body).json()["data"]
+    assert done["completedAt"] and done["deliveredAt"] is None
+    delivered = admin.post(f"/orders/{single[0]}/deliver", json={}).json()["data"]
+    assert delivered["completedAt"] == done["completedAt"] <= delivered["deliveredAt"]
+
+    finish(admin, batch)
+    assert admin.post("/orders/deliver-batch", json={"orderIds": batch}).status_code == 200
+    rows = admin.get("/orders/bill-group?billNo=B-2&tokenNo=2").json()["items"]
+    assert len({(row["completedAt"], row["deliveredAt"]) for row in rows}) == 1
+    assert all(row["deliveredAt"] for row in rows)

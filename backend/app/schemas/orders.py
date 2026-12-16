@@ -51,6 +51,8 @@ class OrderOut(ResponseModel):
     weight_remarks: str | None
     created_at: JsDatetime
     updated_at: JsDatetime
+    completed_at: JsDatetime | None
+    delivered_at: JsDatetime | None
 
 
 class OrderWithMasters(OrderOut):

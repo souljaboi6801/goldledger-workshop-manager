@@ -10,6 +10,7 @@ from app.ai import draft, loss, shop
 from app.ai.draft import DraftItemInput, OrderDraftInput, create_order_draft
 from app.ai.loss import get_loss_report
 from app.models import Customer, Employee, Model, Order
+from app.models.base import utcnow
 from app.services.demo_data import replace_demo_data
 from tests.test_orders import finish
 
@@ -176,7 +177,7 @@ def test_loss_of_a_period_is_compared_with_all_bills(local_db, due_bill):
         due_bill(token, 0, wastage=0.5)
     due_bill(10, 0, wastage=2)
     local_db.execute(
-        update(Order).where(Order.bill_no == "B-10").values(rec_date=datetime(2026, 11, 1))
+        update(Order).where(Order.bill_no == "B-10").values(completed_at=datetime(2026, 11, 1))
     )
     local_db.commit()
     november = get_loss_report(local_db, date(2026, 11, 1), date(2026, 11, 30))
@@ -272,3 +273,40 @@ def test_tools_agree_with_the_demo_shop(local_db, monkeypatch):
         assert float(total) == pytest.approx(customer.total_due, abs=0.0015), customer.name
     report = get_loss_report(local_db)
     assert report.enough_bills and report.bills_checked > 30
+
+
+def test_finished_and_delivered_days(admin, local_db, in_processing):
+    ids = in_processing(2)
+    finish(admin, ids[:1], 5, 0.5)
+    now = shop.shop_day(utcnow())
+
+    def day():
+        summary = shop.get_daily_summary(local_db, now)
+        [bill] = shop.get_order(local_db, "B-1").bills
+        local_db.rollback()
+        return summary.bills_finished, summary.bills_delivered, bill.finished_on, bill.delivered_on
+
+    assert day() == (0, 0, None, None)  # one of two items: the bill is not finished
+    finish(admin, ids[1:], 5, 0.5)
+    assert day() == (1, 0, now, None)
+    assert admin.post(f"/orders/{ids[0]}/deliver", json={}).status_code == 200
+    assert day() == (1, 0, now, None)
+    assert admin.post("/orders/deliver-batch", json={"orderIds": ids[1:]}).status_code == 200
+    assert day() == (1, 1, now, now)
+    assert shop.get_daily_summary(local_db, now - timedelta(days=1)).bills_finished == 0
+
+
+def test_the_demo_shop_has_news_every_morning(local_db, monkeypatch):
+    monkeypatch.setattr("app.services.demo_data.is_demo_database", lambda url: True)
+    for now in (datetime(2026, 12, 16, 20, 47), datetime(2027, 3, 1, 8, 0)):  # night and daytime
+        monkeypatch.setattr("app.services.demo_data.utcnow", lambda now=now: now)
+        replace_demo_data(local_db)
+        yesterday = shop.shop_day(now) - timedelta(days=1)
+        summary = shop.get_daily_summary(local_db, yesterday)
+        assert summary.bills_received >= 1
+        assert summary.bills_finished == 3
+        assert summary.bills_delivered == 3
+        assert summary.payments >= 1
+        loss_report = get_loss_report(local_db, yesterday, yesterday)
+        assert [b.bill_no for b in loss_report.unusual_bills] == ["2450"]
+        local_db.rollback()

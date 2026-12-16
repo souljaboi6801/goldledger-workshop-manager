@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.shop import grams, group_bills, shop_day
+from app.ai.shop import grams, group_bills, last_day
 from app.models import Order
 from app.services.bills import DONE, is_done, primary_row
 from app.services.order_queries import orders_for_bill
@@ -37,7 +37,7 @@ class UnusualBill(BaseModel):
     bill_no: str
     token_no: int
     order_id: str
-    received_on: date
+    finished_on: date | None
     customer: str
     model: str
     employee: str
@@ -56,8 +56,8 @@ class GroupLoss(BaseModel):
 
 
 class LossReport(BaseModel):
-    received_from: date | None
-    received_to: date | None
+    finished_from: date | None
+    finished_to: date | None
     bills_checked: int
     # False: too few finished bills to say what is usual, so nothing is marked.
     enough_bills: bool
@@ -72,7 +72,9 @@ class _Loss:
         self.wastage = sum((to_decimal(row.wastage) for row in rows), Decimal(0))
         self.used = self.wastage + sum(to_decimal(row.finished_weight) for row in rows)
         self.percent = self.wastage / self.used * 100 if self.used > 0 else None
-        self.day = shop_day(self.first.rec_date)
+        # None for bills finished before the date was saved: they count for what is usual,
+        # but belong to no period.
+        self.day = last_day(row.completed_at for row in rows)
         # A bill is weighed as a whole, so its loss belongs to one model or employee only if
         # all items share it.
         self.model = _shared(row.model.name if row.model else "no model" for row in rows)
@@ -85,9 +87,9 @@ def _shared(names) -> str:
 
 
 def get_loss_report(
-    db: Session, received_from: date | None = None, received_to: date | None = None
+    db: Session, finished_from: date | None = None, finished_to: date | None = None
 ) -> LossReport:
-    """Unusual bills received in the period, compared with all finished bills."""
+    """Unusual bills finished in the period, compared with all finished bills."""
     orders = orders_for_bill(
         db, Order.bill_no.in_(select(Order.bill_no).where(Order.status.in_(DONE)))
     )
@@ -107,8 +109,8 @@ def get_loss_report(
     period = [
         loss
         for loss in losses
-        if (received_from is None or loss.day >= received_from)
-        and (received_to is None or loss.day <= received_to)
+        if (finished_from is None or (loss.day and loss.day >= finished_from))
+        and (finished_to is None or (loss.day and loss.day <= finished_to))
     ]
     unusual = []
     for loss in period:
@@ -117,8 +119,8 @@ def get_loss_report(
             unusual.append((loss, normal))
     unusual.sort(key=lambda pair: pair[0].percent, reverse=True)
     return LossReport(
-        received_from=received_from,
-        received_to=received_to,
+        finished_from=finished_from,
+        finished_to=finished_to,
         bills_checked=len(period),
         enough_bills=overall is not None,
         unusual_bills=[_unusual(loss, *normal) for loss, normal in unusual],
@@ -147,7 +149,7 @@ def _unusual(loss: _Loss, low: Decimal, high: Decimal, normal: Range) -> Unusual
         bill_no=loss.first.bill_no,
         token_no=loss.first.token_no,
         order_id=loss.first.id,
-        received_on=loss.day,
+        finished_on=loss.day,
         customer=loss.first.customer.name,
         model=loss.model,
         employee=loss.employee,

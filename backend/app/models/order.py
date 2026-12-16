@@ -77,6 +77,9 @@ class Order(Base):
     weight_remarks: Mapped[str | None]
     created_at: Mapped[CreatedAt]
     updated_at: Mapped[UpdatedAt]
+    # Empty for orders finished before these columns existed.
+    completed_at: Mapped[datetime | None]
+    delivered_at: Mapped[datetime | None]
 
     customer: Mapped[Customer] = relationship(back_populates="orders")
     model: Mapped[Model | None] = relationship(back_populates="orders")

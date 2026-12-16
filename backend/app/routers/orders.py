@@ -265,7 +265,7 @@ def _complete(db: Session, order_ids: list[str], body: Complete) -> bills.Comple
 @router.post("/{order_id}/deliver", response_model=DataResponse[OrderOut])
 def deliver(order_id: str, body: Deliver, db: Db):
     _, [order] = bills.lock_batch(db, [order_id], "completed")
-    apply_changes(order, {"status": "delivered", "given_weight": body.given_weight})
+    bills.deliver(order, body.given_weight)
     db.commit()
     return {"data": order}
 
@@ -274,7 +274,7 @@ def deliver(order_id: str, body: Deliver, db: Db):
 def deliver_batch(body: BatchIds, db: Db):
     rows, batch = bills.lock_batch(db, body.order_ids, "completed")
     for order in batch:
-        apply_changes(order, {"status": "delivered", "given_weight": order.weight})
+        bills.deliver(order, order.weight)
     db.commit()
     return {
         "whatsapp": notify.delivery(db, batch),
