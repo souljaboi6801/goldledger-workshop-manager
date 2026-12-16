@@ -1,4 +1,4 @@
-# Migration Plan — Next.js API + Prisma → FastAPI (Python)
+# Plan — v2 rebuild: Next.js API + Prisma → FastAPI (Python)
 
 Status legend: [ ] todo  [x] done. Update this file at the end of each phase.
 
@@ -6,11 +6,11 @@ Run order: Phases 1 → 7, then 9, then 10, then 8. The UI redesign comes after 
 features so the chat and approval screens get the new design too.
 
 ## Milestones
-- **v1 Public:** Phases 1–7 + Phase 9 (deploy + demo login)
-- **v1.1 AI:** Phase 10
-- **v1.2 Polish:** Phase 8 (UI redesign) + MCP server + optional multi-agent experiment
+- **v2.0 Public:** Phases 1–7 + Phase 9 (deploy + demo login)
+- **v2.1 AI:** Phase 10
+- **v2.2 Polish:** Phase 8 (UI redesign) + MCP server + optional multi-agent experiment
 
-Note: v1 deploys with the current UI; Phase 9 steps are re-run after later milestones.
+Note: v2.0 deploys with the current UI; Phase 9 steps are re-run after later milestones.
 
 ## Phase 0 — Safe copy setup
 - [x] Repo cloned, remote points to gold-due-python only, pre-push guard installed
@@ -74,7 +74,7 @@ Done when: all master screens work on the Python API.
          processing, so the due is added exactly once.
       5. Tests on a local Postgres: ids out of creation order, two last batches completed
          at once, the same batch sent twice, two bills submitted with the same number.
-- [ ] Fix both multi-item bugs in docs/known-issues-original-app.md (add-weight on a
+- [ ] Fix both multi-item bugs in docs/known-issues-v1.md (add-weight on a
       non-primary item, deleting the primary item), with tests that show the old wrong
       result and the new correct one
 - [ ] All 7 order tabs + edit-orders switched
@@ -101,7 +101,7 @@ Done when: test messages arrive on my number only.
 - [ ] Frontend and backend ready for Vercel (FastAPI on the Python runtime, no Dockerfile);
       the deployment itself is Phase 9
 - [ ] Full side-by-side check: old app vs new app on the same data
-- No cut-over plan: this project is a portfolio demo and does not replace the live app
+- No cut-over plan: this project is a portfolio demo and does not replace v1
 Done when: I sign off.
 
 ## Phase 8 — Modern UI redesign
@@ -126,28 +126,33 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
         - Secondary: a smaller "Admin login (email + 2FA)" section below an "or"
           divider. Admin keeps full server-side 2FA.
       • Demo session: a dedicated demo user/role; 2FA skipped ONLY for it; session
-        expires after a few hours; rate limits and the daily AI cap (v1.1) are applied
+        expires after a few hours; rate limits and the daily AI cap (v2.1) are applied
         per demo session.
       • Abuse limits: new demo sessions are also limited per IP address, so clicking the
         button again does not give unlimited AI use.
       • Demo rules: WhatsApp/email never actually sent (preview only); everything can
         be tried; data resets nightly.
       • A slim "Demo mode — data resets every night" banner on every page, with a link
-        to the GitHub repo (and to the 2-minute video from v1.1).
-      • v1.1: a short welcome hint on first visit, e.g. "Try asking: How much gold is due from
+        to the GitHub repo (and to the 2-minute video from v2.1).
+      • v2.1: a short welcome hint on first visit, e.g. "Try asking: How much gold is due from
         Ramesh?" or tap 🎤 and speak an order.
-      • v1.1: friendly message when the daily AI limit is reached: "Today's AI demo limit is
+      • v2.1: friendly message when the daily AI limit is reached: "Today's AI demo limit is
         reached — watch the 2-minute video instead" with the video link.
       • Works on mobile.
+- [ ] Label under the demo button: "Portfolio demo · fictional shop and data"
+- [ ] "About this project" page in the app (linked from the login page and the demo
+      banner), in first person: what the app does, that v1 was built for a real
+      workshop, why v2 was rebuilt, that the demo uses a fictional shop and
+      generated data, links to the video, GitHub and decisions log
 - [ ] Rate limiting on the auth endpoints (request-otp, verify-otp) and on demo session
       creation
-- [ ] Protected job endpoints: /jobs/reset-demo, and /jobs/morning-run (v1.1). /health stays
+- [ ] Protected job endpoints: /jobs/reset-demo, and /jobs/morning-run (v2.1). /health stays
       public for the uptime monitor and shows only ok/not ok
 - [ ] GitHub Actions:
       - ci.yml: ruff + pytest (backend), lint + build (frontend) on every push/PR
       - keepalive: weekly call to /health so Supabase never pauses
       - reset-demo: nightly call to /jobs/reset-demo (re-seeds demo data)
-      - morning-run (v1.1): daily, starts the Phase 10 morning workflow. It drafts the due
+      - morning-run (v2.1): daily, starts the Phase 10 morning workflow. It drafts the due
         reminders and waits for approval; nothing is sent automatically. Approved
         messages go only to DEMO_OWNER_PHONE
 - [ ] Alembic migrations run before each backend deploy
@@ -161,16 +166,16 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
 - [ ] Sentry (free tier) error tracking on backend and frontend; alerts to my email;
       no personal data sent
 - [ ] README badges and numbers: CI status, test count, parity tests, eval score
-      (eval score added after v1.1)
+      (eval score added after v2.1)
 - [ ] Uptime monitor on the live demo URL with email alerts
 - [ ] Portfolio README: live demo link, short description, architecture diagram
       (Mermaid), tech stack, screenshot gallery, how to run locally, what I learned
 - [ ] Pre-public checklist (before the squash below):
-      - STOP and remind me to save a private copy of docs/known-issues-original-app.md.
+      - STOP and remind me to save a private copy of docs/known-issues-v1.md.
         Wait until I confirm that I have it
-      - Remove docs/known-issues-original-app.md and confirm the history squash removes it
+      - Remove docs/known-issues-v1.md and confirm the history squash removes it
         from git history
-      - Reword the other hints about the live app's gaps (docs/decisions.md, this plan)
+      - Reword the other hints about v1's gaps (README.md, docs/decisions.md, this plan)
 - [ ] Git history squashed into a fresh history and repo made public — ONLY after
       I approve
 Done when: the live demo link works from a fresh browser and I sign off.
@@ -207,7 +212,7 @@ are fixed (morning run). No router, no multi-agent in the main build.
       The AI never computes numbers. Merge into one morning report → owner approval
       screen (interrupt) → reminders sent only after approval. Postgres checkpointer.
       Built and tested locally first; then its GitHub Actions trigger is connected (the
-      Phase 9 steps are re-run for v1.1).
+      Phase 9 steps are re-run for v2.1).
       Replaces the old automatic due-reminders job.
 - [ ] LangSmith tracing on the agent and the workflow (@traceable for non-LangChain code)
 - [ ] LangSmith evals: ~40 ledger questions, ~30 Tanglish orders (text) + ~20 voice
@@ -220,9 +225,9 @@ are fixed (morning run). No router, no multi-agent in the main build.
       AI_DAILY_BUDGET_USD
 - [ ] Portfolio hero flow (2-min video script in docs/): voice note → order draft →
       confirm → bill → next morning report with loss alert → approve reminder → sent
-Done when: all v1.1 features work end to end, evals pass at an agreed score, and I sign off.
+Done when: all v2.1 features work end to end, evals pass at an agreed score, and I sign off.
 
-### After Phase 8 (v1.2)
+### After Phase 8 (v2.2)
 - [ ] MCP server (read-only tools incl. get_loss_report) usable from Claude Desktop, with
       setup steps in README
 - [ ] Optional experiment (last): build a supervisor multi-agent version of the morning

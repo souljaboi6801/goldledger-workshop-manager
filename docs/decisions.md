@@ -18,7 +18,7 @@ decision changes, add a new entry that says which one it replaces.
 - **Date:** 2026-12-15
 - **Decision:** Keep the Next.js/React screens. Only their API calls change, and the JSON shapes
   stay the same.
-- **Options considered:** rewrite the frontend; redesign it during the migration; keep it.
+- **Options considered:** rewrite the frontend; redesign it during the rebuild; keep it.
 - **Why:** one thing changes at a time, so a wrong number can only come from the backend. Each
   module is switched only after its backend tests pass.
 - **Trade-offs:** the API inherits the old response shapes, and the UI redesign waits for Phase 8.
@@ -45,7 +45,7 @@ decision changes, add a new entry that says which one it replaces.
 - **Date:** 2026-12-16
 - **Decision:** After the emailed code is verified, the backend records the login's `session_id` in
   `two_factor_sessions`. Protected endpoints reject any session that is not recorded.
-- **Options considered:** keep the browser-only check of the original app; enforce it in the API.
+- **Options considered:** keep the browser-only check of v1; enforce it in the API.
 - **Why:** Supabase issues a valid token as soon as the password is right. If only the browser
   checks the code, the password alone is enough to use the API.
 - **Trade-offs:** one extra table and one extra lookup per request. Screens still on the old
@@ -122,3 +122,14 @@ decision changes, add a new entry that says which one it replaces.
 - **Trade-offs:** an open door that needs its own limits: short sessions, rate limits per session and
   per IP, one total daily AI cost cap, preview-only messages and a nightly reset. Visitors share the
   same data until the reset.
+
+## 13. Project framing
+- **Date:** 2026-12-16
+- **Decision:** Presented as my own project (v1 → v2 rebuild), not a migration. The real client is
+  kept private, and the demo uses fictional data. Milestones are numbered v2.0, v2.1 and v2.2.
+- **Options considered:** present it as a backend migration; present it as a new app with no
+  history; present it as a rebuild of my own v1.
+- **Why:** it is the true story: I built v1 for a real workshop, learned where it was weak, and
+  rebuilt it with a tested backend and proper security.
+- **Trade-offs:** v1 cannot be shown, so what I say about it cannot be checked by a reader. The
+  README must stay honest and must not point to the shop or to open weaknesses in v1.

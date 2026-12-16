@@ -1,4 +1,4 @@
-# Known issues in the original app
+# Known issues in v1
 
 ## Priority for the live app
 
@@ -11,13 +11,13 @@
 4. **The two multi-item bill bugs:** Add Weight on a non-primary item, and deleting the primary
    item (sections 1 and 2 below).
 
-Items 2 and 3 come from the RLS file in the original repo. The live project itself was not
+Items 2 and 3 come from the RLS file in the v1 repo. The live project itself was not
 checked, because this project never connects to it.
 
 ## Details of the bill bugs
 
-Bugs found while porting the Next.js API to Python. The live app still has them. The Python
-version fixes them (Phases 4 and 5), with tests that show the old and the new result.
+Bugs found while rebuilding the Next.js API in Python. The live app still has them. v2
+fixes them (Phases 4 and 5), with tests that show the old and the new result.
 
 Status: found by reading the code, not yet reproduced on a running app.
 
