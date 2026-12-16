@@ -154,7 +154,7 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       public for the uptime monitor and shows only ok/not ok
 - [ ] GitHub Actions:
       - ci.yml: ruff + pytest (backend), lint + build (frontend) on every push/PR
-      - keepalive: weekly call to /health so Supabase never pauses
+      - keepalive: weekly call to /health so Supabase never pauses (running since 2026-12-16)
       - reset-demo: nightly call to /jobs/reset-demo (running since 2026-12-16)
       - morning-run (v2.1): daily, starts the Phase 10 morning workflow. It drafts the due
         reminders and waits for approval; nothing is sent automatically. Approved

@@ -81,7 +81,7 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
 
 /** Facts side by side: as many in a row as fit. */
 function Facts({ children }: { children: React.ReactNode }) {
-  return <dl className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-5 gap-y-2.5 print:gap-y-1.5">{children}</dl>;
+  return <dl className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-5 gap-y-2.5 print:grid-cols-6 print:gap-x-3 print:gap-y-1.5">{children}</dl>;
 }
 
 function Row({ label, value, className, wide = false }: {
@@ -163,7 +163,7 @@ export function OrderBill({ items }: { items: BillOrder[] }) {
   const tone = (due: number) => (describeDue(due).side === "clear" ? "text-primary" : dueTone(due));
 
   return (
-    <div className="paper bg-background p-5 text-foreground print:p-0 print:leading-tight print:[zoom:0.94]">
+    <div className="paper bg-background p-5 text-foreground print:p-0 print:leading-tight print:[zoom:0.9]">
       <header className="text-center">
         <div className="text-[22px] font-semibold leading-tight text-primary">{SHOP_NAME}</div>
         <div className="text-sm text-muted-foreground">Gold Jewellery</div>

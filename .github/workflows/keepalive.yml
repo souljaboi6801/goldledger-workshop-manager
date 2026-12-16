@@ -1,0 +1,25 @@
+name: Weekly health check
+
+# Supabase pauses a free project that nobody uses for a week. /health asks the database a question,
+# so this keeps it awake, also when the nightly reset is switched off. A failed run sends an email.
+
+on:
+  schedule:
+    - cron: "43 9 * * 1"
+      timezone: "Asia/Kolkata"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    if: ${{ vars.API_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the backend if it and the database are well
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          curl --fail-with-body --silent --show-error --proto '=https' --max-time 30 \
+            --retry 3 --retry-delay 20 --retry-all-errors "${API_URL%/}/health"
