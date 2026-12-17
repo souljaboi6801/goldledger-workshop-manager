@@ -66,6 +66,6 @@ def test_instructions_give_todays_date_and_the_timezone():
 
 
 def test_tool_schemas_stay_short():
-    for tool in make_tools(None):
+    for tool in make_tools(None, lambda: ""):
         text = str(tool.args_schema)
         assert not any(word in text for word in ("$ref", "anyOf", "title"))

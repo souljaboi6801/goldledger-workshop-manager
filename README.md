@@ -84,7 +84,7 @@ projects.
 - **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, TanStack Query
 - **Backend:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic
 - **Database and login:** Supabase (Postgres and Auth)
-- **Quality:** 425 automated backend tests (pytest), Ruff, ESLint, GitHub Actions on every push
+- **Quality:** 466 automated backend tests (pytest), Ruff, ESLint, GitHub Actions on every push
 - **Hosting:** Vercel for frontend and backend, scheduled jobs on GitHub Actions
 - **Planned:** LangGraph, LangSmith, Sentry
 
@@ -96,8 +96,28 @@ writes text. Nothing is saved or sent without a person confirming it.
 
 ## Evals
 
-*Planned for v2.1.* Results for ledger questions, Tanglish orders, voice samples and reminder
-drafts will be shown here.
+**Choosing the model.** Three free models got the same 16 Tanglish and English orders (8 of them
+written before the first run) and 4 questions where a wrong filter or an unknown customer could
+mislead. Python checks every draft: a value the user did not say is taken out and asked for, dates
+are worked out in Python, and nothing gets a default.
+
+| Model | Before guards, 8 old | Run 1, 8 old | Run 1, 8 new (unseen) | Run 3, 8 old | Run 3, 8 new | Guard questions | Seconds per case |
+|---|---|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite | 3/8, 2 wrong | 3/8, 0 wrong | 2/8, 0 wrong | 5/8, 0 wrong | 6/8, 0 wrong | 4/4 | 1.5 |
+| GPT-OSS 120B (Groq) | 3/8, 3 wrong | 4/8, 0 wrong | 4/8, 0 wrong | not run (daily limit) | not run | 4/4 | 2.2 |
+| Gemini 3.1 Flash-Lite | 4/8, 0 wrong | 2/8, 0 wrong | 2/8, 0 wrong | 3/8, 0 wrong | 3/8, 1 wrong* | 4/4 | 11 |
+
+"Passed" means the draft and the answer were fully right. "Wrong" counts drafts that kept a wrong
+value, such as a 2025 delivery date or a default unit, which is worse than an empty field the draft asks
+for. Run 1 used the first version of the guards; the 8 new cases were written before it and were unseen
+then. After run 1 the field descriptions became clearer (fineness, size in the length, not in remarks);
+after run 2 a unit said right next to the length is read from the user's words. So in run 3 the new
+cases were no longer unseen. *A length sent as "24 inch"; Python now splits the unit off (unit test
+only). Groq's free plan stops at 100 requests a day, which ended GPT-OSS's runs 2 and 3 early.
+
+Gemini 3.5 Flash-Lite is the main model, GPT-OSS the fallback. With the checks, no draft kept a wrong
+value; the failures that remain are extra questions to the owner. Details: decisions 10 and 46.
+Results for voice samples and reminder drafts will follow.
 
 ## Security
 

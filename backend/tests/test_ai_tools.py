@@ -200,17 +200,38 @@ def test_a_shared_bill_is_blamed_on_nobody(admin, local_db, in_processing):
 
 # --- Order draft ---
 
+SAID = (
+    "Test Customer ku chain, 12.5+12.5 inch, 22 karat seal, half touch 20, fineness 92,"
+    " delivery 25 December"
+)
+
 
 def order(**fields) -> OrderDraftInput:
-    item = DraftItemInput(model_name="chain", seal="22 Karat", length="12.5+12.5")
-    values = {"fineness": 92, "touch_value": 20, "expected_delivery": DAY, "items": [item]}
+    item = DraftItemInput(
+        model_name="chain", seal="22 Karat", length="12.5+12.5", length_unit="INCH"
+    )
+    values = {
+        "customer": "Test Customer",
+        "fineness": 92,
+        "touch_value": 20,
+        "touch_type": "half",
+        "delivery_day": 25,
+        "delivery_month": 12,
+        "items": [item],
+    }
     return OrderDraftInput(**(values | fields))
 
 
+def draft_of(local_db, said=SAID, **fields):
+    return create_order_draft(local_db, order(**fields), said)
+
+
 def test_draft_is_complete_and_saves_nothing(local_db, people):
-    result = create_order_draft(local_db, order(customer_id=people["customer"]))
-    assert (result.missing, result.problems) == ([], [])
+    result = draft_of(local_db)
+    assert (result.missing, result.problems, result.not_said) == ([], [], [])
+    assert result.customer.customer_id == people["customer"]
     assert (result.weight, result.weight_grams) == (21.63, "21.630")
+    assert result.expected_delivery == date(2026, 12, 25)
     [item] = result.items
     assert (item.model_id, item.seal, item.length) == (people["model"], "916", "12.5+12.5")
     assert not local_db.new and not local_db.dirty
@@ -219,7 +240,7 @@ def test_draft_is_complete_and_saves_nothing(local_db, people):
 
 def test_draft_says_what_to_ask(local_db, people):
     empty = OrderDraftInput(items=[DraftItemInput(), DraftItemInput(model_name="Chain")])
-    assert create_order_draft(local_db, empty).missing == [
+    assert create_order_draft(local_db, empty, "chain venum").missing == [
         "customer",
         "fineness",
         "gold weight or touch",
@@ -228,33 +249,205 @@ def test_draft_says_what_to_ask(local_db, people):
     ]
 
 
+def test_values_not_said_are_taken_out_and_asked_for(local_db, people):
+    said = "Test Customer ku chain venum, touch 20, delivery nalaiku"
+    item = DraftItemInput(
+        model_name="Rope Chain", length="18", clip="S-Hook", seal="916", remarks="urgent"
+    )
+    result = draft_of(local_db, said, items=[item], delivery_in_days=1, custom_purity=99)
+    # The date said wins over the one that was not said.
+    assert result.not_said == [
+        "fineness",
+        "touch type",
+        "custom purity",
+        "length",
+        "clip",
+        "seal",
+        "remarks",
+    ]
+    assert (result.fineness, result.touch_type, result.weight, result.custom_purity) == (
+        0,
+        None,
+        0,
+        0,
+    )
+    [kept] = result.items
+    assert (kept.model_name, kept.length, kept.clip, kept.seal, kept.remarks) == (
+        "Chain", "", "", "", ""
+    )  # fmt: skip
+    assert result.expected_delivery == DAY + timedelta(days=1)
+    assert "touch type: half, full or purity" in result.missing
+    assert {"fineness", "seal", "clip"} <= set(result.missing)
+
+
+def test_touch_type_and_length_unit_are_never_assumed(local_db, people):
+    said = "Test Customer ku chain 18, touch 20, fineness 92, delivery 25 December"
+    item = DraftItemInput(model_name="chain", length="18", length_unit="INCH")
+    result = draft_of(local_db, said, items=[item])
+    assert (result.touch_type, result.weight, result.items[0].length_unit) == (None, 0, None)
+    assert result.not_said == ["touch type", "length unit"]
+    assert result.missing == ["touch type: half, full or purity", "length unit: inch, size or pidi"]
+
+
+@pytest.mark.parametrize(
+    ("said", "length", "unit"),
+    [
+        ("chain 18 inch", "18", "INCH"),
+        ("chain 12.5 + 12.5 inch", "12.5+12.5", "INCH"),
+        ("ring size 14", "14", "SIZE"),
+        ("ring 14 size", "14", "SIZE"),
+        ("chain 18, 20 inch box", "18", None),
+        ("ring 14", "14", None),
+        ("chain 24 inch", "24 inch", "INCH"),
+    ],
+)
+def test_a_unit_said_next_to_the_length_is_used(local_db, people, said, length, unit):
+    item = DraftItemInput(model_name="chain", length=length)
+    result = draft_of(local_db, f"{SAID} {said}", items=[item])
+    wanted = length.removesuffix(" inch")
+    assert (result.items[0].length, result.items[0].length_unit) == (wanted, unit)
+
+
+def test_purity_touch_uses_the_custom_purity(local_db, people):
+    said = SAID.replace("half touch 20", "touch 10 purity 99")
+    result = draft_of(local_db, said, touch_value=10, touch_type="purity", custom_purity=99)
+    assert (result.weight, result.missing) == (10.76, [])
+    assert draft_of(local_db, said, touch_value=10, touch_type="purity").missing == [
+        "custom purity"
+    ]
+    mixed = draft_of(local_db, SAID + " purity 99", custom_purity=99)
+    assert mixed.problems == [
+        "A custom purity was given, but not purity touch. Ask which is right."
+    ]
+
+
+@pytest.mark.parametrize(
+    ("said", "fields", "wanted"),
+    [
+        ("delivery 5 January", {"delivery_day": 5, "delivery_month": 1}, date(2027, 1, 5)),
+        ("delivery 16 Dec", {"delivery_day": 16, "delivery_month": 12}, DAY),
+        ("delivery 10 Dec", {"delivery_day": 10, "delivery_month": 12}, date(2027, 12, 10)),
+        ("delivery on the 20th", {"delivery_day": 20}, date(2026, 12, 20)),
+        ("delivery on the 3rd", {"delivery_day": 3}, date(2027, 1, 3)),
+        # A month that was not said is left out, not trusted.
+        ("delivery on the 20th", {"delivery_day": 20, "delivery_month": 3}, date(2026, 12, 20)),
+        ("innum 10 naal la", {"delivery_in_days": 10}, DAY + timedelta(days=10)),
+        ("nalaiku venum", {"delivery_in_days": 1}, DAY + timedelta(days=1)),
+        ("Friday delivery", {"delivery_weekday": "friday"}, date(2026, 12, 18)),
+        ("velli kizhamai", {"delivery_weekday": "friday"}, date(2026, 12, 18)),
+        ("Wednesday delivery", {"delivery_weekday": "wednesday"}, date(2026, 12, 23)),
+        ("delivery 25 December", {"delivery_in_days": 4}, None),
+        ("delivery soon", {"delivery_day": 25, "delivery_month": 12}, None),
+    ],
+)
+def test_python_works_out_the_delivery_date(local_db, people, said, fields, wanted):
+    dates = {"delivery_day": None, "delivery_month": None} | fields
+    result = draft_of(local_db, f"{SAID.split(', delivery')[0]}, {said}", **dates)
+    assert result.expected_delivery == wanted
+    assert ("delivery date" in result.missing) == (wanted is None)
+
+
+def test_a_date_that_does_not_exist_or_two_dates(local_db, people):
+    result = draft_of(local_db, SAID + " 30 February", delivery_day=30, delivery_month=2)
+    assert result.expected_delivery is None
+    assert result.problems == ["That delivery date does not exist. Ask for it again."]
+    both = draft_of(local_db, SAID + " or nalaiku", delivery_in_days=1)
+    assert both.expected_delivery is None
+    assert both.problems == [
+        "The delivery date is not clear: 17 December 2026 or 25 December 2026. Ask which one."
+    ]
+
+
+def test_customer_is_found_only_by_what_was_said(local_db, people):
+    local_db.add_all([Customer(name="Senthil Kumar"), Customer(name="Ashok Kumar")])
+    local_db.add(Customer(name="Murugan K"))
+    local_db.commit()
+
+    def customer(name, said):
+        result = draft_of(local_db, f"{said} {SAID.split(' ku ', 1)[1]}", customer=name)
+        return result.customer and result.customer.name, result.problems
+
+    assert customer("Senthil Kumar", "Senthil Kumar ku") == ("Senthil Kumar", [])
+    assert customer("1", "customer 1 ku") == ("Test Customer", [])
+    assert customer("Xavier Thomas", "Xavier Thomas ku") == (
+        None,
+        ['No customer found for "Xavier Thomas". Ask: create a new customer?'],
+    )
+    assert customer("Kumar", "Kumar ku") == (
+        None,
+        ['"Kumar" is not clear. Ask which one: Ashok Kumar, Senthil Kumar.'],
+    )
+    assert customer("Murugen", "Murugen ku") == (
+        None,
+        ['No customer called "Murugen". Ask: Murugan K, or a new customer?'],
+    )
+    # Picked by the model from a list, not said by the user.
+    assert customer("Senthil Kumar", "Kumar ku") == (None, [])
+
+
 def test_draft_never_guesses(local_db, people):
     local_db.add_all(
         [Model(name="Rope Chain"), Model(name="Lakshmi Ring"), Model(name="Band Ring")]
     )
     local_db.commit()
-    late = order(
-        customer_id="invented",
-        weight=25,
-        expected_delivery=DAY - timedelta(days=1),
-        items=[DraftItemInput(model_name=name) for name in ("ring", "rope", "crown", "Chain")],
+    said = SAID + " 25 gram. Items: ring, rope, crown, chain"
+    names = ("ring", "rope", "crown", "Chain")
+    result = draft_of(
+        local_db, said, weight=25, items=[DraftItemInput(model_name=n) for n in names]
     )
-    result = create_order_draft(local_db, late)
-    assert result.customer is None
     assert [item.model_name for item in result.items] == [None, "Rope Chain", None, "Chain"]
     assert result.problems == [
-        "This customer does not exist. Use search_customer.",
         "The weight given is 25.000 g, but touch and fineness give 21.630 g."
         " Ask which one is right.",
-        "The delivery date is in the past.",
         '"ring" is not clear. Ask which one: Band Ring, Lakshmi Ring.',
         'There is no model called "crown".',
     ]
+    # Only the said word of a longer name is looked up, so the owner is asked which one.
+    ring = draft_of(local_db, SAID + " ring", items=[DraftItemInput(model_name="Lakshmi Ring")])
+    assert ring.items[0].model_name is None
+    assert ring.problems == ['"ring" is not clear. Ask which one: Band Ring, Lakshmi Ring.']
+    # Words around the name are left out: "ku box chain" is "box chain".
+    extra = draft_of(local_db, SAID, items=[DraftItemInput(model_name="ku chain")])
+    assert (extra.items[0].model_name, extra.not_said) == ("Chain", [])
+
+
+@pytest.mark.parametrize(
+    ("written", "said", "seal"),
+    [
+        ("916 seal", "916 seal", "916"),
+        ("22K", "22K stamp", "916"),
+        ("916", "22 karat", "916"),
+        ("18kt", "18 kt", "750"),
+        ("KDM", "KDM seal", "KDM"),
+        ("916", "no seal", ""),
+        ("91.6", "fineness 91.6", ""),
+    ],
+)
+def test_seal(local_db, people, written, said, seal):
+    item = DraftItemInput(model_name="chain", seal=written)
+    result = draft_of(local_db, SAID.replace("22 karat seal", said), items=[item])
+    assert result.items[0].seal == seal
 
 
 def test_phone_order_needs_no_gold(local_db, people):
-    result = create_order_draft(local_db, order(customer_id=people["customer"], phone_order=True))
-    assert (result.missing, result.weight, result.fineness) == ([], 0, 0)
+    said = SAID + " phone order"
+    result = draft_of(local_db, said, phone_order=True)
+    assert (result.missing, result.weight, result.fineness, result.touch_type) == ([], 0, 0, None)
+    assert draft_of(local_db, SAID, phone_order=True).phone_order is False
+
+
+def test_a_cut_short_list_says_how_many_there_are(local_db, monkeypatch):
+    monkeypatch.setattr("app.services.demo_data.is_demo_database", lambda url: True)
+    replace_demo_data(local_db)
+    found = shop.list_orders(local_db)
+    assert len(found.bills) == shop.MAX_BILLS < found.total_found
+    assert found.note == f"{found.total_found} bills found, only the newest 10 listed."
+    assert shop.list_orders(local_db, customer_id="nobody").note is None
+
+
+def test_search_says_when_nobody_is_found(local_db, people):
+    assert shop.search_customer(local_db, "Xavier").note == shop.NO_CUSTOMER
+    assert shop.search_customer(local_db, "Test").note is None
 
 
 # --- The demo shop ---

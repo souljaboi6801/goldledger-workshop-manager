@@ -189,7 +189,7 @@ Design principle: use the simplest design that works. ONE tool-calling agent whe
 requests are open-ended (chat/voice); a deterministic LangGraph WORKFLOW where the steps
 are fixed (morning run). No router, no multi-agent in the main build.
 
-- [ ] FIRST: choose the LLM provider with a small comparison test, Gemini vs Groq. The result
+- [x] FIRST: choose the LLM provider with a small comparison test, Gemini vs Groq. The result
       goes into docs/decisions.md. The provider stays configurable (LLM_PROVIDER, LLM_MODEL)
 - [x] Shared tool layer: search_customer, get_customer_dues, get_order, list_orders
       (status/date filters), get_daily_summary, create_order_draft — typed, wrapping

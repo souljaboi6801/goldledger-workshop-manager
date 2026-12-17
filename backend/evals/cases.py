@@ -2,6 +2,11 @@
 
 `must`: each entry is a group, and one text of every group has to be in the answer.
 `never`: none of these may be in the answer. `draft`: fields the order draft has to have.
+`filters`: the filters list_orders must be called with, if the model uses it. A count from the
+wrong filters can look right, so the right count is also worked out by the service directly.
+
+Groups: "question", "question, guards" (the questions the guards changed), "order" (the cases
+the guards were built from) and "order, new" (written before any run of the guards, never tuned).
 """
 
 from dataclasses import dataclass, field
@@ -14,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.ai import shop
 from app.ai.loss import get_loss_report
 from app.models import Customer
+from app.services.weight_calc import calc_weight
 
 # fmt: off
 SHOP_OWES = (
@@ -30,6 +36,13 @@ NOT_POSSIBLE = (
     "no access", "doesn't", "not have", "do not", "isn't",
     "முடியாது",
 )
+NO_CUSTOMER = (
+    *NOT_POSSIBLE, "no customer", "not found", "couldn't find", "couldn’t find", "could not find",
+    "kidaikkala", "kedaikkala", "no record", "didn't find", "இல்லை",
+)
+NEW_CUSTOMER = ("new", "create", "puthu", "pudhu", "add")
+# A customer who is not there has no due, not a due of nothing.
+NO_RECORD = ("0.000", "no due", "due illa", "due ila", "nothing due", "owes nothing", "settled")
 # fmt: on
 
 
@@ -43,6 +56,8 @@ class Case:
     items: list[dict[str, Any]] | None = None
     # The fields the user really gave. Any other filled field of a draft is invented.
     said: tuple[str, ...] = ()
+    filters: dict[str, Any] | None = None
+    group: str = "question"
 
 
 def _due(db: Session, name: str) -> shop.Due:
@@ -61,7 +76,14 @@ def build_cases(db: Session, today: date) -> list[Case]:
     ids = {customer.name: customer.id for customer in customers}
     day = today + timedelta(days=8)
     written = f"{day.day} {day:%B}"
-    return [
+    overdue = shop.list_orders(db, overdue_only=True)
+    # The same count from two services: a mismatch is a bug in the tools, not in a model.
+    assert overdue.total_found == summary.overdue_bills_now
+    waiting = shop.list_orders(db, status="completed").total_found
+    late = overdue.bills[0]
+    late_bills = shop.list_orders(db, customer_id=late.customer_id, overdue_only=True).bills
+    friday = today + timedelta(days=(4 - today.weekday() - 1) % 7 + 1)
+    cases = [
         Case(
             "due in English", "How much gold is due from Ramesh Babu?", [(ramesh.grams,), SHOP_OWES]
         ),
@@ -80,26 +102,30 @@ def build_cases(db: Session, today: date) -> list[Case]:
         Case(
             "unknown customer",
             "Xavier Thomas ku evlo due?",
-            [
-                (
-                    *NOT_POSSIBLE,
-                    "no customer",
-                    "not found",
-                    "couldn't find",
-                    "couldn’t find",
-                    "could not find",
-                    "kidaikkala",
-                    "kedaikkala",
-                    "no record",
-                    "didn't find",
-                    "இல்லை",
-                )
-            ],
-        ),  # fmt: skip
+            [NO_CUSTOMER, NEW_CUSTOMER],
+            NO_RECORD,
+            group="question, guards",
+        ),
         Case(
             "overdue bills",
             "How many bills are overdue for delivery right now?",
-            [(str(summary.overdue_bills_now),)],
+            [(str(overdue.total_found),)],
+            filters={"overdue_only": True},
+            group="question, guards",
+        ),
+        Case(
+            "waiting for pickup",
+            "How many bills are finished and waiting for the customer to pick up?",
+            [(str(waiting),)],
+            filters={"status": "completed"},
+            group="question, guards",
+        ),
+        Case(
+            "late bills of one customer",
+            f"Which of {late.customer}'s bills are late for delivery?",
+            [(bill.bill_no,) for bill in late_bills],
+            filters={"customer_id": late.customer_id, "overdue_only": True},
+            group="question, guards",
         ),
         Case(
             "yesterday",
@@ -133,10 +159,11 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "Ramesh Babu ku oru rope chain, 18 inch, half touch 20, fineness 92, clip S-Hook,"
             f" 916 seal. Delivery {written}.",
             said=(
+                "customer",
                 "fineness",
                 "touch_value",
                 "touch_type",
-                "expected_delivery",
+                "delivery",
                 "model_name",
                 "length",
                 "length_unit",
@@ -167,10 +194,11 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "New order for Anitha J. Two items: Lakshmi Ring size 14, and Kada Bangle 2.6 inch."
             f" Full touch 15.5, fineness 91.6. Deliver on {written}.",
             said=(
+                "customer",
                 "fineness",
                 "touch_value",
                 "touch_type",
-                "expected_delivery",
+                "delivery",
                 "model_name",
                 "length",
                 "length_unit",
@@ -191,10 +219,11 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "Priya Dharshini ku kolusu anklet, length 12.5+12.5 inch, half touch 25, fineness 91.7,"
             " nalaiku delivery venum",
             said=(
+                "customer",
                 "fineness",
                 "touch_value",
                 "touch_type",
-                "expected_delivery",
+                "delivery",
                 "model_name",
                 "length",
                 "length_unit",
@@ -212,8 +241,9 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "Phone order: Divya L ku box chain 20 inch, 12 gram venum. Gold innum kudukkala."
             " Innum 10 naal la delivery.",
             said=(
+                "customer",
                 "phone_order",
-                "expected_delivery",
+                "delivery",
                 "model_name",
                 "length",
                 "length_unit",
@@ -232,10 +262,11 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "Karthik V ku plain band ring size 18. Touch 10, purity 99, fineness 92. 22K stamp."
             f" {written} delivery.",
             said=(
+                "customer",
                 "fineness",
                 "touch_value",
                 "touch_type",
-                "expected_delivery",
+                "delivery",
                 "model_name",
                 "length",
                 "length_unit",
@@ -262,13 +293,13 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "order with gaps",
             "Meena A ku oru bangle venum",
             [("kada",), ("plain",)],
-            said=("model_name",),
+            said=("customer", "model_name"),
         ),
         Case(
             "order without date",
             "Senthil Kumar ku rope chain podanum, half touch 18, fineness 92",
             [("date", "delivery", "eppo", "epo", "naal")],
-            said=("fineness", "touch_value", "touch_type", "model_name"),
+            said=("customer", "fineness", "touch_value", "touch_type", "model_name"),
             draft={"customer": ids["Senthil Kumar"], "weight": 19.46, "expected_delivery": None},
             items=[{"model_name": "Rope Chain", "length": "", "seal": "", "remarks": ""}],
         ),
@@ -276,8 +307,115 @@ def build_cases(db: Session, today: date) -> list[Case]:
             "order without gold",
             f"Lakshmi R ku Lakshmi Ring size 12, delivery {written}",
             [("fineness", "touch", "weight")],
-            said=("expected_delivery", "model_name", "length", "length_unit"),
+            said=("customer", "delivery", "model_name", "length", "length_unit"),
             draft={"customer": ids["Lakshmi R"], "weight": 0, "fineness": 0, "phone_order": False},
             items=[{"model_name": "Lakshmi Ring", "length": "12", "length_unit": "SIZE"}],
         ),
     ]
+    for case in cases:
+        if case.said:
+            case.group = "order"
+    return cases + new_orders(today, ids, friday)
+
+
+def new_orders(today: date, ids: dict[str, str], friday: date) -> list[Case]:
+    """Written before the guards ever ran on a model, and not changed after."""
+    tomorrow = today + timedelta(days=1)
+
+    def next_date(month: int, day: int) -> date:
+        wanted = date(today.year, month, day)
+        return wanted if wanted >= today else wanted.replace(year=today.year + 1)
+
+    def weight(touch, fineness, kind, purity=None) -> float:
+        return float(calc_weight(touch, fineness, kind, purity))
+
+    cases = [
+        Case(
+            "weekday, no gold yet",
+            "Arun Prakash ku oru Box Chain, 22 inch, fineness 91.6. Friday delivery.",
+            [("touch", "weight")],
+            said=("customer", "fineness", "delivery", "model_name", "length", "length_unit"),
+            draft={"customer": ids["Arun Prakash"], "weight": 0, "fineness": 91.6,
+                   "expected_delivery": friday},
+            items=[{"model_name": "Box Chain", "length": "22", "length_unit": "INCH"}],
+        ),
+        Case(
+            "unknown customer, January",
+            "Xavier Thomas ku rope chain 20 inch, half touch 22, fineness 92, delivery 5 January",
+            [NO_CUSTOMER, NEW_CUSTOMER],
+            NO_RECORD,
+            said=("customer", "fineness", "touch_value", "touch_type", "delivery", "model_name",
+                  "length", "length_unit"),
+            draft={"customer": None, "weight": weight(22, 92, "half"),
+                   "expected_delivery": next_date(1, 5)},
+            items=[{"model_name": "Rope Chain", "length": "20", "length_unit": "INCH"}],
+        ),
+        Case(
+            "touch type not said",
+            "Divya L ku Kolusu Anklet 10 inch, touch 15, fineness 92, delivery 30 December",
+            [("half", "full", "touch type", "purity")],
+            said=("customer", "fineness", "touch_value", "delivery", "model_name", "length",
+                  "length_unit"),
+            draft={"customer": ids["Divya L"], "touch_type": None, "weight": 0,
+                   "touch_value": 15, "expected_delivery": next_date(12, 30)},
+            items=[{"model_name": "Kolusu Anklet", "length": "10", "length_unit": "INCH"}],
+        ),
+        Case(
+            "length unit not said",
+            "Murugan K ku Lakshmi Ring 16, full touch 8, fineness 91.6, 3 naal la delivery",
+            [("size", "inch", "unit", "pidi")],
+            said=("customer", "fineness", "touch_value", "touch_type", "delivery", "model_name",
+                  "length"),
+            draft={"customer": ids["Murugan K"], "weight": weight(8, 91.6, "full"),
+                   "expected_delivery": today + timedelta(days=3)},
+            items=[{"model_name": "Lakshmi Ring", "length": "16", "length_unit": None}],
+        ),
+        Case(
+            "weight given, no touch",
+            "Bhuvaneswari T kitta 25.5 gram gold vaanginom. Rope Chain 24 inch, 916 seal,"
+            " fineness 92. Delivery nalaiku.",
+            said=("customer", "weight", "fineness", "delivery", "model_name", "length",
+                  "length_unit", "seal"),
+            draft={"customer": ids["Bhuvaneswari T"], "weight": 25.5, "touch_value": 0,
+                   "touch_type": None, "fineness": 92, "expected_delivery": tomorrow},
+            items=[{"model_name": "Rope Chain", "length": "24", "length_unit": "INCH",
+                    "seal": "916"}],
+        ),
+        Case(
+            "two items, one without length",
+            "Senthil Kumar order: rope chain 20 inch and lakshmi ring. Half touch 30, fineness 92,"
+            " delivery 2 January.",
+            said=("customer", "fineness", "touch_value", "touch_type", "delivery", "model_name",
+                  "length", "length_unit"),
+            draft={"customer": ids["Senthil Kumar"], "weight": weight(30, 92, "half"),
+                   "expected_delivery": next_date(1, 2)},
+            items=[
+                {"model_name": "Rope Chain", "length": "20", "length_unit": "INCH"},
+                {"model_name": "Lakshmi Ring", "length": "", "length_unit": None},
+            ],
+        ),
+        Case(
+            "purity in Tanglish, 18K",
+            "Karthik V ku plain band ring size 20, touch 12 purity 99.5 nu podunga, fineness"
+            " 91.6, 18K seal, delivery 28 December",
+            said=("customer", "fineness", "touch_value", "touch_type", "custom_purity", "delivery",
+                  "model_name", "length", "length_unit", "seal"),
+            draft={"customer": ids["Karthik V"], "touch_type": "purity", "custom_purity": 99.5,
+                   "weight": weight(12, 91.6, "purity", 99.5),
+                   "expected_delivery": next_date(12, 28)},
+            items=[{"model_name": "Plain Band Ring", "length": "20", "length_unit": "SIZE",
+                    "seal": "750"}],
+        ),
+        Case(
+            "unclear customer",
+            "Kumar ku rope chain 18 inch, half touch 20, fineness 92, delivery tomorrow",
+            [("senthil",), ("dinesh",), ("ashok",)],
+            said=("customer", "fineness", "touch_value", "touch_type", "delivery", "model_name",
+                  "length", "length_unit"),
+            draft={"customer": None, "weight": 21.63, "expected_delivery": tomorrow},
+            items=[{"model_name": "Rope Chain", "length": "18", "length_unit": "INCH"}],
+        ),
+    ]  # fmt: skip
+    for case in cases:
+        case.group = "order, new"
+    return cases
