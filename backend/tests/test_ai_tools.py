@@ -527,3 +527,75 @@ def test_the_demo_shop_has_news_every_morning(local_db, monkeypatch):
         loss_report = get_loss_report(local_db, yesterday, yesterday)
         assert [b.bill_no for b in loss_report.unusual_bills] == ["2450"]
         local_db.rollback()
+
+
+# From a live chat: "half touch 20 ... fitness 92" gave a weight of 20, then of 92.
+CHAT = (
+    "create a order for name nitesh phone number 124567890 model Lakshmi Ring half touch 20"
+    " final weight 19 wastage 0.542 fitness 92"
+)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("weight", 20), ("weight", 92), ("weight", 0.542), ("fineness", 20), ("touch_value", 92)],
+)
+def test_a_number_counts_only_with_its_own_label(local_db, people, field, value):
+    right = {"weight": None, "fineness": 92, "touch_value": 20} | {field: value}
+    result = draft_of(local_db, CHAT, **right)
+    # A wrong weight goes; a wrong fineness or touch becomes the number said with its label.
+    assert ("gold weight" in result.not_said) == (field == "weight")
+    assert (result.fineness, result.touch_value, result.weight) == (92, 20, 21.63)
+
+
+@pytest.mark.parametrize(
+    ("said", "grams"), [("25.5 g", 25.5), ("25.5 gram", 25.5), ("weight 25.5", 25.5)]
+)
+def test_a_weight_counts_with_grams_or_its_label(local_db, people, said, grams):
+    result = draft_of(local_db, f"{SAID}, {said}", weight=grams)
+    assert "gold weight" not in result.not_said
+
+
+def test_misspelt_fineness_is_read_and_final_weight_is_not_the_gold(local_db, people):
+    result = draft_of(local_db, CHAT, customer="Test Customer", fineness=None, weight=19)
+    assert result.fineness == 92
+    assert "gold weight" in result.not_said
+    item = draft_of(local_db, CHAT, items=[DraftItemInput(model_name="chain", final_weight=19)])
+    assert item.items[0].final_weight == 19
+
+
+def test_new_customer_only_after_the_user_agrees(local_db, people):
+    asked = f"nitesh ku {SAID.split(' ku ', 1)[1]}"
+    result = draft_of(local_db, asked, customer="nitesh", new_customer=True)
+    assert (result.new_customer, result.not_said) == (None, ["new customer"])
+    assert "customer" in result.missing
+
+    result = draft_of(local_db, f"{asked} yes create", customer="nitesh", new_customer=True)
+    assert (result.customer, result.new_customer) == (None, "nitesh")
+    assert (result.missing, result.problems) == ([], [])
+    assert "new customer" in result.next_step
+
+    # An existing customer is never added again.
+    result = draft_of(local_db, f"{SAID} yes new", new_customer=True)
+    assert (result.customer.name, result.new_customer) == ("Test Customer", None)
+
+
+def test_a_wrong_number_is_replaced_by_the_one_said_and_not_asked_again(local_db, people):
+    # The model sent 92.16; the user said "fineness 92".
+    result = draft_of(local_db, fineness=92.16)
+    assert result.fineness == 92
+    assert (result.not_said, result.missing) == ([], [])
+
+
+@pytest.mark.parametrize("sent", ["Test Customer ku", "Test Customer-kku", "Test Customer oda"])
+def test_a_tamil_case_ending_after_the_name_is_dropped(local_db, people, sent):
+    result = draft_of(local_db, customer=sent)
+    assert result.customer.name == "Test Customer"
+    assert "customer" not in result.not_said
+
+
+def test_plain_name_keeps_a_name_that_is_only_an_ending():
+    from app.ai.shop import plain_name
+
+    assert plain_name("Oda") == "Oda"
+    assert plain_name("  Gowri  S ku ") == "Gowri S"

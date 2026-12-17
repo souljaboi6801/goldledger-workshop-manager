@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.ai import agent, draft, shop
 from app.ai.model import BUSY_MESSAGE
-from app.models import ActivityLog, Order
+from app.models import ActivityLog, Model, Order
 from app.routers import assistant
 
 DAY = shop.date(2026, 12, 16)
@@ -30,9 +30,11 @@ class FakeModel:
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
+        tokens = {"input_tokens": 1000, "output_tokens": 100, "total_tokens": 1100}
         if isinstance(reply, str):
-            return AIMessage(reply)
-        return AIMessage("", tool_calls=[reply | {"id": f"call-{len(self.seen)}"}])
+            return AIMessage(reply, usage_metadata=tokens)
+        call = reply | {"id": f"call-{len(self.seen)}"}
+        return AIMessage("", tool_calls=[call], usage_metadata=tokens)
 
 
 @pytest.fixture(autouse=True)
@@ -65,9 +67,9 @@ def say(*texts):
     return {"messages": [{"role": roles[i % 2], "text": t} for i, t in enumerate(texts)]}
 
 
-def logs(db):
+def logs(db, action="ai_chat"):
     db.expire_all()
-    return db.scalars(select(ActivityLog).where(ActivityLog.action == "ai_chat")).all()
+    return db.scalars(select(ActivityLog).where(ActivityLog.action == action)).all()
 
 
 def test_a_question_is_answered_from_a_tool(admin, local_db, people, model):
@@ -85,7 +87,7 @@ def test_a_question_is_answered_from_a_tool(admin, local_db, people, model):
     assert "Test Customer" in fake.seen[1][-1].content
     [log] = logs(local_db)
     assert log.metadata_ == {"tools": ["search_customer"], "draft": False, "busy": False,
-                             "demo": False}  # fmt: skip
+                             "demo": False, "tokens": 2200, "cost_usd": 0.0016}  # fmt: skip
     assert "due evlo" not in (log.description or "")
 
 
@@ -188,3 +190,59 @@ def test_a_demo_visitor_can_chat_but_has_a_lower_limit(api, local_db, model, mon
 def test_the_assistant_needs_a_login(api, model):
     model("never")
     assert api.post("/assistant/chat", json=say("Hi")).status_code == 401
+
+
+def test_every_chat_is_charged_to_one_daily_budget(admin, local_db, model, monkeypatch):
+    from app.ai import budget
+    from app.config import get_settings
+
+    model(*["Fine"] * 3)
+    settings = get_settings()
+    # 1000 tokens in at $0.50 and 100 out at $3.00 per million: $0.0008 a reply.
+    monkeypatch.setattr(settings, "ai_price_input_per_million", 0.50)
+    monkeypatch.setattr(settings, "ai_price_output_per_million", 3.00)
+    monkeypatch.setattr(settings, "ai_daily_budget_usd", 0.0015)
+    assert admin.post("/assistant/chat", json=say("Hi")).status_code == 200
+    assert budget.spent_today(local_db) == pytest.approx(0.0008)
+    assert logs(local_db)[0].metadata_["cost_usd"] == pytest.approx(0.0008)
+    assert admin.post("/assistant/chat", json=say("Hi")).status_code == 200
+    over = admin.post("/assistant/chat", json=say("Hi"))
+    assert (over.status_code, over.json()["error"]) == (503, budget.OVER_BUDGET)
+
+
+def test_a_voice_note_becomes_text_to_edit(admin, local_db, monkeypatch):
+    from app.ai import voice
+
+    heard = {}
+
+    def fake(audio, mime_type, names):
+        heard.update(audio=audio, mime=mime_type, names=names)
+        voice.budget.record_transcription()
+        return "Ramesh Babu ku due evlo"
+
+    monkeypatch.setattr(voice, "transcribe", fake)
+    local_db.add(Model(name="Rope Chain"))
+    local_db.commit()
+    answer = admin.post(
+        "/assistant/transcribe", files={"audio": ("note.webm", b"voice", "audio/webm")}
+    )
+    assert answer.json() == {"text": "Ramesh Babu ku due evlo"}
+    assert heard == {"audio": b"voice", "mime": "audio/webm", "names": ["Rope Chain"]}
+    [log] = logs(local_db, "ai_voice")
+    # What was said is never kept.
+    assert "Ramesh" not in str(log.metadata_) + (log.description or "")
+
+
+def test_a_bad_voice_note_is_refused(admin, monkeypatch):
+    from app.ai import voice
+
+    def failing(*args):
+        raise voice.TranscriptionFailed("HTTPStatusError")
+
+    monkeypatch.setattr(voice, "transcribe", failing)
+    files = {"audio": ("note.webm", b"voice", "audio/webm")}
+    assert admin.post("/assistant/transcribe", files=files).status_code == 503
+    text_file = {"audio": ("note.txt", b"hello", "text/plain")}
+    assert admin.post("/assistant/transcribe", files=text_file).status_code == 400
+    empty = {"audio": ("note.webm", b"", "audio/webm")}
+    assert admin.post("/assistant/transcribe", files=empty).status_code == 400

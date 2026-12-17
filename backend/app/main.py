@@ -1,6 +1,7 @@
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.ai.tracing import setup_tracing
 from app.config import get_settings
 from app.errors import register_error_handlers
 from app.routers import (
@@ -15,6 +16,7 @@ from app.routers import (
     health,
     jobs,
     models,
+    morning,
     orders,
     rates,
     reports,
@@ -23,6 +25,7 @@ from app.routers import (
 from app.security import require_user
 
 app = FastAPI(title="Gold Due API", version="0.1.0")
+setup_tracing(get_settings())
 
 app.add_middleware(
     CORSMiddleware,
@@ -63,5 +66,6 @@ for module in (
     gold_rate,
     whatsapp,
     assistant,
+    morning,
 ):
     app.include_router(module.router, dependencies=[Depends(require_user)])

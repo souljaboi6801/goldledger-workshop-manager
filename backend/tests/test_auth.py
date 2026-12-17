@@ -19,7 +19,7 @@ from tests.conftest import EMAIL
 
 OPEN_ENDPOINTS = {"/health", "/auth/demo"}
 PASSWORD_STEP_ENDPOINTS = {"/auth/request-otp", "/auth/verify-otp"}
-CRON_ENDPOINTS = {"/jobs/reset-demo"}  # tests/test_jobs.py
+CRON_ENDPOINTS = {"/jobs/reset-demo", "/jobs/morning-run"}  # tests/test_jobs.py, test_morning.py
 
 
 @pytest.fixture

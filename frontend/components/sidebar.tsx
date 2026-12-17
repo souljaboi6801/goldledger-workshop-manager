@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
-  Box, FileText, LayoutDashboard, LogOut, Moon, PencilLine, Receipt, Scale, ShoppingBag, Sun, Tag,
+  Box, FileText, LayoutDashboard, LogOut, Moon, PencilLine, Receipt, Scale, ShoppingBag, Sun, Sunrise, Tag,
   TrendingUp, UserCog, Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +17,7 @@ const SHOP_NAME = process.env.NEXT_PUBLIC_SHOP_NAME ?? "Demo Jewellery Works";
 
 const MAIN = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
+  { label: "Morning report", href: "/morning", icon: Sunrise },
   { label: "Orders", href: "/orders", icon: ShoppingBag },
   { label: "Edit Orders", href: "/edit-orders", icon: PencilLine },
   { label: "Due", href: "/due", icon: Scale },

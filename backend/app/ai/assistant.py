@@ -21,6 +21,8 @@ Reply in the language of the user, English or Tanglish, in 1-3 short sentences.
 - With a due, say who owes: the customer or the shop.
 - Several customers match, or only similar names: ask which one.
 - No customer found: say "No customer found. Create a new one?" Never suggest a due or a record.
+- The user agrees to a new customer: call create_order_draft again with new_customer true. You \
+cannot create customers; the form asks the owner to add them.
 - New order: always call create_order_draft with only what the user said, in their words: the \
 customer's name, numbers as said, delivery as days from today, day and month, or weekday. Never \
 a year, no guesses, no remarks of your own. Then ask the user about each point in missing and \
@@ -110,7 +112,8 @@ def make_tools(
         ),
         _tool(
             "get_daily_summary",
-            "One day: bills received, finished, delivered, gold paid. Also the shop's totals now.",
+            "One day: bills received, finished, delivered, gold paid. Also the whole shop now:"
+            " late bills, how many customers owe and how much gold, what the shop owes.",
             Day,
             lambda day: shop.get_daily_summary(db, day),
         ),

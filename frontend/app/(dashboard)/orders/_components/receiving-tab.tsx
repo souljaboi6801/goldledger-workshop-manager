@@ -230,10 +230,12 @@ export function ReceivingTab() {
   const [customerCodeInput, setCustomerCodeInput] = useState("");
   const [customerIdError, setCustomerIdError] = useState("");
   /* create-customer modal */
-  const [createOpen, setCreateOpen] = useState(false);
-  const [newCustomer, setNewCustomer] = useState<NewCustomerForm>({
-    name: "", phone: "", city: "", address: "",
-  });
+  /* The Shop Assistant filled the form for a new customer: the add box opens with the name. */
+  const [createOpen, setCreateOpen] = useState(() => Boolean(persistedRef.current.newCustomerName));
+  const [newCustomer, setNewCustomer] = useState<NewCustomerForm>(() => ({
+    name: persistedRef.current.newCustomerName ?? "", phone: "", city: "", address: "",
+  }));
+  useEffect(() => { useReceivingFormStore.getState().setNewCustomerName(null); }, []);
   /* create-model modal (inline from the Model dropdown) */
   const [createModelOpen, setCreateModelOpen] = useState(false);
   const [newModelName, setNewModelName] = useState("");

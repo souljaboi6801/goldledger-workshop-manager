@@ -84,19 +84,31 @@ projects.
 - **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, TanStack Query
 - **Backend:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic
 - **Database and login:** Supabase (Postgres and Auth)
-- **Quality:** 489 automated backend tests (pytest), Ruff, ESLint, GitHub Actions on every push
+- **Quality:** 521 automated backend tests (pytest), Ruff, ESLint, GitHub Actions on every push
 - **Hosting:** Vercel for frontend and backend, scheduled jobs on GitHub Actions
 - **Planned:** LangGraph, LangSmith, Sentry
 
 ## AI agents
 
-**Shop Assistant (built, v2.1 in progress).** One tool-calling agent answers ledger and loss
-questions in English or Tanglish and turns an order message into a draft. Every number comes from
-a Python tool, and the chat shows which records an answer is built on. A draft fills the existing
-order form only when nothing is missing; the owner adds the bill number and saves. The assistant
-cannot save or send anything.
+Simple designs, chosen per job: one agent where requests are open-ended, a fixed workflow where
+the steps never change. The AI never calculates a weight, due or loss: Python does, and the model
+only calls typed tools and writes words. Nothing is saved or sent without the owner.
 
-*Planned:* voice input, and a fixed workflow for the morning report.
+- **Shop Assistant** (one tool-calling agent, chat and voice). Answers ledger and loss questions in
+  English or Tanglish and shows the records behind each answer. An order message becomes a draft
+  that Python checks against the user's own words; a complete draft fills the existing order
+  form, and the owner adds the bill number and saves. Voice notes are turned into text (Groq
+  Whisper) that the owner edits before sending.
+- **Morning Shop Workflow** (LangGraph, not an agent). At 8:00 a scheduled job runs three steps in
+  parallel: yesterday's summary, a loss check and due reminder drafts. Any AI sentence with a
+  number Python did not give is replaced by a plain template. The run then waits in Postgres for
+  the owner, who ticks and edits the reminders on the Morning report screen; only approved ones
+  are sent.
+- **Guardrails.** One daily AI cost cap for the whole shop, rate limits per session, demo visits
+  that can never send, and an activity log entry for every AI action with its token cost.
+  LangSmith traces the agent and the workflow when a key is set.
+- **MCP server.** The same read-only tools for Claude Desktop, each call in a READ ONLY database
+  transaction (see below).
 
 ## Evals
 
@@ -126,7 +138,59 @@ seconds per case that day; Gemini's free plan varies.
 
 Gemini 3.5 Flash-Lite is the main model, GPT-OSS the fallback. With the checks, no draft kept a wrong
 value; the failures that remain are extra questions to the owner. Details: decisions 10 and 46.
-Results for voice samples and reminder drafts will follow.
+
+**The full set (Phase 10 end).** 40 ledger questions and 30 orders on the demo shop, Gemini 3.5
+Flash-Lite. Run 2 came after two fixes found by run 1: a Tamil case ending copied into the name
+("Gowri S ku") is dropped, and the summary tool says it also holds the shop's totals.
+
+| Set | Run 1 | Run 2 | Wrong value kept | Seconds per case (run 2) |
+|---|---|---|---|---|
+| Questions (11) | 11/11 | 11/11 | 0 | 1.8 |
+| Guard questions (4) | 4/4 | 4/4 | 0 | 1.9 |
+| Questions, more (25) | 21/25 | 22/25 | 0 | 1.9 |
+| Orders (8) | 7/8 | 6/8 | 0 | 2.3 |
+| Orders, new (8) | 7/8 | 8/8 | 0 | 3.8 |
+| Orders, more (14) | 11/14 | 12/14 | 0 | 2.5 |
+| **All 70** | **61/70 (87%)** | **63/70 (90%)** | **0** | |
+
+In both runs the model sent 7–9 values the user never said (a default touch type, a fineness
+number taken as weight); Python removed every one before the draft reached the form. The
+remaining failures are a question asked again, a clip written in the remarks, or a total the
+answer left out.
+
+**Morning workflow.** 15 reminder drafts and the one recent day with an unusual loss in the demo
+data: every text passed the code checks (no invented number, name first, the exact dues kept) and
+the model's text was used in all of them. A second model (Gemini 3.1 Flash-Lite) scored the
+reminder openings 3.9 of 5 for a natural, polite tone and the loss note 5 of 5.
+
+**Voice.** Groq Whisper (large-v3 and turbo) wrote a test order word for word in 0.6–1.0 seconds.
+The comparison on 20 real Tamil/Tanglish recordings (`evals/compare_stt.py`) is still to be run.
+
+## MCP server
+
+The ledger tools as an MCP server, read-only, for Claude Desktop or any MCP client:
+search_customer, get_customer_dues, get_order, list_orders, get_daily_summary, get_loss_report.
+
+```bash
+cd backend
+uv run python -m app.mcp_server        # stdio; reads DATABASE_URL from backend/.env
+```
+
+Claude Desktop (Settings → Developer → Edit config), with your own paths:
+
+```json
+{
+  "mcpServers": {
+    "goldledger": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/repo/backend", "run", "python", "-m", "app.mcp_server"]
+    }
+  }
+}
+```
+
+Use it only with the demo database. Every call runs in a READ ONLY transaction, so Postgres itself
+refuses any write.
 
 ## Security
 

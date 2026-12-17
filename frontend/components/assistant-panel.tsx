@@ -6,6 +6,7 @@ import { MessageSquare, RotateCcw, SendHorizontal, TriangleAlert } from "lucide-
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { VoiceButton } from "@/components/voice-button";
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
 } from "@/components/ui/sheet";
@@ -132,6 +133,10 @@ export function AssistantPanel() {
             rows={2}
             className="min-h-0 resize-none"
           />
+          <VoiceButton
+            disabled={busy}
+            onText={(heard) => setText((old) => (old.trim() ? `${old.trim()} ${heard}` : heard))}
+          />
           <Button type="submit" size="icon" disabled={busy || !text.trim()} aria-label="Send">
             <SendHorizontal className="h-5 w-5" />
           </Button>
@@ -182,7 +187,11 @@ function DraftCard({ draft, onFilled }: { draft: OrderDraft; onFilled: () => voi
       await fillOrderForm(draft);
       onFilled();
       router.push("/orders");
-      toast.success("Order form filled. Add the bill number and click Submit.");
+      toast.success(
+        draft.new_customer
+          ? "Order form filled. Add the new customer, then the bill number, and click Submit."
+          : "Order form filled. Add the bill number and click Submit.",
+      );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not fill the form");
     } finally {
@@ -195,7 +204,7 @@ function DraftCard({ draft, onFilled }: { draft: OrderDraft; onFilled: () => voi
       <p className="mb-2 font-semibold">Order draft</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         <dt className="text-muted-foreground">Customer</dt>
-        <dd>{draft.customer?.name ?? "—"}</dd>
+        <dd>{draft.customer?.name ?? (draft.new_customer ? `${draft.new_customer} (new — added in the form)` : "—")}</dd>
         {!draft.phone_order && (
           <>
             <dt className="text-muted-foreground">Weight</dt>

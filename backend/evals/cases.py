@@ -315,7 +315,11 @@ def build_cases(db: Session, today: date) -> list[Case]:
     for case in cases:
         if case.said:
             case.group = "order"
-    return cases + new_orders(today, ids, friday)
+    from evals.more_cases import more_orders, more_questions
+
+    return (
+        cases + new_orders(today, ids, friday) + more_questions(db, today) + more_orders(today, ids)
+    )
 
 
 def new_orders(today: date, ids: dict[str, str], friday: date) -> list[Case]:

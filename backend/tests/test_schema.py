@@ -4,22 +4,21 @@ from alembic.migration import MigrationContext
 from sqlalchemy import select, text
 
 from app.models import Base, GoldRate, LoginOtp, Order
+from app.models.base import include_object
+
+OPTS = {"compare_type": True, "compare_server_default": True, "include_object": include_object}
 
 
 @pytest.mark.db
 def test_models_match_the_database_exactly(db_conn):
     """What `alembic revision --autogenerate` would generate: nothing."""
-    context = MigrationContext.configure(
-        db_conn, opts={"compare_type": True, "compare_server_default": True}
-    )
+    context = MigrationContext.configure(db_conn, opts=OPTS)
     assert compare_metadata(context, Base.metadata) == []
 
 
 def test_migrations_build_exactly_the_models(local_engine):
     with local_engine.connect() as conn:
-        context = MigrationContext.configure(
-            conn, opts={"compare_type": True, "compare_server_default": True}
-        )
+        context = MigrationContext.configure(conn, opts=OPTS)
         assert compare_metadata(context, Base.metadata) == []
 
 

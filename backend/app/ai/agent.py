@@ -12,6 +12,7 @@ from typing import Any, Literal
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.runnables import Runnable
+from langsmith import traceable
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -47,6 +48,7 @@ class Reply(BaseModel):
 Ask = Callable[[Sequence[Runnable], list[BaseMessage]], AIMessage]
 
 
+@traceable(name="shop_assistant", run_type="chain")
 def run_agent(
     db: Session, turns: list[Turn], models: Sequence[BaseChatModel], asker: Ask = ask
 ) -> Reply:

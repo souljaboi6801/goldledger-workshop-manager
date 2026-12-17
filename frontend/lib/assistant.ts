@@ -13,7 +13,7 @@ export interface DraftItem {
   clip: string; seal: string; final_weight: number; remarks: string;
 }
 export interface OrderDraft {
-  customer: DraftCustomer | null; phone_order: boolean; weight: number; weight_grams: string;
+  customer: DraftCustomer | null; new_customer: string | null; phone_order: boolean; weight: number; weight_grams: string;
   fineness: number; touch_value: number; touch_type: "half" | "full" | "purity" | null;
   custom_purity: number; expected_delivery: string | null; weight_remarks: string;
   items: DraftItem[]; missing: string[]; problems: string[]; not_said: string[];
@@ -31,9 +31,20 @@ export async function askAssistant(turns: Turn[]): Promise<Reply> {
   return (await res.json()) as Reply;
 }
 
+/** A voice note to text. The owner edits it in the chat box before sending. */
+export async function transcribe(audio: Blob): Promise<string> {
+  const form = new FormData();
+  const ext = (audio.type.split("/")[1] ?? "webm").split(";")[0];
+  form.append("audio", audio, `voice.${ext}`);
+  const res = await apiFetch("/assistant/transcribe", { method: "POST", body: form });
+  if (!res.ok) throw new Error(await readError(res));
+  return ((await res.json()) as { text: string }).text;
+}
+
 /** A draft goes into the form only when nothing is missing: the form never guesses either. */
 export function isReady(draft: OrderDraft): boolean {
-  return draft.missing.length === 0 && draft.problems.length === 0 && draft.customer !== null;
+  return draft.missing.length === 0 && draft.problems.length === 0 &&
+    (draft.customer !== null || draft.new_customer !== null);
 }
 
 /**
@@ -42,10 +53,13 @@ export function isReady(draft: OrderDraft): boolean {
  * The owner still enters the bill number and clicks Submit.
  */
 export async function fillOrderForm(draft: OrderDraft): Promise<void> {
-  if (!isReady(draft) || !draft.customer) throw new Error("The draft is not complete yet");
+  if (!isReady(draft)) throw new Error("The draft is not complete yet");
+  const known = draft.customer;
   const [token, customer] = await Promise.all([
     apiFetch("/orders/next-token").then((r) => (r.ok ? r.json() : null)),
-    apiFetch(`/customers/${draft.customer.customer_id}`).then((r) => (r.ok ? r.json() : null)),
+    known
+      ? apiFetch(`/customers/${known.customer_id}`).then((r) => (r.ok ? r.json() : null))
+      : null,
   ]);
   const gold = {
     weight: draft.weight,
@@ -80,7 +94,8 @@ export async function fillOrderForm(draft: OrderDraft): Promise<void> {
       tokenNo: token?.nextToken ?? 1,
       billNo: "",
       contactNo: customer?.data?.phone ?? "",
-      customerId: draft.customer.customer_id,
+      // A new customer is added by the owner in the form's own box, which then selects them.
+      customerId: known?.customer_id ?? "",
       ...gold,
       ...item(last),
       balance: 0,
@@ -91,5 +106,6 @@ export async function fillOrderForm(draft: OrderDraft): Promise<void> {
     draftItems: queued,
     // A weight that was said, without touch, must not be worked out again by the form.
     weightManuallyEdited: !draft.phone_order && draft.touch_value === 0 && draft.weight > 0,
+    newCustomerName: known ? null : draft.new_customer,
   });
 }

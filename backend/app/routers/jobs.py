@@ -37,3 +37,17 @@ def reset_demo(db: Annotated[Session, Depends(get_db)]) -> dict[str, int]:
         raise HTTPException(409, str(error)) from error
     logger.info("Demo shop reset: %s", counts)
     return counts
+
+
+@router.post("/morning-run")
+def morning_run(db: Annotated[Session, Depends(get_db)]) -> dict[str, int | str]:
+    """Make the owner's morning report. Reminders wait for the owner's approval in the app.
+
+    This replaces the old automatic due reminders: nothing is sent from here.
+    """
+    from app.ai import morning
+    from app.ai.shop import today
+    from app.routers.morning import start_run
+
+    result = start_run(db, morning.thread_id(today()), demo=False, who="cron")
+    return {"status": result["status"], "reminders": len(result.get("reminders", []))}
