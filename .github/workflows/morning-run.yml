@@ -1,0 +1,33 @@
+name: Morning shop report
+
+# Makes the owner's morning report at 8:00 in the shop (Morning Shop Workflow, decision 49).
+# Nothing is sent from here: the reminders wait for the owner's approval in the app.
+# This replaces the old automatic due reminders.
+# Needs the variable API_URL and the secret CRON_SECRET, like the demo reset.
+
+on:
+  schedule:
+    - cron: "0 8 * * *"
+      timezone: "Asia/Kolkata"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: morning-run
+
+jobs:
+  morning:
+    if: ${{ vars.API_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Repeating is safe: a second run on the same day returns the report already made.
+      - name: Ask the backend to make the morning report
+        env:
+          API_URL: ${{ vars.API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --proto '=https' --max-time 120 \
+            --retry 3 --retry-delay 30 --retry-all-errors \
+            --request POST --header "X-Cron-Secret: $CRON_SECRET" "${API_URL%/}/jobs/morning-run"

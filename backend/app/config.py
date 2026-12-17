@@ -54,6 +54,21 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     # Chats for the whole shop per day, demo visitors and owner together.
     ai_chats_per_day: int = 300
+    # One spending cap for all AI use in a day (chat, voice, morning run), owner and demo together.
+    # The free plans cost nothing; the cap prices tokens at AI_PRICE_* so a paid key stays safe.
+    # The default prices are a deliberately high estimate, so the cap stops early rather than late.
+    ai_daily_budget_usd: float = 1.0
+    ai_price_input_per_million: float = 0.50
+    ai_price_output_per_million: float = 3.00
+    ai_price_per_transcription: float = 0.002
+    # Speech to text for voice notes (decision 48).
+    stt_provider: str = "groq"
+    stt_model: str = "whisper-large-v3"
+    # LangSmith tracing: off without a key. In production only a share of runs is traced.
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_project: str = "goldledger"
+    langsmith_sampling_rate: float = 1.0
 
     @property
     def app_db_url(self) -> URL:

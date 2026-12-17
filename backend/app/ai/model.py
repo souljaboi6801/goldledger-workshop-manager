@@ -9,6 +9,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.runnables import Runnable
 
+from app.ai import budget
+
 log = logging.getLogger(__name__)
 
 BUSY_MESSAGE = "The assistant is busy right now. Please try again in a minute."
@@ -57,7 +59,9 @@ def ask(
     for number, model in enumerate(models):
         for last_try in (False, True) if number == 0 else (True,):
             try:
-                return model.invoke(messages)
+                reply = model.invoke(messages)
+                budget.record(reply)
+                return reply
             except Exception as error:
                 # Only the type: the text can hold parts of the conversation.
                 log.warning("Model %d failed: %s", number + 1, type(error).__name__)

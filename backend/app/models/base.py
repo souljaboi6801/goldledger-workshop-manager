@@ -33,3 +33,15 @@ CuidPk = Annotated[str, mapped_column(primary_key=True, default=new_cuid)]
 CreatedAt = Annotated[datetime, mapped_column(default=utcnow, server_default=NOW)]
 # No database default: Prisma's @updatedAt was filled in by the app.
 UpdatedAt = Annotated[datetime, mapped_column(default=utcnow, onupdate=utcnow)]
+
+
+# Tables that belong to a library (LangGraph's checkpoints, migration 0007), not to these models.
+# Alembic must not offer to drop them.
+LIBRARY_TABLES = frozenset(
+    ("checkpoint_migrations", "checkpoints", "checkpoint_blobs", "checkpoint_writes")
+)
+
+
+def include_object(obj, name, type_, reflected, compare_to) -> bool:
+    table = name if type_ == "table" else getattr(getattr(obj, "table", None), "name", None)
+    return table not in LIBRARY_TABLES

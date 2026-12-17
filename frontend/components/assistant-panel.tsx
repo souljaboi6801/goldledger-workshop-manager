@@ -6,6 +6,7 @@ import { MessageSquare, RotateCcw, SendHorizontal, TriangleAlert } from "lucide-
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { VoiceButton } from "@/components/voice-button";
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
 } from "@/components/ui/sheet";
@@ -131,6 +132,10 @@ export function AssistantPanel() {
             maxLength={2000}
             rows={2}
             className="min-h-0 resize-none"
+          />
+          <VoiceButton
+            disabled={busy}
+            onText={(heard) => setText((old) => (old.trim() ? `${old.trim()} ${heard}` : heard))}
           />
           <Button type="submit" size="icon" disabled={busy || !text.trim()} aria-label="Send">
             <SendHorizontal className="h-5 w-5" />

@@ -31,6 +31,16 @@ export async function askAssistant(turns: Turn[]): Promise<Reply> {
   return (await res.json()) as Reply;
 }
 
+/** A voice note to text. The owner edits it in the chat box before sending. */
+export async function transcribe(audio: Blob): Promise<string> {
+  const form = new FormData();
+  const ext = (audio.type.split("/")[1] ?? "webm").split(";")[0];
+  form.append("audio", audio, `voice.${ext}`);
+  const res = await apiFetch("/assistant/transcribe", { method: "POST", body: form });
+  if (!res.ok) throw new Error(await readError(res));
+  return ((await res.json()) as { text: string }).text;
+}
+
 /** A draft goes into the form only when nothing is missing: the form never guesses either. */
 export function isReady(draft: OrderDraft): boolean {
   return draft.missing.length === 0 && draft.problems.length === 0 &&

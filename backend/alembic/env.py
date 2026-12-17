@@ -5,12 +5,17 @@ from sqlalchemy import NullPool, create_engine
 
 from app.config import get_settings
 from app.models import Base
+from app.models.base import include_object
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
-COMPARE_OPTS = {"compare_type": True, "compare_server_default": True}
+COMPARE_OPTS = {
+    "compare_type": True,
+    "compare_server_default": True,
+    "include_object": include_object,
+}
 
 
 def run_migrations_offline() -> None:
