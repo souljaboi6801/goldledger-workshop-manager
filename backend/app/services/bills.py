@@ -9,6 +9,7 @@ waits for the other and then sees its result. The caller commits.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -146,9 +147,12 @@ def complete_batch(
     return result
 
 
-def deliver(order: Order, given_weight: float | None) -> None:
-    """Hand a finished item over. Lock it with lock_batch first."""
-    changes = {"status": "delivered", "given_weight": given_weight, "delivered_at": utcnow()}
+def deliver(order: Order, given_weight: float | None, now: datetime | None = None) -> None:
+    """Hand a finished item over. Lock it with lock_batch first.
+
+    Items handed over together get one time, as items finished together do.
+    """
+    changes = {"status": "delivered", "given_weight": given_weight, "delivered_at": now or utcnow()}
     apply_changes(order, changes)
 
 

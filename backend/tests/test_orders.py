@@ -1,4 +1,5 @@
-from datetime import datetime
+import itertools
+from datetime import datetime, timedelta
 from threading import Barrier, Thread
 
 import pytest
@@ -477,8 +478,18 @@ def test_add_weight_while_the_bill_is_finished(in_processing, local_engine, loca
         assert total_due(local_db) - before == 0.5
 
 
-def test_finish_and_delivery_dates_are_saved(admin, in_processing):
+def test_finish_and_delivery_dates_are_saved(admin, in_processing, monkeypatch):
     """Both ways to finish and to deliver. Rework is not finished, so it gets no date."""
+    # A clock that moves on every call, as on a slow machine: items handled together still
+    # have to share one time.
+    ticks = itertools.count()
+    start = datetime(2026, 12, 17, 6)
+
+    def clock():
+        return start + timedelta(seconds=next(ticks))
+
+    for module in ("app.services.bills", "app.routers.orders"):
+        monkeypatch.setattr(f"{module}.utcnow", clock)
     single, batch = in_processing(), in_processing(2, bill_no="B-2", token_no=2)
     body = {"finishedWeight": 9, "wastage": 0.5}
     again = admin.post(f"/orders/{single[0]}/complete", json=body | {"isRework": True}).json()
