@@ -54,6 +54,33 @@ _UNIT_WORDS = {
     "Steel Size": ("steel",),
 }
 _PHONE_WORDS = ("phone", "call", "போன்")
+# A number counts for a field only when said with that field's label or unit: in "half touch 20,
+# fineness 92" the 20 is the touch and never the weight. Common misspellings count as the label.
+_FINENESS = r"fineness|finenes|fitness|finess|finness"
+_TOUCH = r"touch"
+_PURITY = r"purity"
+_WEIGHT = r"(?<!final )(?<!finished )weight|(?<!theermanam )edai"
+_FINAL_WEIGHT = r"final weight|finished weight|final|theermanam edai"
+_GRAMS = r"g|gm|gms|gram|grams|kiram"
+# The user agreeing to add a new customer, after the assistant asked.
+_NEW_CUSTOMER_WORDS = (
+    "yes",
+    "yeah",
+    "ok",
+    "okay",
+    "create",
+    "new",
+    "add",
+    "aama",
+    "ama",
+    "sari",
+    "seri",
+    "puthu",
+    "pudhu",
+    "ஆமா",
+    "சரி",
+    "புது",
+)
 READY = (
     "Complete: the weight is worked out. Say so in one sentence: the owner checks the form,"
     " adds the bill number and saves. Ask nothing."
@@ -77,14 +104,23 @@ class DraftItemInput(_Input):
     length_unit: LengthUnit | None = Field(None, description="Only if said: 'size 14' gives SIZE")
     clip: str | None = None
     seal: str | None = Field(None, description="Stamp or karat, e.g. 916 or 22K")
-    final_weight: float | None = Field(None, gt=0, description="Wanted grams, if said")
+    final_weight: float | None = Field(
+        None, gt=0, description="Wanted weight: the number said with 'final weight' or 'gram'"
+    )
     remarks: str | None = Field(None, description="Only the user's own extra words")
 
 
 class OrderDraftInput(_Input):
     customer: str | None = Field(None, description="Customer name or number, as said")
+    new_customer: bool = Field(
+        False,
+        description="True only after the user agreed to add this name as a new customer."
+        " The owner adds them in the form",
+    )
     phone_order: bool = Field(False, description="Only if said: ordered by phone, no gold yet")
-    weight: float | None = Field(None, gt=0, description="Gold received in grams, only if said")
+    weight: float | None = Field(
+        None, gt=0, description="Gold received: the number said with 'g', 'gram' or 'weight'"
+    )
     fineness: float | None = Field(
         None, gt=0, le=100, description="The number said with 'fineness', e.g. 91.6"
     )
@@ -122,6 +158,8 @@ class OrderDraft(BaseModel):
     """The values for the form. The owner adds the bill number and clicks Save."""
 
     customer: CustomerFound | None
+    # A name the owner agreed to add: the form opens its new customer box with it.
+    new_customer: str | None
     phone_order: bool
     weight: float
     # The same weight for reading aloud or showing in the chat.
@@ -167,13 +205,25 @@ class Heard:
         numbers = re.findall(r"\d+(?:\.\d+)?", compact)
         return compact in self._compact and all(self.number(n) for n in numbers)
 
-    def labelled(self, label: str) -> float | None:
-        """The last number said right after its label: "fineness 92", "purity: 99".
+    def _with_label(self, labels: str, units: str = "") -> list[str]:
+        """Numbers said right after a label ("fineness 92") or right before a unit ("12 g").
 
-        Only this order: in "touch 10 purity 99" the 10 belongs to the touch, not the purity.
+        Never before a label: in "touch 10 purity 99" the 10 belongs to the touch, not the purity.
         """
-        found = re.findall(rf"\b{label}\s*[:=-]?\s*(\d+(?:\.\d+)?)(?!\d|\.\d)", self.text)
+        found = re.findall(rf"\b(?:{labels})\s*[:=-]?\s*(\d+(?:\.\d+)?)(?!\d|\.\d)", self.text)
+        if units:
+            found += re.findall(rf"(?<![\d.])(\d+(?:\.\d+)?)\s*(?:{units})\b", self.text)
+        return found
+
+    def labelled(self, labels: str) -> float | None:
+        """The last number said right after its label: "fineness 92", "purity: 99"."""
+        found = self._with_label(labels)
         return float(found[-1]) if found else None
+
+    def said_as(self, value: float | None, labels: str, units: str = "") -> bool:
+        """This number was said for this field, not just somewhere in the message."""
+        wanted = _decimal(str(value or 0))
+        return any(_decimal(n) == wanted for n in self._with_label(labels, units))
 
     def unit_next_to(self, length: str) -> LengthUnit | None:
         """The unit said right next to the length: "18 inch", "size 14". Nothing is assumed."""
@@ -204,24 +254,36 @@ def create_order_draft(db: Session, draft: OrderDraftInput, said: str) -> OrderD
         not_said.append(label)
         return None
 
+    def or_heard(value, found: float | None, label: str):
+        """A number read from the user's own words, when the model left it out or got it wrong."""
+        if value or not found:
+            return value
+        if label in not_said:
+            not_said.remove(label)
+        return found
+
     phone_order = bool(keep(draft.phone_order or None, heard.any(_PHONE_WORDS), "phone order"))
     name = keep(_clean(draft.customer), _said_name(heard, draft.customer), "customer")
     customer, note = _find_customer(db, name) if name else (None, None)
-    if note:
+    agreed = keep(draft.new_customer or None, heard.any(_NEW_CUSTOMER_WORDS), "new customer")
+    new_customer = name if customer is None and name and agreed else None
+    if note and not new_customer:
         problems.append(note)
-    if customer is None:
+    if customer is None and not new_customer:
         missing.append("customer")
 
-    weight_said = keep(draft.weight, heard.number(draft.weight or 0), "gold weight")
+    weight_said = keep(draft.weight, heard.said_as(draft.weight, _WEIGHT, _GRAMS), "gold weight")
     # A number said with its label counts even when the model left it out.
-    fineness = keep(draft.fineness, heard.number(draft.fineness or 0), "fineness")
-    fineness = fineness or heard.labelled("fineness")
-    touch = keep(draft.touch_value, heard.number(draft.touch_value or 0), "touch")
+    fineness = keep(draft.fineness, heard.said_as(draft.fineness, _FINENESS), "fineness")
+    fineness = or_heard(fineness, heard.labelled(_FINENESS), "fineness")
+    touch = keep(draft.touch_value, heard.said_as(draft.touch_value, _TOUCH), "touch")
+    touch = or_heard(touch, heard.labelled(_TOUCH), "touch")
     touch_type = keep(
         draft.touch_type, heard.any(_TOUCH_WORDS.get(draft.touch_type or "", ())), "touch type"
     )
-    purity = keep(draft.custom_purity, heard.number(draft.custom_purity or 0), "custom purity")
-    purity = purity or (heard.labelled("purity") if touch_type == "purity" else None)
+    purity = keep(draft.custom_purity, heard.said_as(draft.custom_purity, _PURITY), "custom purity")
+    if touch_type == "purity":
+        purity = or_heard(purity, heard.labelled(_PURITY), "custom purity")
     weight = 0.0
     if phone_order:
         fineness = touch = purity = touch_type = None
@@ -282,7 +344,9 @@ def create_order_draft(db: Session, draft: OrderDraftInput, said: str) -> OrderD
                 clip=keep(_clean(item.clip), heard.words_of(item.clip or ""), f"clip{which}") or "",
                 seal=keep(seal, _said_seal(heard, seal), f"seal{which}") or "",
                 final_weight=keep(
-                    final_weight, heard.number(final_weight or 0), f"wanted weight{which}"
+                    final_weight,
+                    heard.said_as(final_weight, _FINAL_WEIGHT, _GRAMS),
+                    f"wanted weight{which}",
                 )
                 or 0,
                 remarks=keep(
@@ -299,6 +363,7 @@ def create_order_draft(db: Session, draft: OrderDraftInput, said: str) -> OrderD
     )
     return OrderDraft(
         customer=customer_found(customer) if customer else None,
+        new_customer=new_customer,
         phone_order=phone_order,
         weight=weight,
         weight_grams=grams(weight),
@@ -313,7 +378,14 @@ def create_order_draft(db: Session, draft: OrderDraftInput, said: str) -> OrderD
         missing=asks,
         problems=problems,
         not_said=not_said,
-        next_step=READY
+        next_step=(
+            READY
+            + (
+                f' "{new_customer}" is a new customer: the form opens a box to add them.'
+                if new_customer
+                else ""
+            )
+        )
         if not asks and not problems
         else "Ask the owner only about missing and problems.",
     )

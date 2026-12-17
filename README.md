@@ -84,7 +84,7 @@ projects.
 - **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, TanStack Query
 - **Backend:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic
 - **Database and login:** Supabase (Postgres and Auth)
-- **Quality:** 489 automated backend tests (pytest), Ruff, ESLint, GitHub Actions on every push
+- **Quality:** 500 automated backend tests (pytest), Ruff, ESLint, GitHub Actions on every push
 - **Hosting:** Vercel for frontend and backend, scheduled jobs on GitHub Actions
 - **Planned:** LangGraph, LangSmith, Sentry
 

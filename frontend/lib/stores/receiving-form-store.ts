@@ -19,6 +19,8 @@ export interface ReceivingFormSnapshot {
   hydrated: boolean;
   /** Goes up each time the Shop Assistant fills the form, so the Receiving tab reloads it. */
   fillCount: number;
+  /** A new customer the Shop Assistant's draft names: the form opens its box to add them. */
+  newCustomerName: string | null;
 }
 
 interface ReceivingFormStore extends ReceivingFormSnapshot {
@@ -27,8 +29,9 @@ interface ReceivingFormStore extends ReceivingFormSnapshot {
   setSelectedOrderId: (selectedOrderId: string | null) => void;
   setWeightManuallyEdited: (weightManuallyEdited: boolean) => void;
   reset: () => void;
+  setNewCustomerName: (name: string | null) => void;
   /** Replace the whole form, as the Shop Assistant does with an order draft. Saves nothing. */
-  fill: (snapshot: Pick<ReceivingFormSnapshot, "values" | "draftItems" | "weightManuallyEdited">) => void;
+  fill: (snapshot: Pick<ReceivingFormSnapshot, "values" | "draftItems" | "weightManuallyEdited" | "newCustomerName">) => void;
 }
 
 const initialState: ReceivingFormSnapshot = {
@@ -38,6 +41,7 @@ const initialState: ReceivingFormSnapshot = {
   weightManuallyEdited: false,
   hydrated: false,
   fillCount: 0,
+  newCustomerName: null,
 };
 
 export const useReceivingFormStore = create<ReceivingFormStore>((set) => ({
@@ -46,6 +50,7 @@ export const useReceivingFormStore = create<ReceivingFormStore>((set) => ({
   setDraftItems: (draftItems) => set({ draftItems }),
   setSelectedOrderId: (selectedOrderId) => set({ selectedOrderId }),
   setWeightManuallyEdited: (weightManuallyEdited) => set({ weightManuallyEdited }),
+  setNewCustomerName: (newCustomerName) => set({ newCustomerName }),
   reset: () => set((state) => ({ ...initialState, fillCount: state.fillCount })),
   fill: (snapshot) =>
     set((state) => ({

@@ -182,7 +182,11 @@ function DraftCard({ draft, onFilled }: { draft: OrderDraft; onFilled: () => voi
       await fillOrderForm(draft);
       onFilled();
       router.push("/orders");
-      toast.success("Order form filled. Add the bill number and click Submit.");
+      toast.success(
+        draft.new_customer
+          ? "Order form filled. Add the new customer, then the bill number, and click Submit."
+          : "Order form filled. Add the bill number and click Submit.",
+      );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not fill the form");
     } finally {
@@ -195,7 +199,7 @@ function DraftCard({ draft, onFilled }: { draft: OrderDraft; onFilled: () => voi
       <p className="mb-2 font-semibold">Order draft</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         <dt className="text-muted-foreground">Customer</dt>
-        <dd>{draft.customer?.name ?? "—"}</dd>
+        <dd>{draft.customer?.name ?? (draft.new_customer ? `${draft.new_customer} (new — added in the form)` : "—")}</dd>
         {!draft.phone_order && (
           <>
             <dt className="text-muted-foreground">Weight</dt>

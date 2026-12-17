@@ -477,7 +477,15 @@ seconds per case that day; Gemini's free plan varies.
   were not said, the draft asks. A unit said right next to the length ("18 inch", "size 14") counts as
   said, and so is a number said right after its label ("fineness 92", "purity 99"; the last one
   counts). A complete draft tells the model to say so and ask nothing more. A cut-short bill list
-  says how many bills there are. The evals check the filters of
+  says how many bills there are.
+- **Added 2026-12-17, after a live chat gave a weight of 20 from "half touch 20":** a number counts
+  for a field only when said with that field's label or unit: "fineness 92", "touch 20", "12 g",
+  "weight 12", "final weight 19". Being somewhere in the message is no longer enough. Common
+  misspellings count as the label ("fitness 92"). A wrong number is replaced by the one said with
+  the label, and is then not asked again. The assistant cannot create customers: once the user agrees
+  to a new one, the draft carries the name and the form opens its own Add New Customer box with it,
+  so the owner adds them there. The model never decides on its own that a customer is new: the
+  user's own "yes", "create" or "new" has to be in the chat. The evals check the filters of
   `list_orders` and compare counts with the service itself.
 - **Options considered:** stricter instructions only; letting the model fill the whole form.
 - **Why:** before, the models kept a 2025 date, a full touch that was never said and a default unit
