@@ -21,12 +21,13 @@ import pixeltable_pgserver
 from alembic import command
 from alembic.config import Config
 from dotenv import dotenv_values
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from app.ai import shop
-from app.ai.assistant import instructions, make_tools
+from app.ai.agent import Turn, run_agent
+from app.ai.assistant import instructions
 from app.ai.draft import DraftItem, OrderDraft
 from app.ai.model import connect, is_daily_limit
 from app.config import BACKEND_DIR, to_psycopg_url
@@ -41,7 +42,6 @@ MODELS = [
     "groq:openai/gpt-oss-120b",
 ]
 RESULTS = Path(__file__).parent / "results"
-MAX_STEPS = 8
 
 DEADLINE = time.monotonic() + float(os.environ.get("EVAL_SECONDS", "100000"))
 
@@ -99,32 +99,26 @@ def ask_patiently(llm, messages: list, requests: list[dict]) -> AIMessage:
 
 
 def run_case(model, case: Case, db: Session) -> dict:
-    drafts: list[OrderDraft] = []
-    tools = {tool.name: tool for tool in make_tools(db, lambda: case.text, drafts.append)}
-    llm = model.bind_tools(list(tools.values()))
-    messages = [SystemMessage(instructions()), HumanMessage(case.text)]
-    requests, calls, seen = [], [], [case.text, instructions()]
-    answer, gave_up = "", None
-    for _ in range(MAX_STEPS):
-        try:
-            reply = ask_patiently(llm, messages, requests)
-        except (DailyLimit, OutOfTime):
-            raise
-        except Exception as error:
-            gave_up = f"gave up: {requests[-1]['error'] or type(error).__name__}"
-            break
-        messages.append(reply)
-        if not reply.tool_calls:
-            answer = reply.text
-            break
-        for call in reply.tool_calls:
-            calls.append({"name": call["name"], "args": call["args"]})
-            try:
-                result = tools[call["name"]].invoke(call["args"])
-            except Exception as error:  # the model sees its mistake and can try again
-                result = f"Error: {error}"[:500]
-            seen.append(result)
-            messages.append(ToolMessage(result, tool_call_id=call["id"]))
+    """The case through the app's own agent loop, with a patient way of asking."""
+    requests: list[dict] = []
+    reply, gave_up = None, None
+    try:
+        reply = run_agent(
+            db,
+            [Turn(role="user", text=case.text)],
+            [model],
+            lambda models, messages: ask_patiently(models[0], messages, requests),
+        )
+    except (DailyLimit, OutOfTime):
+        raise
+    except Exception as error:
+        gave_up = f"gave up: {requests[-1]['error'] if requests else type(error).__name__}"
+    sources = reply.sources if reply else []
+    answer = reply.text if reply else ""
+    drafts = [reply.draft] if reply and reply.draft else []
+    calls = [{"name": source.tool, "args": source.input} for source in sources]
+    seen = [case.text, instructions()]
+    seen += [o if isinstance(o, str) else json.dumps(o) for o in (s.output for s in sources)]
     problems = [gave_up] if gave_up else check(case, answer, drafts) + wrong_filters(case, calls)
     invented = find_invented(case, calls, answer, seen)
     good = [r for r in requests if not r["error"]]

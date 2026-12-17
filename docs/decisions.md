@@ -118,6 +118,11 @@ then. After run 1 the field descriptions became clearer (fineness, size in the l
 after run 2 a unit said right next to the length is read from the user's words. So in run 3 the new
 cases were no longer unseen. *A length sent as "24 inch"; Python now splits the unit off (unit test
 only). Groq's free plan stops at 100 requests a day, which ended GPT-OSS's runs 2 and 3 early.
+
+Run 4, after the Shop Assistant's own loop replaced the eval's copy and two more reading rules were
+added (a number said after its label, a full stop after a number): Gemini 3.5 Flash-Lite passed 7/8
+old and 7/8 new order cases and 4/4 questions, again with no wrong value kept. It took about 4
+seconds per case that day; Gemini's free plan varies.
 - **Why:** Gemini 3.5 Flash-Lite passed the most cases in the last run, never kept a wrong value and
   answers in about 1.5 seconds. GPT-OSS is as careful and passed more cases in run 1, but its free
   limit of 100 requests a day only fits a fallback. Gemini 3.1 Flash-Lite was slowest and weakest.
@@ -470,7 +475,9 @@ only). Groq's free plan stops at 100 requests a day, which ended GPT-OSS's runs 
   The model sends the delivery as days from today, day and month, or a weekday, never a year. Python
   works out the date from today in Asia/Kolkata. Touch type and length unit have no default: if they
   were not said, the draft asks. A unit said right next to the length ("18 inch", "size 14") counts as
-  said. A cut-short bill list says how many bills there are. The evals check the filters of
+  said, and so is a number said right after its label ("fineness 92", "purity 99"; the last one
+  counts). A complete draft tells the model to say so and ask nothing more. A cut-short bill list
+  says how many bills there are. The evals check the filters of
   `list_orders` and compare counts with the service itself.
 - **Options considered:** stricter instructions only; letting the model fill the whole form.
 - **Why:** before, the models kept a 2025 date, a full touch that was never said and a default unit
@@ -478,3 +485,21 @@ only). Groq's free plan stops at 100 requests a day, which ended GPT-OSS's runs 
   evals no draft kept a wrong value with the guards on.
 - **Trade-offs:** the check matches words, so a value said in other words (a Tamil number, a spelling
   from a voice transcript) is asked for again. One more question is cheaper than a wrong order.
+
+## 47. The Shop Assistant is one stateless endpoint, and the chat fills the existing order form
+- **Date:** 2026-12-17
+- **Decision:** `POST /assistant/chat` gets the whole chat from the screen and runs one tool loop
+  (`app/ai/agent.py`, at most 6 steps). The server keeps no chat. A finished draft is put into the
+  existing Receiving form through its own store, as if typed; the owner adds the bill number and
+  clicks Submit. "Fill the order form" works only when the draft has nothing missing. Limits: 60
+  chats an hour per login, 20 per demo visit, 300 a day for the whole shop. Every chat writes one
+  `activity_logs` row with the tools used, never the words. The evals run the same loop.
+- **Options considered:** LangGraph with a Postgres checkpointer for the chat; a new order screen
+  for the assistant; filling the form with whatever the draft has.
+- **Why:** a chat needs no saved state, so no new table and nothing to clean up. The form already
+  checks, calculates and prints bills; a second screen would have to repeat all of it. A form
+  filled with gaps would show the form's defaults (half touch, inch), which are exactly the guesses
+  decision 46 removes.
+- **Trade-offs:** a long chat sends more tokens each time (cut at 20 messages). A daily count is not
+  yet a money cap; the cost cap is a later item. The chat panel was built from the existing
+  components without a Figma design first.

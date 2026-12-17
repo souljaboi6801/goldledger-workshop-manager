@@ -54,6 +54,10 @@ _UNIT_WORDS = {
     "Steel Size": ("steel",),
 }
 _PHONE_WORDS = ("phone", "call", "போன்")
+READY = (
+    "Complete: the weight is worked out. Say so in one sentence: the owner checks the form,"
+    " adds the bill number and saves. Ask nothing."
+)
 # What people say, and what is stamped on the piece.
 _SEALS = {"24": "999", "22": "916", "18": "750"}
 _KARAT = r"\s*(?:k|kt|karat|carat|ct)\b"
@@ -134,6 +138,8 @@ class OrderDraft(BaseModel):
     problems: list[str]
     # Given by the model but never said by the user, so taken out. They are in `missing` too.
     not_said: list[str]
+    # What the model should tell the owner now.
+    next_step: str
 
 
 class Heard:
@@ -161,13 +167,21 @@ class Heard:
         numbers = re.findall(r"\d+(?:\.\d+)?", compact)
         return compact in self._compact and all(self.number(n) for n in numbers)
 
+    def labelled(self, label: str) -> float | None:
+        """The last number said right after its label: "fineness 92", "purity: 99".
+
+        Only this order: in "touch 10 purity 99" the 10 belongs to the touch, not the purity.
+        """
+        found = re.findall(rf"\b{label}\s*[:=-]?\s*(\d+(?:\.\d+)?)(?!\d|\.\d)", self.text)
+        return float(found[-1]) if found else None
+
     def unit_next_to(self, length: str) -> LengthUnit | None:
         """The unit said right next to the length: "18 inch", "size 14". Nothing is assumed."""
         number = re.escape(re.sub(r"\s+", "", length.lower()))
         for unit, words in _UNIT_WORDS.items():
             pattern = "|".join(re.escape(word) for word in words if word.isalpha())
             if re.search(rf"(?<![\d.]){number}\s*(?:{pattern})\b", self._compact_units) or (
-                unit != "INCH" and re.search(rf"\b(?:{pattern})\s*{number}(?![\d.])", self.text)
+                unit != "INCH" and re.search(rf"\b(?:{pattern})\s*{number}(?!\d|\.\d)", self.text)
             ):
                 return unit
         return None
@@ -199,12 +213,15 @@ def create_order_draft(db: Session, draft: OrderDraftInput, said: str) -> OrderD
         missing.append("customer")
 
     weight_said = keep(draft.weight, heard.number(draft.weight or 0), "gold weight")
+    # A number said with its label counts even when the model left it out.
     fineness = keep(draft.fineness, heard.number(draft.fineness or 0), "fineness")
+    fineness = fineness or heard.labelled("fineness")
     touch = keep(draft.touch_value, heard.number(draft.touch_value or 0), "touch")
     touch_type = keep(
         draft.touch_type, heard.any(_TOUCH_WORDS.get(draft.touch_type or "", ())), "touch type"
     )
     purity = keep(draft.custom_purity, heard.number(draft.custom_purity or 0), "custom purity")
+    purity = purity or (heard.labelled("purity") if touch_type == "purity" else None)
     weight = 0.0
     if phone_order:
         fineness = touch = purity = touch_type = None
@@ -277,6 +294,9 @@ def create_order_draft(db: Session, draft: OrderDraftInput, said: str) -> OrderD
     weight_remarks = keep(
         _clean(draft.weight_remarks), heard.words_of(draft.weight_remarks or ""), "weight remarks"
     )
+    asks = list(
+        dict.fromkeys(missing + [n for n in not_said if not any(m.startswith(n) for m in missing)])
+    )
     return OrderDraft(
         customer=customer_found(customer) if customer else None,
         phone_order=phone_order,
@@ -290,13 +310,12 @@ def create_order_draft(db: Session, draft: OrderDraftInput, said: str) -> OrderD
         expected_delivery=delivery,
         weight_remarks=weight_remarks or "",
         items=items,
-        missing=list(
-            dict.fromkeys(
-                missing + [n for n in not_said if not any(m.startswith(n) for m in missing)]
-            )
-        ),
+        missing=asks,
         problems=problems,
         not_said=not_said,
+        next_step=READY
+        if not asks and not problems
+        else "Ask the owner only about missing and problems.",
     )
 
 

@@ -42,3 +42,6 @@ next-env.d.ts
 
 # ---- misc ----
 .DS_Store
+
+# Voice samples for the speech-to-text comparison: recordings of a real voice stay local.
+backend/evals/voice/

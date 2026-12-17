@@ -229,6 +229,7 @@ def draft_of(local_db, said=SAID, **fields):
 def test_draft_is_complete_and_saves_nothing(local_db, people):
     result = draft_of(local_db)
     assert (result.missing, result.problems, result.not_said) == ([], [], [])
+    assert result.next_step == draft.READY
     assert result.customer.customer_id == people["customer"]
     assert (result.weight, result.weight_grams) == (21.63, "21.630")
     assert result.expected_delivery == date(2026, 12, 25)
@@ -295,6 +296,7 @@ def test_touch_type_and_length_unit_are_never_assumed(local_db, people):
         ("chain 18 inch", "18", "INCH"),
         ("chain 12.5 + 12.5 inch", "12.5+12.5", "INCH"),
         ("ring size 14", "14", "SIZE"),
+        ("ring size 14.", "14", "SIZE"),
         ("ring 14 size", "14", "SIZE"),
         ("chain 18, 20 inch box", "18", None),
         ("ring 14", "14", None),
@@ -308,11 +310,33 @@ def test_a_unit_said_next_to_the_length_is_used(local_db, people, said, length, 
     assert (result.items[0].length, result.items[0].length_unit) == (wanted, unit)
 
 
+@pytest.mark.parametrize(
+    ("said", "fineness"),
+    [
+        ("fineness 92", 92),
+        ("92 fineness", 0),  # the number before the label could belong to anything
+        ("fineness: 91.6", 91.6),
+        ("fineness 91.6. Friday", 91.6),  # a full stop ends the sentence, not the number
+        ("fineness 92. no, fineness 91.6", 91.6),
+        ("92", 0),  # a number without its label is never used
+        ("fineness illa", 0),
+    ],
+)
+def test_a_labelled_number_the_model_left_out_is_read(local_db, people, said, fineness):
+    text = SAID.replace("fineness 92", said)
+    result = draft_of(local_db, text, fineness=None)
+    assert result.fineness == fineness
+    assert ("fineness" in result.missing) == (not fineness)
+
+
 def test_purity_touch_uses_the_custom_purity(local_db, people):
     said = SAID.replace("half touch 20", "touch 10 purity 99")
     result = draft_of(local_db, said, touch_value=10, touch_type="purity", custom_purity=99)
     assert (result.weight, result.missing) == (10.76, [])
-    assert draft_of(local_db, said, touch_value=10, touch_type="purity").missing == [
+    # Left out by the model, but said with its label.
+    assert draft_of(local_db, said, touch_value=10, touch_type="purity").custom_purity == 99
+    no_purity = said.replace("purity 99", "purity")
+    assert draft_of(local_db, no_purity, touch_value=10, touch_type="purity").missing == [
         "custom purity"
     ]
     mixed = draft_of(local_db, SAID + " purity 99", custom_purity=99)

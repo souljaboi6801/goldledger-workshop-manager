@@ -84,15 +84,19 @@ projects.
 - **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, TanStack Query
 - **Backend:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic
 - **Database and login:** Supabase (Postgres and Auth)
-- **Quality:** 466 automated backend tests (pytest), Ruff, ESLint, GitHub Actions on every push
+- **Quality:** 489 automated backend tests (pytest), Ruff, ESLint, GitHub Actions on every push
 - **Hosting:** Vercel for frontend and backend, scheduled jobs on GitHub Actions
 - **Planned:** LangGraph, LangSmith, Sentry
 
 ## AI agents
 
-*Planned for v2.1.* One tool-calling agent for open questions and new orders, and one fixed
-workflow for the morning report. Python calculates every number; the AI only calls tools and
-writes text. Nothing is saved or sent without a person confirming it.
+**Shop Assistant (built, v2.1 in progress).** One tool-calling agent answers ledger and loss
+questions in English or Tanglish and turns an order message into a draft. Every number comes from
+a Python tool, and the chat shows which records an answer is built on. A draft fills the existing
+order form only when nothing is missing; the owner adds the bill number and saves. The assistant
+cannot save or send anything.
+
+*Planned:* voice input, and a fixed workflow for the morning report.
 
 ## Evals
 
@@ -114,6 +118,11 @@ then. After run 1 the field descriptions became clearer (fineness, size in the l
 after run 2 a unit said right next to the length is read from the user's words. So in run 3 the new
 cases were no longer unseen. *A length sent as "24 inch"; Python now splits the unit off (unit test
 only). Groq's free plan stops at 100 requests a day, which ended GPT-OSS's runs 2 and 3 early.
+
+Run 4, after the Shop Assistant's own loop replaced the eval's copy and two more reading rules were
+added (a number said after its label, a full stop after a number): Gemini 3.5 Flash-Lite passed 7/8
+old and 7/8 new order cases and 4/4 questions, again with no wrong value kept. It took about 4
+seconds per case that day; Gemini's free plan varies.
 
 Gemini 3.5 Flash-Lite is the main model, GPT-OSS the fallback. With the checks, no draft kept a wrong
 value; the failures that remain are extra questions to the owner. Details: decisions 10 and 46.

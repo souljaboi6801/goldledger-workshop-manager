@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.errors import register_error_handlers
 from app.routers import (
+    assistant,
     auth,
     customers,
     due,
@@ -61,5 +62,6 @@ for module in (
     reports,
     gold_rate,
     whatsapp,
+    assistant,
 ):
     app.include_router(module.router, dependencies=[Depends(require_user)])
