@@ -172,9 +172,11 @@ class Steps:
             return {"reminders": []}
         names = [c.name for c in owing]
         greeting = self.write(
-            "For each name, one short polite Tanglish line asking them to visit the shop to"
-            " settle their gold due. One line per name, in the same order, starting with the"
-            " name. No numbers.",
+            "For each name, one warm line in natural Tanglish, the way a shopkeeper talks to a"
+            " regular customer, asking them to drop by and settle their gold due. Example:"
+            " 'Ravi sir, vanakkam! Free-aa irukkum bodhu kadaikku vaanga, due-a settle"
+            " pannidalam.' Vary the words from name to name. One line per name, in the same order,"
+            " starting with the name. No numbers.",
             "\n".join(names),
             "",
         )

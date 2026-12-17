@@ -17,7 +17,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.ai.shop import CustomerFound, customer_found, grams, search_customer, today
+from app.ai.shop import (
+    CustomerFound,
+    customer_found,
+    grams,
+    plain_name,
+    search_customer,
+    today,
+)
 from app.models import Customer, Model
 from app.schemas.orders import LengthUnit, TouchType
 from app.services.weight_calc import calc_weight
@@ -263,7 +270,8 @@ def create_order_draft(db: Session, draft: OrderDraftInput, said: str) -> OrderD
         return found
 
     phone_order = bool(keep(draft.phone_order or None, heard.any(_PHONE_WORDS), "phone order"))
-    name = keep(_clean(draft.customer), _said_name(heard, draft.customer), "customer")
+    said_name = plain_name(draft.customer or "")
+    name = keep(said_name or None, _said_name(heard, said_name), "customer")
     customer, note = _find_customer(db, name) if name else (None, None)
     agreed = keep(draft.new_customer or None, heard.any(_NEW_CUSTOMER_WORDS), "new customer")
     new_customer = name if customer is None and name and agreed else None

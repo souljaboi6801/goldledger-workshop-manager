@@ -112,7 +112,8 @@ def make_tools(
         ),
         _tool(
             "get_daily_summary",
-            "One day: bills received, finished, delivered, gold paid. Also the shop's totals now.",
+            "One day: bills received, finished, delivered, gold paid. Also the whole shop now:"
+            " late bills, how many customers owe and how much gold, what the shop owes.",
             Day,
             lambda day: shop.get_daily_summary(db, day),
         ),

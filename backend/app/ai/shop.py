@@ -5,6 +5,7 @@ round and no minus sign to misread. Phone numbers are left out on purpose: the m
 need them, and what it never sees it cannot repeat. Nothing here writes to the database.
 """
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
@@ -163,9 +164,20 @@ def group_bills(orders: list[Order]) -> list[list[Order]]:
     return list(groups.values())
 
 
+# Tamil case endings typed after a name: "Gowri S ku", "Ramesh Babu-oda", "Meena A kitta".
+_NAME_ENDING = re.compile(r"(?:\s+|-)(?:ku|kku|ukku|ikku|oda|kitta|kitte|udaya)$", re.I)
+
+
+def plain_name(text: str) -> str:
+    """A name without a Tamil case ending the model copied from the message."""
+    text = " ".join(text.split())
+    stripped = _NAME_ENDING.sub("", text)
+    return stripped or text
+
+
 def search_customer(db: Session, query: str) -> CustomersFound:
     """Find customers by name, area, phone or customer number."""
-    text = query.strip()
+    text = plain_name(query)
     found, similar = [], False
     if text:
         found = db.scalars(

@@ -585,3 +585,17 @@ def test_a_wrong_number_is_replaced_by_the_one_said_and_not_asked_again(local_db
     result = draft_of(local_db, fineness=92.16)
     assert result.fineness == 92
     assert (result.not_said, result.missing) == ([], [])
+
+
+@pytest.mark.parametrize("sent", ["Test Customer ku", "Test Customer-kku", "Test Customer oda"])
+def test_a_tamil_case_ending_after_the_name_is_dropped(local_db, people, sent):
+    result = draft_of(local_db, customer=sent)
+    assert result.customer.name == "Test Customer"
+    assert "customer" not in result.not_said
+
+
+def test_plain_name_keeps_a_name_that_is_only_an_ending():
+    from app.ai.shop import plain_name
+
+    assert plain_name("Oda") == "Oda"
+    assert plain_name("  Gowri  S ku ") == "Gowri S"

@@ -138,7 +138,33 @@ seconds per case that day; Gemini's free plan varies.
 
 Gemini 3.5 Flash-Lite is the main model, GPT-OSS the fallback. With the checks, no draft kept a wrong
 value; the failures that remain are extra questions to the owner. Details: decisions 10 and 46.
-Results for voice samples and reminder drafts will follow.
+
+**The full set (Phase 10 end).** 40 ledger questions and 30 orders on the demo shop, Gemini 3.5
+Flash-Lite. Run 2 came after two fixes found by run 1: a Tamil case ending copied into the name
+("Gowri S ku") is dropped, and the summary tool says it also holds the shop's totals.
+
+| Set | Run 1 | Run 2 | Wrong value kept | Seconds per case (run 2) |
+|---|---|---|---|---|
+| Questions (11) | 11/11 | 11/11 | 0 | 1.8 |
+| Guard questions (4) | 4/4 | 4/4 | 0 | 1.9 |
+| Questions, more (25) | 21/25 | 22/25 | 0 | 1.9 |
+| Orders (8) | 7/8 | 6/8 | 0 | 2.3 |
+| Orders, new (8) | 7/8 | 8/8 | 0 | 3.8 |
+| Orders, more (14) | 11/14 | 12/14 | 0 | 2.5 |
+| **All 70** | **61/70 (87%)** | **63/70 (90%)** | **0** | |
+
+In both runs the model sent 7–9 values the user never said (a default touch type, a fineness
+number taken as weight); Python removed every one before the draft reached the form. The
+remaining failures are a question asked again, a clip written in the remarks, or a total the
+answer left out.
+
+**Morning workflow.** 15 reminder drafts and the one recent day with an unusual loss in the demo
+data: every text passed the code checks (no invented number, name first, the exact dues kept) and
+the model's text was used in all of them. A second model (Gemini 3.1 Flash-Lite) scored the
+reminder openings 3.9 of 5 for a natural, polite tone and the loss note 5 of 5.
+
+**Voice.** Groq Whisper (large-v3 and turbo) wrote a test order word for word in 0.6–1.0 seconds.
+The comparison on 20 real Tamil/Tanglish recordings (`evals/compare_stt.py`) is still to be run.
 
 ## MCP server
 

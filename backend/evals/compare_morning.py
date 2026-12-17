@@ -23,9 +23,10 @@ from langchain_core.messages import HumanMessage
 from sqlalchemy.orm import Session
 
 from app.ai import morning
-from app.ai.model import ask, connect
+from app.ai.loss import get_loss_report
+from app.ai.model import connect
 from app.ai.shop import today
-from evals.compare_llms import demo_shop
+from evals.compare_llms import ask_patiently, demo_shop
 
 RESULTS = Path(__file__).parent / "results" / "morning"
 CASES = 15
@@ -41,8 +42,13 @@ JUDGE_LOSS = (
 )
 
 
+def patient(models, messages):
+    """Waits out the free plans' per-minute limits, like compare_llms.py."""
+    return ask_patiently(models[0], messages, [])
+
+
 def judge(models, prompt: str) -> int | None:
-    reply = ask(models, [HumanMessage(prompt)])
+    reply = patient(models, [HumanMessage(prompt)])
     found = re.search(r"[1-5]", reply.text)
     return int(found.group()) if found else None
 
@@ -82,7 +88,7 @@ def main() -> None:
     rows: dict[str, list] = {"reminders": [], "loss": []}
     with Session(engine) as db:
         morning.MAX_REMINDERS = CASES
-        steps = morning.Steps(db, writer)
+        steps = morning.Steps(db, writer, patient)
         drafts = steps.reminders({"day": today().isoformat()})["reminders"]
         used = not steps.fallbacks
         for draft in drafts[:CASES]:
@@ -91,9 +97,14 @@ def main() -> None:
                 "problems": reminder_checks(draft, used),
                 "judge": judge(grader, JUDGE_TONE.format(text=draft["text"])),
             })  # fmt: skip
-        for week in range(CASES):
-            day = today() - timedelta(days=3 * week)
-            steps = morning.Steps(db, writer)
+        # One case per day that had an unusual bill: the week ending the day after it.
+        unusual_days = sorted(
+            {b.finished_on for b in get_loss_report(db).unusual_bills if b.finished_on},
+            reverse=True,
+        )[:CASES]
+        for finished in unusual_days:
+            day = finished + timedelta(days=1)
+            steps = morning.Steps(db, writer, patient)
             result = steps.loss_check({"day": day.isoformat()})
             if not result["losses"]:
                 continue
