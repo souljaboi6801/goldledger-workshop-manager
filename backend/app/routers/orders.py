@@ -273,8 +273,9 @@ def deliver(order_id: str, body: Deliver, db: Db):
 @router.post("/deliver-batch", response_model=BatchDelivered)
 def deliver_batch(body: BatchIds, db: Db):
     rows, batch = bills.lock_batch(db, body.order_ids, "completed")
+    now = utcnow()
     for order in batch:
-        bills.deliver(order, order.weight)
+        bills.deliver(order, order.weight, now)
     db.commit()
     return {
         "whatsapp": notify.delivery(db, batch),
