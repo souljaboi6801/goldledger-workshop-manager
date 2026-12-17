@@ -3,6 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import { useState } from "react";
+import { useReceivingFormStore } from "@/lib/stores/receiving-form-store";
 import { StageTabs } from "@/components/screen-parts";
 import { ReceivingTab } from "./_components/receiving-tab";
 import { PendingTab } from "./_components/pending-tab";
@@ -30,6 +31,13 @@ type TabValue = (typeof TABS)[number]["value"];
 
 export default function OrdersPage() {
   const [activeTab, setActiveTab] = useState<TabValue>("receiving");
+  // The Shop Assistant filled the form: show Receiving, reloaded with the new values.
+  const fillCount = useReceivingFormStore((s) => s.fillCount);
+  const [seenFill, setSeenFill] = useState(fillCount);
+  if (fillCount !== seenFill) {
+    setSeenFill(fillCount);
+    setActiveTab("receiving");
+  }
   const { Tab } = TABS.find((t) => t.value === activeTab)!;
 
   return (
@@ -38,7 +46,7 @@ export default function OrdersPage() {
 
       <StageTabs label="Order stages" tabs={STAGES} others={OTHERS} active={activeTab} onChange={setActiveTab} />
 
-      <Tab key={activeTab} />
+      <Tab key={`${activeTab}-${fillCount}`} />
     </div>
   );
 }

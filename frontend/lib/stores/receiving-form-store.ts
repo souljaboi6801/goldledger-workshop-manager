@@ -17,6 +17,8 @@ export interface ReceivingFormSnapshot {
   weightManuallyEdited: boolean;
   /** True once a real snapshot has been written (used to skip token auto-reset). */
   hydrated: boolean;
+  /** Goes up each time the Shop Assistant fills the form, so the Receiving tab reloads it. */
+  fillCount: number;
 }
 
 interface ReceivingFormStore extends ReceivingFormSnapshot {
@@ -25,6 +27,8 @@ interface ReceivingFormStore extends ReceivingFormSnapshot {
   setSelectedOrderId: (selectedOrderId: string | null) => void;
   setWeightManuallyEdited: (weightManuallyEdited: boolean) => void;
   reset: () => void;
+  /** Replace the whole form, as the Shop Assistant does with an order draft. Saves nothing. */
+  fill: (snapshot: Pick<ReceivingFormSnapshot, "values" | "draftItems" | "weightManuallyEdited">) => void;
 }
 
 const initialState: ReceivingFormSnapshot = {
@@ -33,6 +37,7 @@ const initialState: ReceivingFormSnapshot = {
   selectedOrderId: null,
   weightManuallyEdited: false,
   hydrated: false,
+  fillCount: 0,
 };
 
 export const useReceivingFormStore = create<ReceivingFormStore>((set) => ({
@@ -41,5 +46,12 @@ export const useReceivingFormStore = create<ReceivingFormStore>((set) => ({
   setDraftItems: (draftItems) => set({ draftItems }),
   setSelectedOrderId: (selectedOrderId) => set({ selectedOrderId }),
   setWeightManuallyEdited: (weightManuallyEdited) => set({ weightManuallyEdited }),
-  reset: () => set(initialState),
+  reset: () => set((state) => ({ ...initialState, fillCount: state.fillCount })),
+  fill: (snapshot) =>
+    set((state) => ({
+      ...snapshot,
+      selectedOrderId: null,
+      hydrated: true,
+      fillCount: state.fillCount + 1,
+    })),
 }));

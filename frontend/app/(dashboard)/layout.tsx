@@ -6,6 +6,7 @@ import { DemoBanner } from "@/components/demo-banner";
 import { Sidebar } from "@/components/sidebar";
 import { Topbar } from "@/components/topbar";
 import { PrintOrientation } from "@/components/print-orientation";
+import { AssistantPanel } from "@/components/assistant-panel";
 
 export default async function DashboardLayout({
   children,
@@ -37,7 +38,8 @@ export default async function DashboardLayout({
       <div className="flex flex-1 flex-col overflow-hidden">
         <Topbar />
         {isDemo && <DemoBanner />}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:px-10 lg:py-8">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24 lg:px-10 lg:py-8 lg:pb-24">{children}</main>
+        <AssistantPanel />
       </div>
     </div>
   );

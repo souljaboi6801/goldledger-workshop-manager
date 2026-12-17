@@ -203,6 +203,7 @@ are fixed (morning run). No router, no multi-agent in the main build.
       comparison for the README
 - [ ] Shop Assistant (ONE agent, text + voice): a single tool-calling agent with all
       tools (ledger tools, order tools, get_loss_report). It handles both:
+      (text done: /assistant/chat, chat panel, fills the order form; voice still to do)
       - Questions: answers with exact numbers from tools and shows the source records;
         can answer loss questions using get_loss_report
       - New orders: Tanglish text or transcript → validated OrderDraft (Pydantic); finds
