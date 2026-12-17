@@ -150,9 +150,9 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
       generated data, links to GitHub and the decisions log (the video link follows in v2.1)
 - [x] Rate limiting on the auth endpoints (request-otp, verify-otp) and on demo session
       creation
-- [ ] Protected job endpoints: /jobs/reset-demo (done), and /jobs/morning-run (v2.1). /health stays
+- [x] Protected job endpoints: /jobs/reset-demo, and /jobs/morning-run (added in Phase 10). /health stays
       public for the uptime monitor and shows only ok/not ok
-- [ ] GitHub Actions:
+- [x] GitHub Actions (all four workflows in .github/workflows; morning-run added 2026-12-17):
       - ci.yml: ruff + pytest (backend), lint + build (frontend) on every push/PR
       - keepalive: weekly call to /health so Supabase never pauses (running since 2026-12-16)
       - reset-demo: nightly call to /jobs/reset-demo (running since 2026-12-16)
@@ -169,8 +169,8 @@ Done when: every screen is redesigned, all flows still work, and I sign off.
 - [x] Security check: RLS on all tables, no secrets in repo, security headers set
 - [ ] LATER (skipped for now, 2026-12-16): Sentry (free tier) error tracking on backend and frontend; alerts to my email;
       no personal data sent
-- [ ] README badges and numbers: CI status, test count, parity tests, eval score
-      (eval score added after v2.1)
+- [x] README badges and numbers: CI status, test count, parity tests, eval score
+      (CI badge; 525 tests incl. the golden weight tests; eval tables in the Evals section)
 - [ ] LATER (skipped for now, 2026-12-16): Uptime monitor on the live demo URL with email alerts
 - [x] Portfolio README: live demo link, short description, architecture diagram
       (Mermaid), tech stack, screenshot gallery, how to run locally, what I learned

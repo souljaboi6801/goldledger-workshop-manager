@@ -1,16 +1,16 @@
 # GoldLedger — Smart Workshop Manager
 
 Orders, gold weights, dues and WhatsApp reminders for a gold jewellery workshop, with exact
-calculations, secure login and (soon) an AI assistant.
+calculations, secure login, and an AI assistant that takes orders by chat or voice.
 
 [![CI](https://github.com/souljaboi6801/gold-due-python/actions/workflows/ci.yml/badge.svg)](https://github.com/souljaboi6801/gold-due-python/actions/workflows/ci.yml)
 
-**[Try the live demo](https://goldledger-demo.vercel.app)**, no sign-up needed · **2-min video** (coming with v2.1) · [Roadmap](docs/ROADMAP.md) · [Decision log](docs/decisions.md)
+**[Try the live demo](https://goldledger-demo.vercel.app)**, no sign-up needed · [Roadmap](docs/ROADMAP.md) · [Decision log](docs/decisions.md)
 
 > Portfolio demo — fictional shop and generated data.
 
-**Status:** v2.0 is online. The AI assistant comes next, in v2.1. Anything marked *planned* is not
-built yet.
+**Status:** v2.1 is online: the Shop Assistant (chat and voice), the Morning report and a read-only
+MCP server. Anything marked *planned* is not built yet.
 
 ![Dashboard: who owes gold to whom](docs/screenshots/dashboard.png)
 
@@ -42,7 +42,7 @@ The real shop is private, and none of its data is used here.
 | Bills with several items, printing | Done |
 | Gold dues, payments, reports, dashboard | Done |
 | WhatsApp messages in Tanglish, live gold rates | Done |
-| AI assistant by chat and voice, morning report | Planned for v2.1 |
+| AI assistant by chat and voice, morning report | Done |
 | New design for every screen, desktop and phone, light and dark | Done |
 | One-click demo with fictional data that resets every night | Done |
 
@@ -84,9 +84,10 @@ projects.
 - **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS v4, shadcn/ui, TanStack Query
 - **Backend:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic
 - **Database and login:** Supabase (Postgres and Auth)
-- **Quality:** 521 automated backend tests (pytest), Ruff, ESLint, GitHub Actions on every push
+- **Quality:** 525 automated backend tests (pytest), Ruff, ESLint, GitHub Actions on every push
 - **Hosting:** Vercel for frontend and backend, scheduled jobs on GitHub Actions
-- **Planned:** LangGraph, LangSmith, Sentry
+- **AI:** LangGraph, LangChain, Gemini and Groq, Whisper, LangSmith, MCP Python SDK
+- **Planned:** Sentry
 
 ## AI agents
 

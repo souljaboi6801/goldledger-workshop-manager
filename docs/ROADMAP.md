@@ -14,14 +14,14 @@ steps. Items are ticked when they are finished.
 - [x] Live demo: one click, no sign-up, with fictional data that resets every night
 
 ## v2.1 AI — an assistant that knows the workshop
-- [ ] Ask questions in plain language ("How much gold is due from Ramesh?") and get exact
+- [x] Ask questions in plain language ("How much gold is due from Ramesh?") and get exact
       answers with the source records
-- [ ] Speak or type an order in Tanglish and get a filled-in form to check and save
-- [ ] Morning report: yesterday's summary, unusual gold loss, and draft reminders that are
+- [x] Speak or type an order in Tanglish and get a filled-in form to check and save
+- [x] Morning report: yesterday's summary, unusual gold loss, and draft reminders that are
       sent only after approval
-- [ ] Published test results for the AI features
+- [x] Published test results for the AI features (README, Evals)
 
 ## v2.2 Polish — design and extras
 - [x] New design for every screen, on desktop and mobile
-- [ ] Read-only connection for AI tools such as Claude Desktop (MCP server)
+- [x] Read-only connection for AI tools such as Claude Desktop (MCP server)
 - [ ] Optional experiment: compare one agent with a multi-agent version
