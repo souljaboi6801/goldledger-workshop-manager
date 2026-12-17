@@ -96,13 +96,36 @@ decision changes, add a new entry that says which one it replaces.
 - **Trade-offs:** one agent carries all tools, so tool descriptions and evals matter more. A
   supervisor version may be built last, only to compare.
 
-## 10. LLM provider — PENDING
-- **Date:** opened 2026-12-16
-- **Decision:** not made yet.
-- **Options considered:** Gemini and Groq, to be compared in a small test at the start of Phase 10.
-- **Why:** to be filled in from the comparison.
-- **Trade-offs:** to be filled in. The provider is set by `LLM_PROVIDER` and `LLM_MODEL`, so the
-  choice can change later.
+## 10. LLM provider: Gemini 3.5 Flash-Lite, with GPT-OSS 120B on Groq as fallback
+- **Date:** opened 2026-12-16, decided 2026-12-17
+- **Decision:** the Shop Assistant uses Gemini 3.5 Flash-Lite. If it fails twice, the same request goes
+  to GPT-OSS 120B on Groq once. Both on free plans.
+- **Options considered:** Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite, Gemini 3.8 Flash (20 free
+  requests a day, too few), GPT-OSS 120B and Qwen 3.8 27B on Groq (wrong tool names, a draft without a
+  customer). Same questions, tools and instructions for each, on a throwaway copy of the demo shop
+  (`backend/evals/compare_llms.py`). Order cases with the guards of decision 46:
+
+| Model | Before guards, 8 old | Run 1, 8 old | Run 1, 8 new (unseen) | Run 3, 8 old | Run 3, 8 new | Guard questions | Seconds per case |
+|---|---|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite | 3/8, 2 wrong | 3/8, 0 wrong | 2/8, 0 wrong | 5/8, 0 wrong | 6/8, 0 wrong | 4/4 | 1.5 |
+| GPT-OSS 120B (Groq) | 3/8, 3 wrong | 4/8, 0 wrong | 4/8, 0 wrong | not run (daily limit) | not run | 4/4 | 2.2 |
+| Gemini 3.1 Flash-Lite | 4/8, 0 wrong | 2/8, 0 wrong | 2/8, 0 wrong | 3/8, 0 wrong | 3/8, 1 wrong* | 4/4 | 11 |
+
+"Passed" means the draft and the answer were fully right. "Wrong" counts drafts that kept a wrong
+value, such as a 2025 delivery date or a default unit, which is worse than an empty field the draft asks
+for. Run 1 used the first version of the guards; the 8 new cases were written before it and were unseen
+then. After run 1 the field descriptions became clearer (fineness, size in the length, not in remarks);
+after run 2 a unit said right next to the length is read from the user's words. So in run 3 the new
+cases were no longer unseen. *A length sent as "24 inch"; Python now splits the unit off (unit test
+only). Groq's free plan stops at 100 requests a day, which ended GPT-OSS's runs 2 and 3 early.
+- **Why:** Gemini 3.5 Flash-Lite passed the most cases in the last run, never kept a wrong value and
+  answers in about 1.5 seconds. GPT-OSS is as careful and passed more cases in run 1, but its free
+  limit of 100 requests a day only fits a fallback. Gemini 3.1 Flash-Lite was slowest and weakest.
+- **Trade-offs:** about a third of the orders still end with a question that a perfect model would not
+  need, mostly because the model left out a value that was said. That costs the owner one more
+  message, never a wrong order. GPT-OSS was not rerun on the final guards; finish it with
+  `uv run --group evals python -m evals.compare_llms groq:openai/gpt-oss-120b`. `LLM_PROVIDER` and
+  `LLM_MODEL` keep the choice open.
 
 ## 11. LangSmith for tracing and evals
 - **Date:** 2026-12-16
@@ -438,3 +461,20 @@ decision changes, add a new entry that says which one it replaces.
 - **Trade-offs:** old bills count for what is a usual loss, but belong to no day. The demo bills moved
   closer together, so that three were finished and three picked up the day before each reset, one
   of them with an unusually high loss.
+
+## 46. Python checks every value of an order draft against the user's words
+- **Date:** 2026-12-17
+- **Decision:** `create_order_draft` gets the user's messages next to the model's values. A value that
+  is not in them is taken out and asked for. The model sends the customer's name as said, and Python
+  looks it up. Unknown: "No customer found. Create a new one?" Several: the owner is asked which one.
+  The model sends the delivery as days from today, day and month, or a weekday, never a year. Python
+  works out the date from today in Asia/Kolkata. Touch type and length unit have no default: if they
+  were not said, the draft asks. A unit said right next to the length ("18 inch", "size 14") counts as
+  said. A cut-short bill list says how many bills there are. The evals check the filters of
+  `list_orders` and compare counts with the service itself.
+- **Options considered:** stricter instructions only; letting the model fill the whole form.
+- **Why:** before, the models kept a 2025 date, a full touch that was never said and a default unit
+  in the draft. Instructions did not stop it. Python checks catch it for every model, and in the
+  evals no draft kept a wrong value with the guards on.
+- **Trade-offs:** the check matches words, so a value said in other words (a Tamil number, a spelling
+  from a voice transcript) is asked for again. One more question is cheaper than a wrong order.

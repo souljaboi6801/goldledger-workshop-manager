@@ -25,7 +25,8 @@ from app.services.weight_calc import to_decimal
 
 SHOP_TIME = ZoneInfo("Asia/Kolkata")
 MAX_CUSTOMERS = 5
-MAX_BILLS = 20
+MAX_BILLS = 10
+NO_CUSTOMER = "No customer found. Say so and ask: create a new customer?"
 
 Status = Literal["receiving", "pending", "processing", "completed", "delivered"]
 
@@ -48,6 +49,8 @@ class CustomersFound(BaseModel):
     # True: nobody matched exactly, these names only look similar. Ask before using one.
     similar_names_only: bool
     customers: list[CustomerFound]
+    # Only when nobody matched, so the model cannot hint at a record that is not there.
+    note: str | None = None
 
 
 class Item(BaseModel):
@@ -82,6 +85,16 @@ class Bills(BaseModel):
     total_found: int
     # The newest ones, if there are too many to list.
     bills: list[Bill]
+    # Only when the list is cut short, so a model does not count the listed bills.
+    note: str | None = None
+
+
+def bills_found(groups: list[list[Order]]) -> Bills:
+    shown = groups[:MAX_BILLS]
+    note = None
+    if len(groups) > len(shown):
+        note = f"{len(groups)} bills found, only the newest {len(shown)} listed."
+    return Bills(total_found=len(groups), bills=[_bill(rows) for rows in shown], note=note)
 
 
 class CustomerDues(BaseModel):
@@ -174,6 +187,7 @@ def search_customer(db: Session, query: str) -> CustomersFound:
         total_found=len(found),
         similar_names_only=similar,
         customers=[customer_found(row) for row in found[:MAX_CUSTOMERS]],
+        note=None if found else NO_CUSTOMER,
     )
 
 
@@ -217,7 +231,11 @@ def get_order(db: Session, bill_no: str) -> Bills:
     bills = [
         _bill(rows) for rows in group_bills(orders_for_bill(db, Order.bill_no == bill_no.strip()))
     ]
-    return Bills(total_found=len(bills), bills=bills[:MAX_BILLS])
+    shown = bills[:MAX_BILLS]
+    note = (
+        f"{len(bills)} bills found, only {len(shown)} listed." if len(bills) > len(shown) else None
+    )
+    return Bills(total_found=len(bills), bills=shown, note=note)
 
 
 def list_orders(
@@ -248,7 +266,7 @@ def list_orders(
     orders = orders_for_bill(db, Order.bill_no.in_({bill_no for bill_no, _ in keys}))
     groups = [g for g in group_bills(orders) if (g[0].bill_no, g[0].token_no) in keys]
     groups.sort(key=lambda rows: (rows[0].rec_date, rows[0].token_no), reverse=True)
-    return Bills(total_found=len(groups), bills=[_bill(rows) for rows in groups[:MAX_BILLS]])
+    return bills_found(groups)
 
 
 def get_daily_summary(db: Session, day: date) -> DailySummary:

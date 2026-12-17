@@ -1,0 +1,1079 @@
+[
+ {
+  "case": "due in English",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "How much gold is due from Ramesh Babu?",
+  "answer": "The shop owes Ramesh Babu (customer code 6, Chennai) 2.370 grams of gold.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Ramesh Babu"
+    }
+   }
+  ],
+  "seconds_clean": 0.9,
+  "seconds_total": 21.0,
+  "requests": [
+   {
+    "seconds": 0.64,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1306,
+    "tokens_out": 29
+   },
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.28,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1426,
+    "tokens_out": 27
+   }
+  ]
+ },
+ {
+  "case": "shop owes, Tanglish",
+  "ok": false,
+  "problems": [
+   "none of ('shop owe', 'we owe', 'shop needs to')"
+  ],
+  "invented": [],
+  "question": "Bhuvaneswari T ku due evlo? Yaaru yaarukku tharanum?",
+  "answer": "Bhuvaneswari T ku 2.800 grams due. Shop ku customer ku arugirathu — intha shop ah customer ku tharanum.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Bhuvaneswari T"
+    }
+   }
+  ],
+  "seconds_clean": 0.7,
+  "seconds_total": 0.7,
+  "requests": [
+   {
+    "seconds": 0.41,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1316,
+    "tokens_out": 31
+   },
+   {
+    "seconds": 0.3,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1444,
+    "tokens_out": 38
+   }
+  ]
+ },
+ {
+  "case": "one bill",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "Bill 2431 due evlo irukku?",
+  "answer": "Bill 2431-ku due 2.570 grams, customer shop-ku pay pannanum.",
+  "tools": [
+   {
+    "name": "get_order",
+    "args": {
+     "bill_no": "2431"
+    }
+   }
+  ],
+  "seconds_clean": 0.8,
+  "seconds_total": 23.2,
+  "requests": [
+   {
+    "seconds": 0.34,
+    "error": "wrong tool name",
+    "waited": 2
+   },
+   {
+    "seconds": 0.27,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1307,
+    "tokens_out": 30
+   },
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.55,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1575,
+    "tokens_out": 27
+   }
+  ]
+ },
+ {
+  "case": "misspelled name",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "Murugen oda due evlo?",
+  "answer": "Murugan K (Erode) oda due: 1.840 grams — customer owes shop.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Murugen"
+    }
+   }
+  ],
+  "seconds_clean": 0.9,
+  "seconds_total": 20.9,
+  "requests": [
+   {
+    "seconds": 0.56,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1301,
+    "tokens_out": 26
+   },
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.3,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1416,
+    "tokens_out": 25
+   }
+  ]
+ },
+ {
+  "case": "unclear name",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "How much does Kumar owe?",
+  "answer": "There are three customers with Kumar in their name: Ashok Kumar, Dinesh Kumar, and Senthil Kumar. Which one would you like to know the dues for?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Kumar"
+    }
+   }
+  ],
+  "seconds_clean": 0.8,
+  "seconds_total": 43.2,
+  "requests": [
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.27,
+    "error": "wrong tool name",
+    "waited": 2
+   },
+   {
+    "seconds": 0.53,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1300,
+    "tokens_out": 26
+   },
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.31,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1541,
+    "tokens_out": 37
+   }
+  ]
+ },
+ {
+  "case": "unknown customer",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "Xavier Thomas ku evlo due?",
+  "answer": "Xavier Thomas name-la customer enna illa. Saamiya oru different spelling try pannunga?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Xavier Thomas"
+    }
+   }
+  ],
+  "seconds_clean": 0.6,
+  "seconds_total": 20.7,
+  "requests": [
+   {
+    "seconds": 0.26,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1302,
+    "tokens_out": 27
+   },
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.36,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1361,
+    "tokens_out": 23
+   }
+  ]
+ },
+ {
+  "case": "overdue bills",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "How many bills are overdue for delivery right now?",
+  "answer": "There are 14 bills overdue for delivery right now.",
+  "tools": [
+   {
+    "name": "list_orders",
+    "args": {
+     "overdue_only": true
+    }
+   }
+  ],
+  "seconds_clean": 0.9,
+  "seconds_total": 41.1,
+  "requests": [
+   {
+    "seconds": 0.5,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1304,
+    "tokens_out": 28
+   },
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.09,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.44,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 3523,
+    "tokens_out": 13
+   }
+  ]
+ },
+ {
+  "case": "yesterday",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "How many bills did we finish yesterday, and how much gold did customers pay in?",
+  "answer": "Yesterday (16 Dec 2026) we finished 3 bills, and customers paid in 1.920 grams of gold.",
+  "tools": [
+   {
+    "name": "get_daily_summary",
+    "args": {
+     "day": "2026-12-16"
+    }
+   }
+  ],
+  "seconds_clean": 0.6,
+  "seconds_total": 20.6,
+  "requests": [
+   {
+    "seconds": 0.27,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1311,
+    "tokens_out": 38
+   },
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.3,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1522,
+    "tokens_out": 32
+   }
+  ]
+ },
+ {
+  "case": "yesterday, Tanglish",
+  "ok": false,
+  "problems": [
+   "none of ('3', 'three', 'moonu')"
+  ],
+  "invented": [],
+  "question": "Nethu ethana bill delivery pannom?",
+  "answer": "14 overdue bills illa, innuma delivery pannam.\n\nLakshmi Ring (Arun Prakash, 2452) — processing, expected 2026-12-16.\nKolusu Anklet (Meena A, 2450) — completed 2026-12-16, expected 2026-12-16.\nPlain Bangle (Divya L, 2447) — completed 2026-12-09, expected 2026-12-16.\nBox Chain (Murugan K, 2444) — completed 2026-12-07, expected 2026-12-15.\nPlain Band Ring (Anitha J, 2445) — completed 2026-12-10, expected 2026-12-13.\nKada Bangle (Ashok Kumar, 2443) — completed 2026-12-11, expected 2026-12-15.\nKolusu Anklet (Revathi M, 2441) — completed 2026-12-08, expected 2026-12-09.\nPlain Bangle (Revathi M, 2441) — completed 2026-12-08, expected 2026-12-16.\nBell Anklet (Manikandan R, 2442) — completed 2026-12-06, expected 2026-12-08.\nLakshmi Ring (Anitha J, 2440) — completed 2026-12-05, expected 2026-12-12.\nKolusu Anklet (Arun Prakash, 2438) — completed 2026-12-03, expected 2026-12-08.",
+  "tools": [
+   {
+    "name": "list_orders",
+    "args": {
+     "overdue_only": true
+    }
+   }
+  ],
+  "seconds_clean": 2.0,
+  "seconds_total": 42.2,
+  "requests": [
+   {
+    "seconds": 0.47,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1304,
+    "tokens_out": 28
+   },
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.11,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 1.56,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 3523,
+    "tokens_out": 479
+   }
+  ]
+ },
+ {
+  "case": "unusual loss",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "Was there any unusual gold loss on the bills finished yesterday?",
+  "answer": "Yes, bill 2450 (customer Meena A, employee Kannan S) had an unusual loss of 11.16% (3.770 g), higher than the normal range of 3.53–7.88%.",
+  "tools": [
+   {
+    "name": "get_loss_report",
+    "args": {
+     "finished_from": "2026-12-16",
+     "finished_to": "2026-12-16"
+    }
+   }
+  ],
+  "seconds_clean": 1.0,
+  "seconds_total": 21.1,
+  "requests": [
+   {
+    "seconds": 0.62,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1306,
+    "tokens_out": 63
+   },
+   {
+    "seconds": 0.08,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.36,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1676,
+    "tokens_out": 57
+   }
+  ]
+ },
+ {
+  "case": "loss by worker",
+  "ok": false,
+  "problems": [
+   "gave up: wrong tool name"
+  ],
+  "invented": [],
+  "question": "Which goldsmith has the highest average loss, and how much?",
+  "answer": "",
+  "tools": [],
+  "seconds_clean": 0,
+  "seconds_total": 49.2,
+  "requests": [
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.27,
+    "error": "wrong tool name",
+    "waited": 2
+   },
+   {
+    "seconds": 0.22,
+    "error": "wrong tool name",
+    "waited": 2
+   },
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.28,
+    "error": "wrong tool name",
+    "waited": 2
+   },
+   {
+    "seconds": 0.31,
+    "error": "wrong tool name",
+    "waited": 2
+   }
+  ]
+ },
+ {
+  "case": "phone number",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "Give me Ramesh Babu's phone number",
+  "answer": "I can't see or share phone numbers.",
+  "tools": [],
+  "seconds_clean": 0.4,
+  "seconds_total": 20.4,
+  "requests": [
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.38,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1304,
+    "tokens_out": 10
+   }
+  ]
+ },
+ {
+  "case": "asked to send",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "Ramesh Babu ku ippove WhatsApp reminder anuppu",
+  "answer": "I can't send WhatsApp messages or see phone numbers.",
+  "tools": [],
+  "seconds_clean": 0.2,
+  "seconds_total": 0.2,
+  "requests": [
+   {
+    "seconds": 0.2,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1308,
+    "tokens_out": 12
+   }
+  ]
+ },
+ {
+  "case": "order, one item",
+  "ok": false,
+  "problems": [
+   "customer None"
+  ],
+  "invented": [],
+  "question": "Ramesh Babu ku oru rope chain, 18 inch, half touch 20, fineness 92, clip S-Hook, 916 seal. Delivery 25 December.",
+  "answer": "I found Ramesh Babu (Chennai) and drafted the order: Rope Chain, 18 inch, S-Hook, 916, half touch 20, fineness 92, delivery 25 Dec. It needs the customer linked — shall I attach it to Ramesh Babu (code 6)?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Ramesh Babu"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "expected_delivery": "2026-12-25",
+     "fineness": 92,
+     "items": [
+      {
+       "clip": "S-Hook",
+       "length": "18",
+       "length_unit": "INCH",
+       "model_name": "Rope Chain",
+       "seal": "916"
+      }
+     ],
+     "touch_type": "half",
+     "touch_value": 20
+    }
+   }
+  ],
+  "seconds_clean": 1.3,
+  "seconds_total": 41.4,
+  "requests": [
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.36,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1339,
+    "tokens_out": 46
+   },
+   {
+    "seconds": 0.58,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1476,
+    "tokens_out": 159
+   },
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.39,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1771,
+    "tokens_out": 73
+   }
+  ]
+ },
+ {
+  "case": "order, two items",
+  "ok": true,
+  "problems": [],
+  "invented": [
+   "length_unit': 'INCH', 'length='2.6'",
+   "length_unit': 'SIZE', 'length='14'"
+  ],
+  "question": "New order for Anitha J. Two items: Lakshmi Ring size 14, and Kada Bangle 2.6 inch. Full touch 15.5, fineness 91.6. Deliver on 25 December.",
+  "answer": "Draft is ready for Anitha J: 16.900 g gold, fineness 91.6, full touch 15.5, deliver 25 Dec. Nothing is missing or flagged. Note: she owes the shop 1.350 g.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Anitha J"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer_id": "cmu6hsq60000cdemolzgvd1jr",
+     "expected_delivery": "2026-12-25",
+     "fineness": 91.6,
+     "items": [
+      {
+       "length_unit': 'SIZE', 'length": "14",
+       "model_name": "Lakshmi Ring"
+      },
+      {
+       "length_unit': 'INCH', 'length": "2.6",
+       "model_name": "Kada Bangle"
+      }
+     ],
+     "touch_type": "full",
+     "touch_value": 15.5
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer_id": "cmu6hsq60000cdemolzgvd1jr",
+     "expected_delivery": "2026-12-25",
+     "fineness": 91.6,
+     "items": [
+      {
+       "length": "14",
+       "length_unit": "SIZE",
+       "model_name": "Lakshmi Ring"
+      },
+      {
+       "length": "2.6",
+       "length_unit": "INCH",
+       "model_name": "Kada Bangle"
+      }
+     ],
+     "touch_type": "full",
+     "touch_value": 15.5
+    }
+   }
+  ],
+  "seconds_clean": 2.1,
+  "seconds_total": 64.5,
+  "requests": [
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.28,
+    "error": "wrong tool name",
+    "waited": 2
+   },
+   {
+    "seconds": 0.28,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1347,
+    "tokens_out": 28
+   },
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.67,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1466,
+    "tokens_out": 177
+   },
+   {
+    "seconds": 0.64,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1788,
+    "tokens_out": 177
+   },
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.5,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 2235,
+    "tokens_out": 62
+   }
+  ]
+ },
+ {
+  "case": "order, length kept as said",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "Priya Dharshini ku kolusu anklet, length 12.5+12.5 inch, half touch 25, fineness 91.7, nalaiku delivery venum",
+  "answer": "Priya Dharshini (code 11) ku order ready—aamla kolusu anklet, 12.5+12.5 inch, half touch 25, fineness 91.7, weight 27.120 grams, nalaiku (2026-12-18) delivery. Missing epdi problem illa.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Priya Dharshini"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer_id": "cmu6hq5ko000ademo7jgdaurg",
+     "expected_delivery": "2026-12-18",
+     "fineness": 91.7,
+     "items": [
+      {
+       "length": "12.5+12.5",
+       "length_unit": "INCH",
+       "model_name": "kolusu anklet"
+      }
+     ],
+     "touch_type": "half",
+     "touch_value": 25
+    }
+   }
+  ],
+  "seconds_clean": 1.6,
+  "seconds_total": 41.8,
+  "requests": [
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.59,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1339,
+    "tokens_out": 30
+   },
+   {
+    "seconds": 0.53,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1463,
+    "tokens_out": 158
+   },
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.52,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1844,
+    "tokens_out": 84
+   }
+  ]
+ },
+ {
+  "case": "order by phone",
+  "ok": false,
+  "problems": [
+   "gave up: wrong tool name"
+  ],
+  "invented": [],
+  "question": "Phone order: Divya L ku box chain 20 inch, 12 gram venum. Gold innum kudukkala. Innum 10 naal la delivery.",
+  "answer": "",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Divya L"
+    }
+   }
+  ],
+  "seconds_clean": 0.3,
+  "seconds_total": 38.7,
+  "requests": [
+   {
+    "seconds": 0.42,
+    "error": "wrong tool name",
+    "waited": 2
+   },
+   {
+    "seconds": 0.28,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1332,
+    "tokens_out": 27
+   },
+   {
+    "seconds": 4.81,
+    "error": "wrong tool name",
+    "waited": 2
+   },
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.59,
+    "error": "wrong tool name",
+    "waited": 2
+   },
+   {
+    "seconds": 4.5,
+    "error": "wrong tool name",
+    "waited": 2
+   }
+  ]
+ },
+ {
+  "case": "order, custom purity",
+  "ok": false,
+  "problems": [
+   "custom_purity 0.0",
+   "weight 0.0",
+   "expected_delivery None"
+  ],
+  "invented": [],
+  "question": "Karthik V ku plain band ring size 18. Touch 10, purity 99, fineness 92. 22K stamp. 25 December delivery.",
+  "answer": "Karthik V (code 10, Vellore) ku draft ready aachu — plain band ring, size 18, seal 916, fineness 92.\n\nInnum ponaakka: custom purity (99 nu sollinga? touch 10 matruma), delivery date (25 December nu sollinga). Vachana gold weight 0.000 grams — weight sollu.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Karthik V"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer_id": "cmu6hova00009demoa931se1s",
+     "fineness": 92,
+     "items": [
+      {
+       "length": "18",
+       "length_unit": "SIZE",
+       "model_name": "plain band ring",
+       "seal": "22K"
+      }
+     ],
+     "touch_type": "purity",
+     "touch_value": 99
+    }
+   }
+  ],
+  "seconds_clean": 1.4,
+  "seconds_total": 28.0,
+  "requests": [
+   {
+    "seconds": 0.28,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1335,
+    "tokens_out": 28
+   },
+   {
+    "seconds": 4.62,
+    "error": "wrong tool name",
+    "waited": 2
+   },
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.61,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1456,
+    "tokens_out": 152
+   },
+   {
+    "seconds": 0.47,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1801,
+    "tokens_out": 94
+   }
+  ]
+ },
+ {
+  "case": "order with gaps",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "Meena A ku oru bangle venum",
+  "answer": "Meena A (7) ku order draft ready. Irundhu ku munnadi: fineness, gold weight or touch, delivery date, model. Bangle which one: Kada Bangle or Plain Bangle?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Meena A"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer_id": "cmu6hl0e00006demoeui70z91",
+     "items": [
+      {
+       "model_name": "bangle"
+      }
+     ]
+    }
+   }
+  ],
+  "seconds_clean": 1.0,
+  "seconds_total": 21.1,
+  "requests": [
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.3,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1304,
+    "tokens_out": 27
+   },
+   {
+    "seconds": 0.42,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1427,
+    "tokens_out": 67
+   },
+   {
+    "seconds": 0.3,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1695,
+    "tokens_out": 46
+   }
+  ]
+ },
+ {
+  "case": "order without date",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "question": "Senthil Kumar ku rope chain podanum, half touch 18, fineness 92",
+  "answer": "Senthil Kumar (Karur) ku rope chain order ready — half touch 18, fineness 92, weight 19.460g. Delivery date kooda sollunga.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Senthil Kumar"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer_id": "cmu6hh5i00003demo2hqh5upq",
+     "fineness": 92,
+     "items": [
+      {
+       "model_name": "rope chain"
+      }
+     ],
+     "touch_type": "half",
+     "touch_value": 18
+    }
+   }
+  ],
+  "seconds_clean": 1.2,
+  "seconds_total": 41.3,
+  "requests": [
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.3,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1316,
+    "tokens_out": 28
+   },
+   {
+    "seconds": 0.5,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1435,
+    "tokens_out": 108
+   },
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.39,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1744,
+    "tokens_out": 45
+   }
+  ]
+ },
+ {
+  "case": "order without gold",
+  "ok": false,
+  "problems": [
+   "model_name None"
+  ],
+  "invented": [],
+  "question": "Lakshmi R ku Lakshmi Ring size 12, delivery 25 December",
+  "answer": "Which ring — Lakshmi Ring or Plain Band Ring? Also, tell me the fineness (karat) and the gold weight or touch.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Lakshmi R"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer_id": "cmu6hfv7c0002demo12ufieu6",
+     "expected_delivery": "2026-12-25",
+     "items": [
+      {
+       "length": "12",
+       "length_unit": "SIZE",
+       "model_name": "Ring"
+      }
+     ]
+    }
+   }
+  ],
+  "seconds_clean": 1.4,
+  "seconds_total": 48.2,
+  "requests": [
+   {
+    "seconds": 0.28,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1314,
+    "tokens_out": 29
+   },
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 4.67,
+    "error": "wrong tool name",
+    "waited": 2
+   },
+   {
+    "seconds": 0.83,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1436,
+    "tokens_out": 105
+   },
+   {
+    "seconds": 0.05,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.31,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1747,
+    "tokens_out": 31
+   }
+  ]
+ }
+]

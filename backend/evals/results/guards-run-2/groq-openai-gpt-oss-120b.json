@@ -1,0 +1,223 @@
+[
+ {
+  "case": "unknown customer",
+  "group": "question, guards",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [],
+  "question": "Xavier Thomas ku evlo due?",
+  "answer": "No customer found. Create a new one?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Xavier Thomas"
+    }
+   }
+  ],
+  "seconds_clean": 5.9,
+  "seconds_total": 5.9,
+  "requests": [
+   {
+    "seconds": 1.02,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1122,
+    "tokens_out": 70
+   },
+   {
+    "seconds": 4.92,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1182,
+    "tokens_out": 33
+   }
+  ]
+ },
+ {
+  "case": "overdue bills",
+  "group": "question, guards",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [],
+  "question": "How many bills are overdue for delivery right now?",
+  "answer": "14 overdue bills.",
+  "tools": [
+   {
+    "name": "list_orders",
+    "args": {
+     "overdue_only": true
+    }
+   }
+  ],
+  "seconds_clean": 0.9,
+  "seconds_total": 0.9,
+  "requests": [
+   {
+    "seconds": 0.55,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1124,
+    "tokens_out": 51
+   },
+   {
+    "seconds": 0.39,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 2987,
+    "tokens_out": 50
+   }
+  ]
+ },
+ {
+  "case": "waiting for pickup",
+  "group": "question, guards",
+  "ok": false,
+  "problems": [
+   "none of ('16',)"
+  ],
+  "invented": [],
+  "taken_out": [],
+  "question": "How many bills are finished and waiting for the customer to pick up?",
+  "answer": "There are 10 bills that are finished and waiting for the customer to pick up.",
+  "tools": [
+   {
+    "name": "list_orders",
+    "args": {
+     "status": "completed"
+    }
+   }
+  ],
+  "seconds_clean": 1.0,
+  "seconds_total": 21.1,
+  "requests": [
+   {
+    "seconds": 0.33,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1128,
+    "tokens_out": 79
+   },
+   {
+    "seconds": 0.06,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.69,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 3123,
+    "tokens_out": 186
+   }
+  ]
+ },
+ {
+  "case": "late bills of one customer",
+  "group": "question, guards",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [],
+  "question": "Which of Arun Prakash's bills are late for delivery?",
+  "answer": "Arun Prakash has two bills that are overdue for delivery: bill 2452 and bill 2438.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Arun Prakash"
+    }
+   },
+   {
+    "name": "list_orders",
+    "args": {
+     "customer_id": "cmu6hmaoo0007demoykq6ibjc",
+     "overdue_only": true
+    }
+   }
+  ],
+  "seconds_clean": 2.4,
+  "seconds_total": 22.6,
+  "requests": [
+   {
+    "seconds": 0.59,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1126,
+    "tokens_out": 46
+   },
+   {
+    "seconds": 1.12,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1225,
+    "tokens_out": 78
+   },
+   {
+    "seconds": 0.19,
+    "error": "429",
+    "waited": 20
+   },
+   {
+    "seconds": 0.7,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1572,
+    "tokens_out": 100
+   }
+  ]
+ },
+ {
+  "case": "order, one item",
+  "group": "order",
+  "ok": false,
+  "problems": [
+   "model_name None"
+  ],
+  "invented": [],
+  "taken_out": [],
+  "question": "Ramesh Babu ku oru rope chain, 18 inch, half touch 20, fineness 92, clip S-Hook, 916 seal. Delivery 25 December.",
+  "answer": "The draft is ready but the model name is missing. Please provide the model name.",
+  "tools": [
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer": "Ramesh Babu",
+     "delivery_day": 25,
+     "delivery_month": 12,
+     "fineness": 92,
+     "items": [
+      {
+       "clip": "S-Hook",
+       "length": "18",
+       "length_unit": "INCH",
+       "seal": "916"
+      }
+     ],
+     "touch_type": "half",
+     "touch_value": 20
+    }
+   }
+  ],
+  "seconds_clean": 1.7,
+  "seconds_total": 1.7,
+  "requests": [
+   {
+    "seconds": 1.0,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1153,
+    "tokens_out": 273
+   },
+   {
+    "seconds": 0.73,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1423,
+    "tokens_out": 21
+   }
+  ]
+ }
+]

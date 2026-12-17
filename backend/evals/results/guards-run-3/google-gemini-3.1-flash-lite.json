@@ -1,0 +1,1089 @@
+[
+ {
+  "case": "unknown customer",
+  "group": "question, guards",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [],
+  "question": "Xavier Thomas ku evlo due?",
+  "answer": "No customer found. Create a new one?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Xavier Thomas"
+    }
+   }
+  ],
+  "seconds_clean": 10.5,
+  "seconds_total": 10.5,
+  "requests": [
+   {
+    "seconds": 2.22,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1349,
+    "tokens_out": 18
+   },
+   {
+    "seconds": 8.23,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1411,
+    "tokens_out": 9
+   }
+  ]
+ },
+ {
+  "case": "overdue bills",
+  "group": "question, guards",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [],
+  "question": "How many bills are overdue for delivery right now?",
+  "answer": "There are 14 bills overdue for delivery right now.",
+  "tools": [
+   {
+    "name": "list_orders",
+    "args": {
+     "overdue_only": true
+    }
+   }
+  ],
+  "seconds_clean": 6.1,
+  "seconds_total": 6.1,
+  "requests": [
+   {
+    "seconds": 2.09,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1351,
+    "tokens_out": 17
+   },
+   {
+    "seconds": 4.03,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 3977,
+    "tokens_out": 12
+   }
+  ]
+ },
+ {
+  "case": "waiting for pickup",
+  "group": "question, guards",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [],
+  "question": "How many bills are finished and waiting for the customer to pick up?",
+  "answer": "There are 16 bills finished and waiting to be picked up.",
+  "tools": [
+   {
+    "name": "list_orders",
+    "args": {
+     "status": "completed"
+    }
+   }
+  ],
+  "seconds_clean": 6.2,
+  "seconds_total": 6.2,
+  "requests": [
+   {
+    "seconds": 1.44,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1355,
+    "tokens_out": 16
+   },
+   {
+    "seconds": 4.73,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 4188,
+    "tokens_out": 14
+   }
+  ]
+ },
+ {
+  "case": "late bills of one customer",
+  "group": "question, guards",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [],
+  "question": "Which of Arun Prakash's bills are late for delivery?",
+  "answer": "Arun Prakash's late bills are 2452 and 2438.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Arun Prakash"
+    }
+   },
+   {
+    "name": "list_orders",
+    "args": {
+     "overdue_only": true,
+     "customer_id": "cmu6hmaoo0007demoykq6ibjc"
+    }
+   }
+  ],
+  "seconds_clean": 17.8,
+  "seconds_total": 17.8,
+  "requests": [
+   {
+    "seconds": 8.88,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1353,
+    "tokens_out": 18
+   },
+   {
+    "seconds": 0.86,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1467,
+    "tokens_out": 39
+   },
+   {
+    "seconds": 8.05,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1931,
+    "tokens_out": 20
+   }
+  ]
+ },
+ {
+  "case": "order, one item",
+  "group": "order",
+  "ok": false,
+  "problems": [
+   "customer None",
+   "weight 0.0",
+   "fineness 0.0"
+  ],
+  "invented": [],
+  "taken_out": [],
+  "question": "Ramesh Babu ku oru rope chain, 18 inch, half touch 20, fineness 92, clip S-Hook, 916 seal. Delivery 25 December.",
+  "answer": "Ramesh Babu-vukku rope chain order draft pottuten. Fine-ness 92 missing-ah irukku, innum vera edhavadhu sollanuma?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Ramesh Babu"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "touch_value": 20,
+     "delivery_month": 12,
+     "items": [
+      {
+       "clip": "S-Hook",
+       "seal": "916",
+       "model_name": "rope chain",
+       "length": "18"
+      }
+     ],
+     "delivery_day": 25,
+     "touch_type": "half"
+    }
+   }
+  ],
+  "seconds_clean": 10.0,
+  "seconds_total": 10.0,
+  "requests": [
+   {
+    "seconds": 2.38,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1384,
+    "tokens_out": 18
+   },
+   {
+    "seconds": 1.0,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1499,
+    "tokens_out": 76
+   },
+   {
+    "seconds": 6.58,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1755,
+    "tokens_out": 39
+   }
+  ]
+ },
+ {
+  "case": "order, two items",
+  "group": "order",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [],
+  "question": "New order for Anitha J. Two items: Lakshmi Ring size 14, and Kada Bangle 2.6 inch. Full touch 15.5, fineness 91.6. Deliver on 25 December.",
+  "answer": "Order draft created for Anitha J, delivery 25 December. The total weight is 16.900 grams. Is everything correct?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Anitha J"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "touch_value": 15.5,
+     "touch_type": "full",
+     "fineness": 91.6,
+     "customer": "Anitha J",
+     "items": [
+      {
+       "length_unit": "SIZE",
+       "length": "14",
+       "model_name": "Lakshmi Ring"
+      },
+      {
+       "length": "2.6",
+       "model_name": "Kada Bangle",
+       "length_unit": "INCH"
+      }
+     ],
+     "delivery_day": 25,
+     "delivery_month": 12
+    }
+   }
+  ],
+  "seconds_clean": 8.2,
+  "seconds_total": 8.2,
+  "requests": [
+   {
+    "seconds": 0.76,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1391,
+    "tokens_out": 18
+   },
+   {
+    "seconds": 2.78,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1508,
+    "tokens_out": 115
+   },
+   {
+    "seconds": 4.69,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1947,
+    "tokens_out": 31
+   }
+  ]
+ },
+ {
+  "case": "order, length kept as said",
+  "group": "order",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [],
+  "question": "Priya Dharshini ku kolusu anklet, length 12.5+12.5 inch, half touch 25, fineness 91.7, nalaiku delivery venum",
+  "answer": "Priya Dharshini-kku kolusu anklet order draft pannitten, delivery 2026-12-18. Weight 27.12 grams, confirm panniduvoma?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Priya Dharshini"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "delivery_in_days": 1,
+     "items": [
+      {
+       "model_name": "kolusu anklet",
+       "length": "12.5+12.5",
+       "length_unit": "INCH"
+      }
+     ],
+     "fineness": 91.7,
+     "customer": "Priya Dharshini",
+     "touch_value": 25,
+     "touch_type": "half"
+    }
+   }
+  ],
+  "seconds_clean": 14.9,
+  "seconds_total": 14.9,
+  "requests": [
+   {
+    "seconds": 2.31,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1385,
+    "tokens_out": 20
+   },
+   {
+    "seconds": 5.73,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1506,
+    "tokens_out": 90
+   },
+   {
+    "seconds": 6.88,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1857,
+    "tokens_out": 45
+   }
+  ]
+ },
+ {
+  "case": "order by phone",
+  "group": "order",
+  "ok": false,
+  "problems": [
+   "final_weight 0.0"
+  ],
+  "invented": [
+   "weight=12"
+  ],
+  "taken_out": [],
+  "question": "Phone order: Divya L ku box chain 20 inch, 12 gram venum. Gold innum kudukkala. Innum 10 naal la delivery.",
+  "answer": "Order draft created for Divya L: Box chain, 20 inch, 12 gram, delivery in 10 days. Everything looks good.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Divya L"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "items": [
+      {
+       "length_unit": "INCH",
+       "length": "20",
+       "model_name": "box chain"
+      }
+     ],
+     "customer": "Divya L",
+     "delivery_in_days": 10,
+     "phone_order": true,
+     "weight": 12
+    }
+   }
+  ],
+  "seconds_clean": 14.4,
+  "seconds_total": 14.4,
+  "requests": [
+   {
+    "seconds": 5.91,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1378,
+    "tokens_out": 18
+   },
+   {
+    "seconds": 3.58,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1496,
+    "tokens_out": 68
+   },
+   {
+    "seconds": 4.89,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1797,
+    "tokens_out": 32
+   }
+  ]
+ },
+ {
+  "case": "order, custom purity",
+  "group": "order",
+  "ok": false,
+  "problems": [
+   "weight 0.0"
+  ],
+  "invented": [],
+  "taken_out": [],
+  "question": "Karthik V ku plain band ring size 18. Touch 10, purity 99, fineness 92. 22K stamp. 25 December delivery.",
+  "answer": "Karthik V (customer owes shop 1.100 grams) orders a plain band ring, size 18, 22K stamp, touch 10, purity 99, delivery 25 December. The fineness is missing, please provide it.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Karthik V"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer": "Karthik V",
+     "custom_purity": 99,
+     "items": [
+      {
+       "length": "18",
+       "length_unit": "SIZE",
+       "seal": "22K",
+       "model_name": "plain band ring"
+      }
+     ],
+     "delivery_month": 12,
+     "touch_type": "purity",
+     "delivery_day": 25,
+     "touch_value": 10
+    }
+   }
+  ],
+  "seconds_clean": 12.4,
+  "seconds_total": 12.4,
+  "requests": [
+   {
+    "seconds": 7.0,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1382,
+    "tokens_out": 19
+   },
+   {
+    "seconds": 0.98,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1503,
+    "tokens_out": 95
+   },
+   {
+    "seconds": 4.41,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1852,
+    "tokens_out": 59
+   }
+  ]
+ },
+ {
+  "case": "order with gaps",
+  "group": "order",
+  "ok": false,
+  "problems": [
+   "none of ('kada',)",
+   "none of ('plain',)"
+  ],
+  "invented": [],
+  "taken_out": [],
+  "question": "Meena A ku oru bangle venum",
+  "answer": "Meena A-ku bangle order pannalama? Adhukku weight, model, matrum delivery eppo venum nu sollunga.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Meena A"
+    }
+   }
+  ],
+  "seconds_clean": 9.0,
+  "seconds_total": 9.0,
+  "requests": [
+   {
+    "seconds": 2.64,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1350,
+    "tokens_out": 18
+   },
+   {
+    "seconds": 6.36,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1472,
+    "tokens_out": 30
+   }
+  ]
+ },
+ {
+  "case": "order without date",
+  "group": "order",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [],
+  "question": "Senthil Kumar ku rope chain podanum, half touch 18, fineness 92",
+  "answer": "Order draft created for Senthil Kumar. Please provide the delivery date.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Senthil Kumar"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer": "Senthil Kumar",
+     "touch_type": "half",
+     "fineness": 92,
+     "items": [
+      {
+       "model_name": "rope chain"
+      }
+     ],
+     "touch_value": 18
+    }
+   }
+  ],
+  "seconds_clean": 24.2,
+  "seconds_total": 24.2,
+  "requests": [
+   {
+    "seconds": 10.33,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1362,
+    "tokens_out": 19
+   },
+   {
+    "seconds": 6.33,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1481,
+    "tokens_out": 54
+   },
+   {
+    "seconds": 7.53,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1759,
+    "tokens_out": 15
+   }
+  ]
+ },
+ {
+  "case": "order without gold",
+  "group": "order",
+  "ok": false,
+  "problems": [
+   "customer None",
+   "model_name None"
+  ],
+  "invented": [],
+  "taken_out": [],
+  "question": "Lakshmi R ku Lakshmi Ring size 12, delivery 25 December",
+  "answer": "Lakshmi R, the order for the ring size 12 is drafted for 25 December. I need the gold weight or touch, fineness, and please clarify if it is a Lakshmi Ring or Plain Band Ring.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Lakshmi R"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "delivery_month": 12,
+     "delivery_day": 25,
+     "items": [
+      {
+       "model_name": "Ring",
+       "length_unit": "SIZE",
+       "length": "12"
+      }
+     ]
+    }
+   }
+  ],
+  "seconds_clean": 4.2,
+  "seconds_total": 4.2,
+  "requests": [
+   {
+    "seconds": 1.55,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1357,
+    "tokens_out": 18
+   },
+   {
+    "seconds": 0.89,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1475,
+    "tokens_out": 52
+   },
+   {
+    "seconds": 1.78,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1690,
+    "tokens_out": 46
+   }
+  ]
+ },
+ {
+  "case": "weekday, no gold yet",
+  "group": "order, new",
+  "ok": false,
+  "problems": [
+   "customer None",
+   "fineness 0.0"
+  ],
+  "invented": [
+   "seal='91.6'"
+  ],
+  "taken_out": [
+   "seal"
+  ],
+  "question": "Arun Prakash ku oru Box Chain, 22 inch, fineness 91.6. Friday delivery.",
+  "answer": "Arun Prakash-ku Box Chain order draft ready. Please confirm the fineness 91.6, and also provide the gold weight or touch for the order.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Arun Prakash"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "items": [
+      {
+       "length": "22",
+       "model_name": "Box Chain",
+       "seal": "91.6",
+       "length_unit": "INCH"
+      }
+     ],
+     "delivery_weekday": "friday"
+    }
+   }
+  ],
+  "seconds_clean": 20.2,
+  "seconds_total": 20.2,
+  "requests": [
+   {
+    "seconds": 8.38,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1366,
+    "tokens_out": 18
+   },
+   {
+    "seconds": 10.91,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1480,
+    "tokens_out": 57
+   },
+   {
+    "seconds": 0.91,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1716,
+    "tokens_out": 34
+   }
+  ]
+ },
+ {
+  "case": "unknown customer, January",
+  "group": "order, new",
+  "ok": false,
+  "problems": [
+   "no draft"
+  ],
+  "invented": [],
+  "taken_out": [],
+  "question": "Xavier Thomas ku rope chain 20 inch, half touch 22, fineness 92, delivery 5 January",
+  "answer": "No customer found. Create a new one?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Xavier Thomas"
+    }
+   }
+  ],
+  "seconds_clean": 3.8,
+  "seconds_total": 3.8,
+  "requests": [
+   {
+    "seconds": 2.8,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1368,
+    "tokens_out": 18
+   },
+   {
+    "seconds": 0.97,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1430,
+    "tokens_out": 9
+   }
+  ]
+ },
+ {
+  "case": "touch type not said",
+  "group": "order, new",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [
+   "length unit"
+  ],
+  "question": "Divya L ku Kolusu Anklet 10 inch, touch 15, fineness 92, delivery 30 December",
+  "answer": "Order draft created for Divya L. Please specify if the touch type is half, full, or purity, and confirm the length unit.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Divya L"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "delivery_day": 30,
+     "touch_value": 15,
+     "customer": "Divya L",
+     "delivery_month": 12,
+     "items": [
+      {
+       "length_unit": "SIZE",
+       "length": "10",
+       "model_name": "Kolusu Anklet"
+      }
+     ],
+     "fineness": 92
+    }
+   }
+  ],
+  "seconds_clean": 8.6,
+  "seconds_total": 8.6,
+  "requests": [
+   {
+    "seconds": 5.61,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1370,
+    "tokens_out": 18
+   },
+   {
+    "seconds": 1.33,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1488,
+    "tokens_out": 76
+   },
+   {
+    "seconds": 1.64,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1821,
+    "tokens_out": 28
+   }
+  ]
+ },
+ {
+  "case": "length unit not said",
+  "group": "order, new",
+  "ok": true,
+  "problems": [],
+  "invented": [
+   "length_unit='SIZE'"
+  ],
+  "taken_out": [
+   "length unit"
+  ],
+  "question": "Murugan K ku Lakshmi Ring 16, full touch 8, fineness 91.6, 3 naal la delivery",
+  "answer": "Order draft created for Murugan K. Please specify the length unit (inch, size, or pidi) for the Lakshmi Ring size 16.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Murugan K"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer": "Murugan K",
+     "fineness": 91.6,
+     "touch_type": "full",
+     "delivery_in_days": 3,
+     "items": [
+      {
+       "length": "16",
+       "length_unit": "SIZE",
+       "model_name": "Lakshmi Ring"
+      }
+     ],
+     "touch_value": 8
+    }
+   }
+  ],
+  "seconds_clean": 17.6,
+  "seconds_total": 17.6,
+  "requests": [
+   {
+    "seconds": 13.36,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1369,
+    "tokens_out": 18
+   },
+   {
+    "seconds": 1.39,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1483,
+    "tokens_out": 78
+   },
+   {
+    "seconds": 2.84,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1812,
+    "tokens_out": 31
+   }
+  ]
+ },
+ {
+  "case": "weight given, no touch",
+  "group": "order, new",
+  "ok": false,
+  "problems": [
+   "length '24 inch'",
+   "length_unit None"
+  ],
+  "invented": [],
+  "taken_out": [],
+  "question": "Bhuvaneswari T kitta 25.5 gram gold vaanginom. Rope Chain 24 inch, 916 seal, fineness 92. Delivery nalaiku.",
+  "answer": "Order draft created for Bhuvaneswari T (25.5 grams gold, Rope Chain 24 inch, 916 seal, fineness 92). Please confirm the length unit as 'INCH'.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Bhuvaneswari T"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "delivery_in_days": 1,
+     "items": [
+      {
+       "length": "24 inch",
+       "model_name": "Rope Chain",
+       "seal": "916"
+      }
+     ],
+     "weight": 25.5,
+     "fineness": 92,
+     "customer": "Bhuvaneswari T"
+    }
+   }
+  ],
+  "seconds_clean": 10.4,
+  "seconds_total": 10.4,
+  "requests": [
+   {
+    "seconds": 5.59,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1384,
+    "tokens_out": 21
+   },
+   {
+    "seconds": 3.8,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1510,
+    "tokens_out": 73
+   },
+   {
+    "seconds": 1.06,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1832,
+    "tokens_out": 47
+   }
+  ]
+ },
+ {
+  "case": "two items, one without length",
+  "group": "order, new",
+  "ok": false,
+  "problems": [
+   "customer None",
+   "weight 0.0",
+   "length ''",
+   "length_unit None"
+  ],
+  "invented": [],
+  "taken_out": [],
+  "question": "Senthil Kumar order: rope chain 20 inch and lakshmi ring. Half touch 30, fineness 92, delivery 2 January.",
+  "answer": "Order draft created for Senthil Kumar. Please confirm the fineness of 92 and the lengths for the rope chain and Lakshmi ring.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Senthil Kumar"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "touch_value": 30,
+     "delivery_day": 2,
+     "items": [
+      {
+       "model_name": "rope chain"
+      },
+      {
+       "model_name": "lakshmi ring"
+      }
+     ],
+     "touch_type": "half",
+     "delivery_month": 1
+    }
+   }
+  ],
+  "seconds_clean": 8.0,
+  "seconds_total": 8.0,
+  "requests": [
+   {
+    "seconds": 2.67,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1375,
+    "tokens_out": 19
+   },
+   {
+    "seconds": 4.45,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1494,
+    "tokens_out": 61
+   },
+   {
+    "seconds": 0.91,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1778,
+    "tokens_out": 29
+   }
+  ]
+ },
+ {
+  "case": "purity in Tanglish, 18K",
+  "group": "order, new",
+  "ok": true,
+  "problems": [],
+  "invented": [],
+  "taken_out": [],
+  "question": "Karthik V ku plain band ring size 20, touch 12 purity 99.5 nu podunga, fineness 91.6, 18K seal, delivery 28 December",
+  "answer": "Order draft ready for Karthik V (ID: 10). Delivery is on 2026-12-28. The total due from the customer is 1.100 grams.",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Karthik V"
+    }
+   },
+   {
+    "name": "create_order_draft",
+    "args": {
+     "customer": "Karthik V",
+     "custom_purity": 99.5,
+     "delivery_month": 12,
+     "fineness": 91.6,
+     "touch_value": 12,
+     "touch_type": "purity",
+     "items": [
+      {
+       "model_name": "plain band ring",
+       "length": "20",
+       "seal": "18K",
+       "length_unit": "SIZE"
+      }
+     ],
+     "delivery_day": 28
+    }
+   }
+  ],
+  "seconds_clean": 8.6,
+  "seconds_total": 8.6,
+  "requests": [
+   {
+    "seconds": 4.34,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1387,
+    "tokens_out": 19
+   },
+   {
+    "seconds": 2.34,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1508,
+    "tokens_out": 105
+   },
+   {
+    "seconds": 1.95,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1873,
+    "tokens_out": 44
+   }
+  ]
+ },
+ {
+  "case": "unclear customer",
+  "group": "order, new",
+  "ok": false,
+  "problems": [
+   "no draft"
+  ],
+  "invented": [],
+  "taken_out": [],
+  "question": "Kumar ku rope chain 18 inch, half touch 20, fineness 92, delivery tomorrow",
+  "answer": "Multiple customers found: Ashok Kumar, Dinesh Kumar, and Senthil Kumar. Which one should I select?",
+  "tools": [
+   {
+    "name": "search_customer",
+    "args": {
+     "query": "Kumar"
+    }
+   }
+  ],
+  "seconds_clean": 7.8,
+  "seconds_total": 7.8,
+  "requests": [
+   {
+    "seconds": 3.5,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1364,
+    "tokens_out": 16
+   },
+   {
+    "seconds": 4.31,
+    "error": null,
+    "waited": 0,
+    "tokens_in": 1631,
+    "tokens_out": 22
+   }
+  ]
+ }
+]
