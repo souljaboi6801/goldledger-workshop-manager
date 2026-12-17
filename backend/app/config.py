@@ -45,6 +45,15 @@ class Settings(BaseSettings):
     # GitHub Actions sends this to start the /jobs endpoints. Empty: they stay closed.
     cron_secret: SecretStr | None = None
     vercel: bool = False  # set by Vercel itself
+    # The Shop Assistant (decision 10). A model without its key is left out; none: switched off.
+    llm_provider: str = "google"
+    llm_model: str = "gemini-3.5-flash-lite"
+    llm_fallback_provider: str | None = "groq"
+    llm_fallback_model: str | None = "openai/gpt-oss-120b"
+    google_api_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
+    # Chats for the whole shop per day, demo visitors and owner together.
+    ai_chats_per_day: int = 300
 
     @property
     def app_db_url(self) -> URL:

@@ -103,6 +103,8 @@ def isolate_external_services(monkeypatch, signing_key):
     # Whatever is in .env: no test can send a WhatsApp message or ask for gold prices.
     monkeypatch.setattr("app.services.whatsapp._client", no_network)
     monkeypatch.setattr("app.services.gold_rate.httpx.get", no_network)
+    # No test talks to a language model: a test gives the assistant its own fake one.
+    monkeypatch.setattr("app.ai.agent.connect", no_network)
     monkeypatch.setattr(get_settings(), "whatsapp_allowed_numbers", "")
     assert get_settings().jwt_issuer.startswith("https://")
 
