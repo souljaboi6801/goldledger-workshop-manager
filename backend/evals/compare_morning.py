@@ -43,7 +43,7 @@ JUDGE_LOSS = (
 
 def judge(models, prompt: str) -> int | None:
     reply = ask(models, [HumanMessage(prompt)])
-    found = re.search(r"[1-5]", str(reply.content))
+    found = re.search(r"[1-5]", reply.text)
     return int(found.group()) if found else None
 
 

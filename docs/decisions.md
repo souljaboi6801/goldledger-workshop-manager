@@ -511,3 +511,75 @@ seconds per case that day; Gemini's free plan varies.
 - **Trade-offs:** a long chat sends more tokens each time (cut at 20 messages). A daily count is not
   yet a money cap; the cost cap is a later item. The chat panel was built from the existing
   components without a Figma design first.
+
+## 48. Voice notes become editable text; the provider is picked on the owner's own recordings
+- **Date:** 2026-12-17
+- **Decision:** A mic button in the chat box records a voice note in the browser and sends it to
+  `POST /assistant/transcribe`. The text lands in the chat box for the owner to check and edit;
+  the assistant runs only when they press Send. Groq's Whisper is the default (STT_PROVIDER,
+  STT_MODEL), with the shop's words and model names as its spelling prompt. Gemini is the other
+  candidate. `evals/compare_stt.py` scores them on 20 recorded Tamil/Tanglish lines
+  (`docs/voice-samples.md`): word error rate, numbers heard exactly, names and shop words heard.
+- **Options considered:** the browser's own speech recognition; sending the audio straight to the
+  chat model; running the assistant on the transcript without showing it.
+- **Why:** browser speech recognition is uneven for Tamil and differs per browser. A transcript the
+  owner can fix stops a misheard "20" from becoming a weight. Both candidates use keys the project
+  already has, on free plans.
+- **Trade-offs:** the default is chosen before the recordings exist; the comparison may change it.
+  The recordings stay on the owner's computer (`backend/evals/voice/` is ignored by git).
+
+## 49. The Morning Shop Workflow is a fixed LangGraph workflow that waits for the owner
+- **Date:** 2026-12-17
+- **Decision:** Three steps run in parallel: a summary of yesterday, a loss check of the last week
+  and reminder drafts for customers who owe and were not reminded in 7 days (at most 10). Python
+  works out every number; the model writes three summary lines, a plain loss note and one
+  friendly opening line per reminder, placed above the existing reminder message with its exact
+  dues. A text with any number Python did not give is replaced by a plain template, as is any
+  text when no model answers. The workflow then stops with LangGraph's `interrupt` and keeps its
+  state in Postgres (migration 0007, the owner approved the four new tables). The owner ticks and
+  edits reminders on the Morning report screen; only approved ones go out, through the same
+  WhatsApp code with its allow-list and sandbox check. A GitHub Actions job makes the report at
+  8:00; it sends nothing. This replaces the old automatic due reminders. A demo visit gets its
+  own run and never sends.
+- **Options considered:** an agent that decides what to check; sending reminders automatically;
+  keeping the waiting report in activity_logs instead of LangGraph's checkpoints.
+- **Why:** the steps never change, so a workflow is simpler to test and cheaper than an agent.
+  Approval before sending is a project rule. Checkpoints let the run wait between two serverless
+  requests and resume exactly where it stopped.
+- **Trade-offs:** four library-owned tables, kept out of Alembic's comparison by name. Old
+  checkpoints are not pruned yet (one small run a day).
+
+## 50. One daily AI cost cap, token costs in the log, and sampled LangSmith traces
+- **Date:** 2026-12-17
+- **Decision:** Every model reply's tokens are priced (AI_PRICE_* settings) and added to one total
+  per shop day in `rate_limits`; chat, voice and the morning run all stop once it reaches
+  AI_DAILY_BUDGET_USD (default $1). Each activity log row for an AI action records its tokens and
+  cost. LangSmith tracing is switched on by LANGSMITH_TRACING and a key, with a sampling rate for
+  production.
+- **Options considered:** counting requests only; a provider-side spending limit.
+- **Why:** request counts do not follow cost when a chat runs several tool steps. Free plans have
+  no spending limit to set, and a paid key must not be able to run up a bill through the public
+  demo.
+- **Trade-offs:** the prices are a deliberately high estimate, not the provider's bill, so the cap
+  stops early. Set them to the real prices before using a paid key.
+
+## 51. A larger eval set, the same checks locally and in LangSmith
+- **Date:** 2026-12-17
+- **Decision:** 40 ledger questions and 30 orders (`evals/cases.py`, `evals/more_cases.py`),
+  15 reminder drafts and 15 loss checks (`evals/compare_morning.py`), and the voice comparison.
+  Expected answers are worked out by the same Python services on the demo shop. Code checks grade
+  numbers, fields and filters; a second model (GPT-OSS on Groq) scores reminder tone and loss
+  explanations from 1 to 5. `evals/langsmith_evals.py` uploads the cases as a dataset and runs each
+  model as an experiment.
+- **Why:** 20 cases were too few to trust a score. A judge from another provider does not grade
+  its own writing.
+- **Trade-offs:** the judge is a model too; its scores are a guide, the code checks are the test.
+
+## 52. A read-only MCP server on the same tools
+- **Date:** 2026-12-17
+- **Decision:** `app/mcp_server.py` (MCP Python SDK) offers search_customer, get_customer_dues,
+  get_order, list_orders, get_daily_summary and get_loss_report over stdio, for Claude Desktop or
+  any MCP client. Each call runs in a READ ONLY Postgres transaction. It is not deployed; it runs
+  on the owner's computer.
+- **Why:** the same typed tools as the assistant, so answers match. A read-only transaction makes
+  "read-only" a rule of the database, not a promise of the code.

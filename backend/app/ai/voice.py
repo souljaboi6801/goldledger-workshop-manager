@@ -105,4 +105,4 @@ def _gemini(audio: bytes, mime_type: str, model: str) -> str:
     except Exception as error:
         raise TranscriptionFailed(type(error).__name__) from None
     budget.record(reply)
-    return str(reply.text if hasattr(reply, "text") else reply.content)
+    return reply.text

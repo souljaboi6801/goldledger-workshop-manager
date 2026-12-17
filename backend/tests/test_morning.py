@@ -173,3 +173,13 @@ def test_the_morning_job_makes_the_owners_report(api, local_db, owing, monkeypat
 
 def test_the_morning_screen_needs_a_login(api):
     assert api.get("/morning").status_code == 401
+
+
+def test_a_reply_in_blocks_is_read_as_text(local_db, owing):
+    class Blocks(Writer):
+        def invoke(self, messages):
+            reply = super().invoke(messages)
+            return AIMessage([{"type": "text", "text": reply.content}])
+
+    result = run(local_db, Blocks(summary="Yesterday was quiet: 0 bills."))
+    assert result["summary_text"] == "Yesterday was quiet: 0 bills."

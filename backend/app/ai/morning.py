@@ -97,7 +97,7 @@ class Steps:
         except AssistantBusy:
             self.fallbacks.append(task)
             return fallback
-        text = str(reply.content).strip()
+        text = reply.text.strip()  # Gemini sends a list of blocks: .text is the words
         if text and only_given_numbers(text, facts):
             return text
         self.fallbacks.append(task)

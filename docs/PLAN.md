@@ -196,20 +196,20 @@ are fixed (morning run). No router, no multi-agent in the main build.
       existing services, with unit tests
 - [x] Shared tool layer additions: get_loss_report (wastage/finished-weight gaps per
       order, employee and model vs normal ranges — plain Python statistics, tested)
-- [ ] Voice input: push-to-talk mic in the chat box (browser recording) →
+- [~] Voice input: push-to-talk mic in the chat box (browser recording) →
+      (built; the provider comparison waits for the 20 recordings, decision 48)
       speech-to-text → editable transcript shown to the owner → then the agent runs.
       Compare 2–3 speech-to-text providers on ~20 recorded Tamil/Tanglish samples
       (accuracy on names, numbers, grams, karat terms) and pick the best; save the
       comparison for the README
-- [ ] Shop Assistant (ONE agent, text + voice): a single tool-calling agent with all
+- [x] Shop Assistant (ONE agent, text + voice): a single tool-calling agent with all
       tools (ledger tools, order tools, get_loss_report). It handles both:
-      (text done: /assistant/chat, chat panel, fills the order form; voice still to do)
       - Questions: answers with exact numbers from tools and shows the source records;
         can answer loss questions using get_loss_report
       - New orders: Tanglish text or transcript → validated OrderDraft (Pydantic); finds
         the customer; asks about missing details; pre-fills the existing order form;
         owner clicks Save (no auto-save); 916 = 22K; relative dates in Asia/Kolkata
-- [ ] Morning Shop Workflow (LangGraph workflow, NOT an agent): three parallel steps —
+- [x] Morning Shop Workflow (LangGraph workflow, NOT an agent): three parallel steps —
       - Summary: Python computes received/delivered/pending/dues → LLM writes 3 short lines
       - Loss check: Python flags unusual wastage → LLM explains in simple words
       - Reminders: Python finds overdue dues → LLM drafts polite Tanglish messages
@@ -219,21 +219,22 @@ are fixed (morning run). No router, no multi-agent in the main build.
       Built and tested locally first; then its GitHub Actions trigger is connected (the
       Phase 9 steps are re-run for v2.1).
       Replaces the old automatic due-reminders job.
-- [ ] LangSmith tracing on the agent and the workflow (@traceable for non-LangChain code)
-- [ ] LangSmith evals: ~40 ledger questions, ~30 Tanglish orders (text) + ~20 voice
+- [x] LangSmith tracing on the agent and the workflow (@traceable for non-LangChain code)
+- [~] LangSmith evals: ~40 ledger questions, ~30 Tanglish orders (text) + ~20 voice
+      (sets and scripts built, run locally; the LangSmith upload waits for LANGSMITH_API_KEY)
       samples, ~15 reminder drafts, ~15 loss-checker cases; code checks for numbers and
       fields, LLM judge for tone and explanations; results table + screenshots saved for
       the README
-- [ ] Guardrails: one total daily cost cap across ALL sessions (demo + admin), rate limits, demo-mode rules, activity_logs entries
-- [ ] New env vars added to .env.example: LLM_PROVIDER, LLM_MODEL, GOOGLE_API_KEY and/or
+- [x] Guardrails: one total daily cost cap across ALL sessions (demo + admin), rate limits, demo-mode rules, activity_logs entries
+- [x] New env vars added to .env.example: LLM_PROVIDER, LLM_MODEL, GOOGLE_API_KEY and/or
       GROQ_API_KEY, LANGSMITH_TRACING, LANGSMITH_API_KEY, LANGSMITH_PROJECT,
       AI_DAILY_BUDGET_USD
-- [ ] Portfolio hero flow (2-min video script in docs/): voice note → order draft →
+- [x] Portfolio hero flow (2-min video script in docs/): voice note → order draft →
       confirm → bill → next morning report with loss alert → approve reminder → sent
 Done when: all v2.1 features work end to end, evals pass at an agreed score, and I sign off.
 
 ### After Phase 8 (v2.2)
-- [ ] MCP server (read-only tools incl. get_loss_report) usable from Claude Desktop, with
+- [x] MCP server (read-only tools incl. get_loss_report) usable from Claude Desktop, with
       setup steps in README
 - [ ] Optional experiment (last): build a supervisor multi-agent version of the morning
       run and compare it with the workflow in LangSmith (accuracy, latency, cost);
