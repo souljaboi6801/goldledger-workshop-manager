@@ -1,0 +1,1258 @@
+[
+ {
+  "version": "workflow",
+  "day": "2026-12-20",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-19",
+   "bills_received": 4,
+   "gold_received_grams": "53.320",
+   "bills_finished": 0,
+   "bills_delivered": 0,
+   "payments": 0,
+   "gold_paid_by_customers_grams": "0.000",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we received 53.320g of gold and took in 11 items for receiving, 21 pending, 15 processing, 22 completed, and 51 delivered.  \nThere are 14 overdue bills and 15 customers who owe.  \nCustomers owe 24.330g of gold and the shop owes 9.110g, with 7 customers the shop owes.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Inga konjam time kettu kadaikku varunga, gold due settle pannalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, vaanga! Free-a irukkum bodhu shop-la settle pannikalam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, namaskaram! Konjam varithu due clear pannikalam, kadai thirumbi.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Intha week-la konjam time edukka, gold settle pannalam.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, hi! Kadaikku varunga, due settle panni relax a irunga.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 1.2,
+  "requests": 2,
+  "tokens_in": 548,
+  "tokens_out": 659,
+  "cost_usd": 0.002251,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "workflow",
+  "day": "2026-12-19",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-18",
+   "bills_received": 3,
+   "gold_received_grams": "62.550",
+   "bills_finished": 1,
+   "bills_delivered": 0,
+   "payments": 1,
+   "gold_paid_by_customers_grams": "1.390",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we received 3 bills, got 62.550 g gold, finished 1 bill and recorded 1 payment of 1.390 g gold.  \nWe have 14 overdue bills and 15 customers who owe, totalling 24.330 g.  \nThe shop owes 7 customers, amounting to 9.110 g.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Inga konjam free time irundha, kadaikku varunga, gold due settle pannalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, hi! Konjam neram kedaikkum bodhu, shop-ku varitu due-a clear pannikalaam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, namaskaaram! Free-a irundha, kadai katti vandhu gold due settle pannuvom.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Konjam spare time irundha, shop-la varitu due settle pannikalaam.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, hi! Free-a irundha, kadai kitta vandhu gold due clear pannidalaam.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 1.2,
+  "requests": 2,
+  "tokens_in": 548,
+  "tokens_out": 1014,
+  "cost_usd": 0.003316,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "workflow",
+  "day": "2026-12-18",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-17",
+   "bills_received": 3,
+   "gold_received_grams": "70.920",
+   "bills_finished": 1,
+   "bills_delivered": 0,
+   "payments": 0,
+   "gold_paid_by_customers_grams": "0.000",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday (2026-12-17) we received 70.920g of gold and got 3 new bills.  \nWe have 14 overdue bills and 15 customers who owe.  \nCustomers owe 24.330g while the shop owes 9.110g (7 items).",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Innum konjam time irundha, kadaikku varunga, gold due settle pannalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, namaskaram! Free-a irukkum bodhu store-ku vandhu, due clear pannikalam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, hi! Intha week-la store-ku varunga, gold due settle pannalaam.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Oru coffee kooda kudichu, gold due-a settle pannidalaam.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, namaste! Store-ku varavanga, due clear panni, sandhoshama iruppom.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 1.3,
+  "requests": 2,
+  "tokens_in": 548,
+  "tokens_out": 1069,
+  "cost_usd": 0.003481,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "workflow",
+  "day": "2026-12-21",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-20",
+   "bills_received": 4,
+   "gold_received_grams": "120.700",
+   "bills_finished": 0,
+   "bills_delivered": 0,
+   "payments": 2,
+   "gold_paid_by_customers_grams": "2.080",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we received 120.700 g of gold and handled 11 receiving, 21 pending, 15 processing, 22 completed and 51 delivered items.  \nThere are 14 overdue bills and 15 customers who owe.  \nCustomers owe 24.330 g and the shop owes 9.110 g.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Inga konjam free time irundha, kadaikku varama? Gold due settle pannalam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, hi! Konjam samayam kedaikalam na, store-ukku vaanga, due clear pannalam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, vanakkam! Free-aa irundha, shop-ukku varunga, gold bill settle pannikalaam.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, hello! Intha week-la konjam time iruntha, kadaikku vandhu due settle pannunga.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, vanakkam! Free time kitta, store-ukku varalaam, gold due-a settle pannikalam.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 1.0,
+  "requests": 2,
+  "tokens_in": 548,
+  "tokens_out": 729,
+  "cost_usd": 0.002461,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "workflow",
+  "day": "2026-12-22",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-21",
+   "bills_received": 4,
+   "gold_received_grams": "79.030",
+   "bills_finished": 0,
+   "bills_delivered": 0,
+   "payments": 2,
+   "gold_paid_by_customers_grams": "1.080",
+   "gold_returned_by_shop_grams": "0.440",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we received 79.030 g of gold, customers paid 1.080 g, and we returned 0.440 g.  \nWe have 14 overdue bills and 15 customers who owe.  \nCustomers owe 24.330 g, the shop owes 9.110 g, and we owe 7 customers.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Inga konjam sandhoshama irukkum bodhu, kadaikku vaanga, gold due settle pannikkalam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, hi! Free time-ila kadaikku varunga, gold due clear pannuvom.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, namaskaram! Intha week-la store-ukku varunga, gold settle panni relax aagalam.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Konjam time irundha, kadaikku varalaam, gold due settle panni.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, hi! Free-a irundha, store-ku varunga, gold due settle panni.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 1.1,
+  "requests": 2,
+  "tokens_in": 548,
+  "tokens_out": 811,
+  "cost_usd": 0.002707,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "workflow",
+  "day": "2026-12-23",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-22",
+   "bills_received": 5,
+   "gold_received_grams": "184.060",
+   "bills_finished": 0,
+   "bills_delivered": 0,
+   "payments": 3,
+   "gold_paid_by_customers_grams": "4.300",
+   "gold_returned_by_shop_grams": "0.010",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we received 5 bills and 184.060g of gold, made 3 payments and handled 11 receiving, 21 pending, 15 processing, 22 completed, 51 delivered items.  \nThere are 14 overdue bills now.  \n15 customers owe 24.330g and the shop owes 9.110g.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Inga konjam time kedaikkum, kadaikku varunga, gold due settle pannalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, namaskaram! Free‑a irukkum bodhu shop‑ukku varungal, due settle seiyalaam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, hi! Konjam time kedaikkum, kadai vandhu gold settle pannunga.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Intha weekend free‑a irukkum, shop‑ukku varunga, due settle pannalam.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, namaste! Konjam neram kedaikkum, kadaikku vaanga, gold due settle pannuvom.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 21.2,
+  "requests": 2,
+  "tokens_in": 548,
+  "tokens_out": 1048,
+  "cost_usd": 0.003418,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "workflow",
+  "day": "2026-12-24",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-23",
+   "bills_received": 1,
+   "gold_received_grams": "7.010",
+   "bills_finished": 3,
+   "bills_delivered": 3,
+   "payments": 1,
+   "gold_paid_by_customers_grams": "1.920",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we received 1 bill, got 7.010g gold, finished 3 bills and delivered 3, with 1 payment and 1.920g paid by customers.  \nThere are now 14 overdue bills and 15 customers who owe.  \nCustomers owe 24.330g and the shop owes 9.110g, with 7 customers the shop owes.",
+  "losses": [
+   {
+    "bill_no": "2450",
+    "token_no": 50,
+    "order_id": "cmxnbcvps0038demoll7lifa4",
+    "finished_on": "2026-12-23",
+    "customer": "Meena A",
+    "model": "several",
+    "employee": "Kannan S",
+    "gold_used_grams": "33.790",
+    "wastage_grams": "3.770",
+    "loss_percent": "11.16",
+    "verdict": "higher than usual",
+    "normal_range": {
+     "based_on": "all bills",
+     "bills": 50,
+     "from_percent": "3.53",
+     "to_percent": "7.88"
+    }
+   }
+  ],
+  "loss_text": "Bill 2450 showed a loss percent of 11.16, which is higher than the normal range of 3.53 to 7.88, and it was processed by Kannan S. It is worth checking.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Gold due irukku, free‑aa irukkum bodhu kadaikku varunga, settle pannalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, vanakkam! Ungal gold due sethu, intha week‑la thirumbi kadaikku varunga, settle pannikalam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, vanakkam! Gold due irukku, konjam time kedaichu kadaikku vaanga, settle pannidalaam.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Ungal gold due irukku, free‑aa irukkum bodhu kadaikku varunga, settle pannalaam.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, vanakkam! Gold due sethu, intha Saturday‑la kadaikku varunga, settle pannikalam.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 21.2,
+  "requests": 3,
+  "tokens_in": 851,
+  "tokens_out": 1285,
+  "cost_usd": 0.00428,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "workflow",
+  "day": "2026-12-15",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-14",
+   "bills_received": 1,
+   "gold_received_grams": "31.870",
+   "bills_finished": 2,
+   "bills_delivered": 0,
+   "payments": 0,
+   "gold_paid_by_customers_grams": "0.000",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we received 31.870g of gold, got 1 bill and finished 2 bills.  \nWe have 14 overdue bills, 15 customers who owe, together owing 24.330g.  \nThe shop still owes 9.110g and 7 customers are owed.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Gold due irukku, konjam neram edukka, kadaikku varungal, settle pannalam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, vanakkam! Ungal gold due irukku, thirumbi kadaikku varithu settle pannunga.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, vanakkam! Gold due irukku, thirumbi kadaikku varungal, settle pannalaam.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Gold due irukku, konjam neram edukka, kadaikku varunga, settle pannalam.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, vanakkam! Ungal gold due irukku, kadaikku varithu settle pannunga.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 21.4,
+  "requests": 2,
+  "tokens_in": 548,
+  "tokens_out": 1111,
+  "cost_usd": 0.003607,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "supervisor",
+  "day": "2026-12-20",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-19",
+   "bills_received": 4,
+   "gold_received_grams": "53.320",
+   "bills_finished": 0,
+   "bills_delivered": 0,
+   "payments": 0,
+   "gold_paid_by_customers_grams": "0.000",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we received 4 bills and 53.320g gold.  \nLate bills now total 14.  \nCustomers owe 15 accounts with 24.330g, and the shop owes 7 accounts with 9.110g.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, sir, vanakkam! Gold due irukku, konjam time kedaicha kadaikku varunga, settle pannalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, amma, vanakkam! Gold due irukku, free‑a irunthaal kadaikku varungal, settle pannikalam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, sir, vanakkam! Gold due irukku, kadaikku varunga, settle pannalaam.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, anna, vanakkam! Gold due irukku, konjam time kedaicha varunga, settle pannikalam.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, sir, vanakkam! Gold due irukku, kadaikku varunga, settle pannalaam.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 43.6,
+  "requests": 6,
+  "tokens_in": 1272,
+  "tokens_out": 1261,
+  "cost_usd": 0.004419,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "supervisor",
+  "day": "2026-12-19",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-18",
+   "bills_received": 3,
+   "gold_received_grams": "62.550",
+   "bills_finished": 1,
+   "bills_delivered": 0,
+   "payments": 1,
+   "gold_paid_by_customers_grams": "1.390",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "- Yesterday we received 62.550 g of gold, paid out 1.390 g to customers, got 3 bills and finished 1.  \n- There are now 14 overdue bills.  \n- 15 customers owe 24.330 g and the shop owes 9.110 g.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Inga konjam neram kooda irunthaa, kadaikku vaanga, gold due settle pannalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, eppadi irukeenga? Free time irundha, shop la meet panni due clear pannikalam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, namma store la unga gold due irukku, konjam varuththitu settle pannikkalaam.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Innaikku shop open, due-a settle panni konjam coffee kooda kudikka.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, eppadi irukkinga? Due clear panna shop la varungal, nalla deal kudukkalam.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 43.7,
+  "requests": 6,
+  "tokens_in": 1272,
+  "tokens_out": 907,
+  "cost_usd": 0.003357,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "supervisor",
+  "day": "2026-12-18",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-17",
+   "bills_received": 3,
+   "gold_received_grams": "70.920",
+   "bills_finished": 1,
+   "bills_delivered": 0,
+   "payments": 0,
+   "gold_paid_by_customers_grams": "0.000",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we received 70.920g of gold and got 3 bills, finishing 1 bill.  \nThere are 14 overdue bills and 15 customers who owe.  \nCustomers owe 24.330g and the shop owes 9.110g, with 7 customers the shop owes.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Inga varundhu, gold due settle panni, konjam coffee kudikalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, hi! Kadai kitta varumbothu, due clear panni, oru sweet treat kudukkalaam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, vanakkam! Konjam time kettu, gold settle panni, shop la relax pannikonga.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, hi! Kadai kitta varunga, due settle panni, fresh gold shine paakalam.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, vanakkam! Oru quick visit panni, gold due clear panni, friendly chat panrom.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 43.3,
+  "requests": 6,
+  "tokens_in": 1272,
+  "tokens_out": 1031,
+  "cost_usd": 0.003729,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "supervisor",
+  "day": "2026-12-21",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-20",
+   "bills_received": 4,
+   "gold_received_grams": "120.700",
+   "bills_finished": 0,
+   "bills_delivered": 0,
+   "payments": 2,
+   "gold_paid_by_customers_grams": "2.080",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we got 4 bills and received 120.700 g of gold, with 2 payments made.  \nThere are currently 14 overdue bills.  \nCustomers who owe: 15 customers owe 24.330 g, and the shop owes 9.110 g in 7 cases.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Gold due irukku, thooki varunga, settle pannalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, namaskaram! Gold bill ready, kadaikku varitu settle pannunga.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, hello! Gold due irukku, konjam time kedaichu kadaikku vaanga.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Gold amount irukku, thodarum kadaikku varalaam.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, namaskaram! Gold due ready, thirumbi kadaikku varitu settle pannikonga.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 43.9,
+  "requests": 6,
+  "tokens_in": 1272,
+  "tokens_out": 1052,
+  "cost_usd": 0.003792,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "supervisor",
+  "day": "2026-12-22",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-21",
+   "bills_received": 4,
+   "gold_received_grams": "79.030",
+   "bills_finished": 0,
+   "bills_delivered": 0,
+   "payments": 2,
+   "gold_paid_by_customers_grams": "1.080",
+   "gold_returned_by_shop_grams": "0.440",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we got 4 bills and received 79.030g of gold, with 2 payments, 1.080g paid by customers and 0.440g returned by the shop.  \nWe have 14 overdue bills.  \n15 customers owe 24.330g, and the shop owes 7 customers 9.110g.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Innum gold due irukku, kadhaikku varitu settle pannalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, namaskaram! Free time irundha, shop la varavum, due clear pannalaam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, hi! Gold due irukku, konjam time kettu, kadaikku varikonga.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Gold settle panna, shop la varikonga, namma thirumba thirumba.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, namaskaram! Gold due irukku, konjam neram kettu, shop la varikonga.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 43.5,
+  "requests": 6,
+  "tokens_in": 1272,
+  "tokens_out": 1215,
+  "cost_usd": 0.004281,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "supervisor",
+  "day": "2026-12-23",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-22",
+   "bills_received": 5,
+   "gold_received_grams": "184.060",
+   "bills_finished": 0,
+   "bills_delivered": 0,
+   "payments": 3,
+   "gold_paid_by_customers_grams": "4.300",
+   "gold_returned_by_shop_grams": "0.010",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday (2026-12-22) we received 5 bills and 184.060 g of gold, made 3 payments and gave out 4.300 g to customers, returning 0.010 g to the shop.  \nLate bills now total 14, with 15 customers who owe and the shop owes 7 bills.  \nOutstanding dues are 24.330 g owed by customers and 9.110 g owed by the shop.",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R sir, vanakkam! Gold due irukku, kadaikku varunga, settle pannalam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V amma, namma shop-la irundhu varunga, due settle pannu.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer sir, vanakkam! Gold due irukku, thodarndhu kadaikku vaanga.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K anna, namma kadai-ku varunga, due settle panni.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar sir, vanakkam! Gold due irukku, thirumbi kadaikku varunga.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 43.5,
+  "requests": 6,
+  "tokens_in": 1272,
+  "tokens_out": 1178,
+  "cost_usd": 0.00417,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "supervisor",
+  "day": "2026-12-24",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-23",
+   "bills_received": 1,
+   "gold_received_grams": "7.010",
+   "bills_finished": 3,
+   "bills_delivered": 3,
+   "payments": 1,
+   "gold_paid_by_customers_grams": "1.920",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we received 1 bill, got 7.010g gold, finished 3 bills, delivered 3 bills, and got 1 payment with 1.920g gold paid.  \nThere are 14 overdue bills.  \n15 customers owe 24.330g, and the shop owes 7 customers 9.110g.",
+  "losses": [
+   {
+    "bill_no": "2450",
+    "token_no": 50,
+    "order_id": "cmxnbcvps0038demoll7lifa4",
+    "finished_on": "2026-12-23",
+    "customer": "Meena A",
+    "model": "several",
+    "employee": "Kannan S",
+    "gold_used_grams": "33.790",
+    "wastage_grams": "3.770",
+    "loss_percent": "11.16",
+    "verdict": "higher than usual",
+    "normal_range": {
+     "based_on": "all bills",
+     "bills": 50,
+     "from_percent": "3.53",
+     "to_percent": "7.88"
+    }
+   }
+  ],
+  "loss_text": "Bill 2450, created by employee Kannan S, showed a loss higher than usual last week. It is worth checking.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Kadaikku varungal, gold due settle pannalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, vanakkam! Oru thadavai thirumbi varungal, due clear pannikalam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, vanakkam! Kadai kettu varungal, gold due settle pannuvom.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Free-a irukkum bodhu kadaikku vaanga, due-a settle pannidalam.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, vanakkam! Oru coffee kudichaachu, then due settle pannalam.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 43.9,
+  "requests": 7,
+  "tokens_in": 1575,
+  "tokens_out": 1240,
+  "cost_usd": 0.004508,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ },
+ {
+  "version": "supervisor",
+  "day": "2026-12-15",
+  "steps_ran": [
+   "summary",
+   "loss_check",
+   "reminders"
+  ],
+  "wrong_routes": 0,
+  "summary": {
+   "day": "2026-12-14",
+   "bills_received": 1,
+   "gold_received_grams": "31.870",
+   "bills_finished": 2,
+   "bills_delivered": 0,
+   "payments": 0,
+   "gold_paid_by_customers_grams": "0.000",
+   "gold_returned_by_shop_grams": "0.000",
+   "items_now": {
+    "receiving": 11,
+    "pending": 21,
+    "processing": 15,
+    "completed": 22,
+    "delivered": 51
+   },
+   "overdue_bills_now": 14,
+   "customers_who_owe": 15,
+   "customers_owe_grams": "24.330",
+   "customers_shop_owes": 7,
+   "shop_owes_grams": "9.110"
+  },
+  "summary_text": "Yesterday we received 31.870g gold and finished 2 bills.  \nThere are 14 overdue bills and 15 customers still owe.  \nCustomers owe 24.330g and the shop owes 9.110g (7 items).",
+  "losses": [],
+  "loss_text": "No unusual loss last week.",
+  "reminders": [
+   {
+    "customer_id": "cmughwz4o000ddemoupaqfnos",
+    "name": "Vignesh R",
+    "due_grams": "3.470",
+    "text": "Vignesh R, vanakkam! Intha weekend kadaikku varunga, gold due settle pannalaam.\n\nவணக்கம் Vignesh R அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2429 (Token #29): Bell Anklet, Bell Anklet → Due: 1.200g\nBill 2427 (Token #27): Box Chain → Due: 2.270g\n─────────────────────\nTotal Due: *3.470g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugig9ko000sdemobfpo64ep",
+    "name": "Jayanthi V",
+    "due_grams": "2.990",
+    "text": "Jayanthi V, hi! Thirumba kadaikku varunga, gold due settle pannikalam.\n\nவணக்கம் Jayanthi V அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2412 (Token #12): Plain Bangle, Plain Bangle, Lakshmi Ring → Due: 0.750g\nBill 2408 (Token #8): Plain Band Ring → Due: 2.240g\n─────────────────────\nTotal Due: *2.990g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughg9a00000demo56puejnz",
+    "name": "Test Customer",
+    "due_grams": "2.570",
+    "text": "Test Customer, namaskaram! Kadai la irukkarathu, due clear pannikalam.\n\nவணக்கம் Test Customer அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2431 (Token #31): Bell Anklet → Due: 2.570g\n─────────────────────\nTotal Due: *2.570g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmughhjko0001demo1ibnbbwe",
+    "name": "Murugan K",
+    "due_grams": "1.840",
+    "text": "Murugan K, vanakkam! Quick-a kadaikku varunga, gold due settle pannalaam.\n\nவணக்கம் Murugan K அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2444 (Token #44): Box Chain → Due: 1.190g\nBill 2435 (Token #35): Rope Chain → Due: 1.640g\nBill 2428 (Token #28): Kolusu Anklet → Due: 0.990g (கடை கடன்)\n─────────────────────\nTotal Due: *1.840g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   },
+   {
+    "customer_id": "cmugihjvc000tdemob19itk6o",
+    "name": "Ashok Kumar",
+    "due_grams": "1.740",
+    "text": "Ashok Kumar, hi! Free time irunthaa, store la varithu due settle pannunga.\n\nவணக்கம் Ashok Kumar அவர்களே,\n\nDemo Jewellery Works இலிருந்து உங்கள் நிலுவை நினைவூட்டல்:\n\n*உங்கள் Due விவரங்கள்:*\nBill 2443 (Token #43): Kada Bangle → Due: 1.740g\n─────────────────────\nTotal Due: *1.740g*\n\nதயவுசெய்து கடைக்கு வந்து உங்கள் Due-ஐ தீர்க்கவும். நன்றி!\nDemo Jewellery Works"
+   }
+  ],
+  "seconds": 43.9,
+  "requests": 6,
+  "tokens_in": 1272,
+  "tokens_out": 1177,
+  "cost_usd": 0.004167,
+  "complete": true,
+  "each_step_once": true,
+  "checks_passed": true,
+  "problems": []
+ }
+]

@@ -167,6 +167,30 @@ reminder openings 3.9 of 5 for a natural, polite tone and the loss note 5 of 5.
 **Voice.** Groq Whisper (large-v3 and turbo) wrote a test order word for word in 0.6–1.0 seconds.
 The comparison on 20 real Tamil/Tanglish recordings (`evals/compare_stt.py`) is still to be run.
 
+**In LangSmith.** The same 70 cases are a LangSmith dataset (`evals/langsmith_evals.py`), so each
+run is an experiment to compare side by side. The run on 2026-12-24 (Gemini 3.5 Flash-Lite) passed
+60 of the 65 cases it finished; the last 4 orders were cut off by the free plan's limit.
+
+**Experiment: a supervisor instead of the workflow.** The morning run is a fixed LangGraph
+workflow: its three steps always run, in parallel. To check that choice, `evals/supervisor_morning.py`
+builds a supervisor multi-agent version: the same three steps become workers, and a supervisor
+model picks the next worker each turn and says when the report is done. Both versions ran on the
+same demo days, each as a LangSmith experiment on the dataset "goldledger-morning".
+
+| Model | Version | Reports | Complete, each step once | Code checks | Requests per report | Seconds per report | Tokens per report |
+|---|---|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite | Workflow | 10 | 10/10 | 10/10 | 2.1 | 6.8 | 693 |
+| Gemini 3.5 Flash-Lite | Supervisor | 10 | 10/10 | 10/10 | 6.1 | 22.0 | 1,166 |
+| GPT-OSS 120B (Groq) | Workflow | 8 | 8/8 | 8/8 | 2.1 | 8.7 | 1,552 |
+| GPT-OSS 120B (Groq) | Supervisor | 8 | 8/8 | 8/8 | 6.1 | 43.7 | 2,442 |
+
+The supervisor never skipped or repeated a step, so its reports were just as accurate. It was
+3–5 times slower and used about 1.6 times the tokens: four extra model requests per report just to
+choose an order that never changes, and the steps run one after another instead of together. The
+seconds include waits for the free plans' per-minute limits. With steps that are always the same,
+the workflow stays. A supervisor would pay off only if the morning run had to decide what to
+check. Decision 53.
+
 ## MCP server
 
 The ledger tools as an MCP server, read-only, for Claude Desktop or any MCP client:

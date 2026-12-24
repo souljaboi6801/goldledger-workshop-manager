@@ -583,3 +583,22 @@ seconds per case that day; Gemini's free plan varies.
   on the owner's computer.
 - **Why:** the same typed tools as the assistant, so answers match. A read-only transaction makes
   "read-only" a rule of the database, not a promise of the code.
+
+## 53. The morning run stays a workflow: a supervisor was tried and measured
+- **Date:** 2026-12-24
+- **Decision:** `evals/supervisor_morning.py` builds a supervisor multi-agent version of the
+  morning run (the workflow's three steps as workers, a supervisor model choosing the next one and
+  when to finish) and runs it against the real workflow on the same demo days, one LangSmith
+  experiment each. Gemini 3.5 Flash-Lite, 10 days: both made all 10 reports correctly; the
+  supervisor took 6.1 model requests per report against 2.1, 22.0 seconds against 6.8, and 1,166
+  tokens against 693. GPT-OSS 120B, 8 days: the same accuracy, 43.7 seconds against 8.7. The app
+  keeps the workflow; the supervisor stays an experiment in `evals/`.
+- **Options considered:** making the supervisor the morning run; a supervisor with a structured
+  output (tool call) route instead of a one-word answer.
+- **Why:** the steps never change, so a model choosing them adds cost and waiting time and gains
+  nothing; it can only add a way to skip or repeat a step (it did not, in these runs). This
+  confirms the "simplest design that works" rule with numbers.
+- **Trade-offs:** a small test (18 reports, demo data, free plans whose speed varies). The
+  supervisor's workers are the workflow's own steps, so the test measures routing only, not
+  workers that are agents themselves.
+
