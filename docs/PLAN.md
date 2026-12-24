@@ -221,7 +221,8 @@ are fixed (morning run). No router, no multi-agent in the main build.
       Replaces the old automatic due-reminders job.
 - [x] LangSmith tracing on the agent and the workflow (@traceable for non-LangChain code)
 - [~] LangSmith evals: ~40 ledger questions, ~30 Tanglish orders (text) + ~20 voice
-      (sets and scripts built, run locally; the LangSmith upload waits for LANGSMITH_API_KEY)
+      (sets and scripts built, run locally and in LangSmith on 2026-12-24; the voice samples
+      wait for the 20 recordings)
       samples, ~15 reminder drafts, ~15 loss-checker cases; code checks for numbers and
       fields, LLM judge for tone and explanations; results table + screenshots saved for
       the README
@@ -236,6 +237,8 @@ Done when: all v2.1 features work end to end, evals pass at an agreed score, and
 ### After Phase 8 (v2.2)
 - [x] MCP server (read-only tools incl. get_loss_report) usable from Claude Desktop, with
       setup steps in README
-- [ ] Optional experiment (last): build a supervisor multi-agent version of the morning
+- [x] Optional experiment (last): build a supervisor multi-agent version of the morning
       run and compare it with the workflow in LangSmith (accuracy, latency, cost);
       write the result and the design reasoning in the README
+      (2026-12-24, evals/supervisor_morning.py, decision 53: same accuracy, 3-5x slower,
+      about 1.6x the tokens; the workflow stays)
